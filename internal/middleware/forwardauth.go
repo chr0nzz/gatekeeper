@@ -3,8 +3,6 @@ package middleware
 import (
 	"database/sql"
 	"encoding/base64"
-	"fmt"
-	"html"
 	"log/slog"
 	"net"
 	"net/http"
@@ -129,14 +127,21 @@ func (f *ForwardAuth) ownHost() string {
 
 func (f *ForwardAuth) deny(w http.ResponseWriter, r *http.Request, userID, key, detail string) {
 	f.auditLog.Log(r.Context(), "forwardauth.denied", userID, r.Header.Get("X-Forwarded-Host"), r.RemoteAddr, detail)
+	data := deniedData{HomeURL: f.baseURL}
 	if key == "" {
-		http.Error(w, "Access denied", http.StatusForbidden)
-		return
+		if host, ok := forwardedHost(r.Header.Get("X-Forwarded-Host")); ok && host != "" {
+			key, _, _ = f.apps.ForwardHost(r.Context(), host)
+		}
+	} else {
+		data.AskURL = f.baseURL + "/apps/ask?key=" + url.QueryEscape(key)
 	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(http.StatusForbidden)
-	fmt.Fprintf(w, `<!DOCTYPE html><title>Access denied</title><p>Access denied. <a href="%s">Ask for a key</a></p>`,
-		html.EscapeString(f.baseURL+"/apps/ask?key="+url.QueryEscape(key)))
+	if app, err := f.apps.Get(r.Context(), key); err == nil {
+		data.App = app.Name
+		if app.Hidden {
+			data.AskURL = ""
+		}
+	}
+	writeDenied(w, r, data)
 }
 
 // Verify handles GET /auth/verify for Traefik ForwardAuth.

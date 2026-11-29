@@ -229,8 +229,8 @@ func TestBrandingFallsBackToDefaults(t *testing.T) {
 	if got := empty.senderName(); got != "GateKeeper" {
 		t.Errorf("default sender name = %q, want GateKeeper", got)
 	}
-	if got := empty.accentColor(); got != "#2563eb" {
-		t.Errorf("default accent colour = %q, want #2563eb", got)
+	if got := empty.accentColor(); got != "#0b7f66" {
+		t.Errorf("default accent colour = %q, want #0b7f66", got)
 	}
 
 	set := Branding{SenderName: "Acme SSO", AccentColor: "#ff0066"}
@@ -369,7 +369,7 @@ func TestUnbrandedMailerRendersDefaultBranding(t *testing.T) {
 	if !strings.Contains(body, "GateKeeper") {
 		t.Errorf("default sender name missing from body:\n%s", body)
 	}
-	if !strings.Contains(body, "#2563eb") {
+	if !strings.Contains(body, "#0b7f66") {
 		t.Errorf("default accent colour missing from body:\n%s", body)
 	}
 	if strings.Contains(body, "<img") {

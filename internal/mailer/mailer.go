@@ -35,7 +35,7 @@ func (b Branding) accentColor() string {
 	if b.AccentColor != "" {
 		return b.AccentColor
 	}
-	return "#2563eb"
+	return "#0b7f66"
 }
 
 // Loader fetches the current SMTP settings, merging DB overrides with env var defaults.

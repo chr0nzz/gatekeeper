@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-const admAuthzChrome = `id="sidebar"`
+const admAuthzChrome = `id="dock"`
 
 var admAuthzGetPages = []struct {
 	name string

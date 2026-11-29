@@ -39,6 +39,7 @@ func (h *appsHarness) verify(t *testing.T, host, query string) *httptest.Respons
 	req := httptest.NewRequest(http.MethodGet, "/auth/verify"+query, nil)
 	req.Header.Set("X-Forwarded-Host", host)
 	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Header.Set("Accept", "text/html,*/*")
 	for _, c := range login.Result().Cookies() {
 		req.AddCookie(c)
 	}
@@ -137,5 +138,35 @@ func TestLinkedRuleSignsInForTheUser(t *testing.T) {
 	}
 	if got := h.verify(t, "sonarr.example.com", "").Header().Get("Authorization"); got != "" {
 		t.Errorf("another app got %q", got)
+	}
+}
+
+func TestDeniedPage(t *testing.T) {
+	h := newAppsHarness(t)
+	ctx := context.Background()
+	out := h.rule(t, "out", false)
+	key, _ := h.apps.Discover(ctx, "radarr.example.com")
+	h.apps.SetPolicy(ctx, key, out)
+	h.apps.Update(ctx, key, "<b>Radarr</b>", false)
+
+	rec := h.verify(t, "radarr.example.com", "")
+	body := rec.Body.String()
+	if rec.Code != http.StatusForbidden || !strings.Contains(body, "for &lt;b&gt;Radarr&lt;/b&gt;") || !strings.Contains(body, "Ask for a key") || !strings.Contains(body, `href="https://auth.example.com"`) {
+		t.Errorf("page = %d %s", rec.Code, body)
+	}
+	if strings.Contains(body, "<script") || strings.Contains(body, "/static/") {
+		t.Error("the page loads files that the app's address cannot serve")
+	}
+	h.apps.Update(ctx, key, "Radarr", true)
+	if strings.Contains(h.verify(t, "radarr.example.com", "").Body.String(), "Ask for a key") {
+		t.Error("a hidden app can be asked for")
+	}
+	if body := h.verify(t, "other.example.com", "?policy=out").Body.String(); !strings.Contains(body, "for this app") || strings.Contains(body, "Ask for a key") {
+		t.Error("an unknown app offers a key")
+	}
+	plain := httptest.NewRecorder()
+	writeDenied(plain, httptest.NewRequest(http.MethodGet, "/", nil), deniedData{})
+	if plain.Code != http.StatusForbidden || strings.Contains(plain.Body.String(), "<html") {
+		t.Error("an API client got a web page")
 	}
 }

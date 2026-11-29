@@ -10,16 +10,6 @@
     return document.documentElement.getAttribute('data-theme-pref') || localStorage.getItem('gk_theme') || 'auto';
   }
 
-  function currentAccent() {
-    return document.documentElement.getAttribute('data-accent') || '';
-  }
-
-  function applyAccent(accent) {
-    var doc = document.documentElement;
-    if (accent) doc.setAttribute('data-accent', accent);
-    else doc.removeAttribute('data-accent');
-  }
-
   function renderTheme() {
     var t = current();
     document.querySelectorAll('.theme-toggle button[data-theme]').forEach(function (btn) {
@@ -27,18 +17,9 @@
     });
   }
 
-  function renderAccent() {
-    var a = currentAccent();
-    document.querySelectorAll('.ac-swatch[data-accent]').forEach(function (btn) {
-      btn.classList.toggle('on', btn.dataset.accent === a);
-    });
-    var dot = document.getElementById('ac-trigger-dot');
-    if (dot) dot.style.background = a ? 'var(--ac)' : 'var(--ac)';
-  }
-
   document.addEventListener('DOMContentLoaded', function () {
+    try { localStorage.removeItem('gk_accent'); } catch (e) {}
     renderTheme();
-    renderAccent();
 
     document.querySelectorAll('.theme-toggle button[data-theme]').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -46,41 +27,7 @@
         try { localStorage.setItem('gk_theme', t); } catch (e) {}
         apply(t);
         renderTheme();
-        renderAccent();
-      });
-    });
-
-    var trigger = document.getElementById('accent-trigger');
-    var menu = document.getElementById('accent-menu');
-
-    if (trigger && menu) {
-      trigger.addEventListener('click', function (e) {
-        e.stopPropagation();
-        menu.classList.toggle('open');
-      });
-
-      document.addEventListener('click', function () {
-        menu.classList.remove('open');
-      });
-
-      menu.addEventListener('click', function (e) {
-        e.stopPropagation();
-      });
-    }
-
-    document.querySelectorAll('.ac-swatch[data-accent]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var a = btn.dataset.accent;
-        var active = currentAccent();
-        var next = active === a ? '' : a;
-        try {
-          if (next) localStorage.setItem('gk_accent', next);
-          else localStorage.removeItem('gk_accent');
-        } catch (e) {}
-        applyAccent(next);
-        renderAccent();
-        if (menu) menu.classList.remove('open');
-      });
+          });
     });
 
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
@@ -161,4 +108,24 @@ document.addEventListener('click', function (e) {
   if ((el = e.target.closest('[data-copy-invite]'))) {
     if (typeof window.copyInviteLink === 'function') window.copyInviteLink(el);
   }
+});
+
+document.addEventListener('DOMContentLoaded', function () {
+  var more = document.getElementById('dock-more');
+  var menu = document.getElementById('dock-menu');
+  if (!more || !menu) return;
+  function set(open) {
+    menu.classList.toggle('open', open);
+    more.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  more.addEventListener('click', function (e) {
+    e.stopPropagation();
+    set(!menu.classList.contains('open'));
+  });
+  document.addEventListener('click', function (e) {
+    if (!menu.contains(e.target)) set(false);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') set(false);
+  });
 });

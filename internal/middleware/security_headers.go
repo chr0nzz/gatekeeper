@@ -22,8 +22,8 @@ func SecureHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("Content-Security-Policy",
-			"default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "+
-				"font-src 'self' https://fonts.gstatic.com; script-src 'self' 'nonce-"+nonce+"'; "+
+			"default-src 'self'; style-src 'self' 'unsafe-inline'; "+
+				"font-src 'self'; script-src 'self' 'nonce-"+nonce+"'; "+
 				"img-src 'self' data: https://www.gravatar.com; connect-src 'self'; object-src 'none'; "+
 				"base-uri 'self'; frame-ancestors 'none'")
 

@@ -1,6 +1,7 @@
 const CACHE = 'gatekeeper-__GK_VERSION__';
 const PRECACHE = [
   '/static/css/main.css',
+  '/static/fonts/schibsted-grotesk-latin-wght-normal.woff2',
   '/static/js/theme.js',
   '/static/favicon.svg',
   '/static/manifest.json',

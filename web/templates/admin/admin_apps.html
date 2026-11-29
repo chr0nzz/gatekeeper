@@ -75,7 +75,7 @@
         <td>{{if $user.DisplayName}}{{$user.DisplayName}}{{else}}{{$user.Email}}{{end}}</td>
         {{range .Slots}}
         <td style="text-align:center">
-          <button type="button" class="btn btn-xs" data-app="{{.AppKey}}" data-user="{{$user.ID}}" data-state="{{.State}}" style="{{if eq .State "key"}}background:var(--ac-bg);border:1px solid var(--ac);color:var(--ac){{else if eq .State "open"}}border:1px solid var(--bd-1);color:var(--tx-2){{else}}border:1.5px dashed var(--bd-1);color:var(--tx-3){{end}}">{{if eq .State "key"}}Key{{else if eq .State "open"}}Everyone{{else}}No key{{end}}</button>
+          <button type="button" class="btn btn-xs" data-app="{{.AppKey}}" data-user="{{$user.ID}}" data-state="{{.State}}" style="{{if eq .State "key"}}background:var(--ac-bg);border:1px solid var(--ac);color:var(--ac){{else if eq .State "open"}}background:none;border:1px solid var(--bd-1);color:var(--tx-2){{else}}background:none;border:1.5px dashed var(--bd-1);color:var(--tx-2){{end}}">{{if eq .State "key"}}Key{{else if eq .State "open"}}Everyone{{else}}No key{{end}}</button>
           {{if .LastAt}}<div style="font-size:11px;color:var(--tx-2);margin-top:2px">{{timeago (unixtime .LastAt)}}</div>{{end}}
         </td>
         {{end}}
