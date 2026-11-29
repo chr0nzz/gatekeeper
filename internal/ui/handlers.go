@@ -276,6 +276,7 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Use(h.requireSession)
 		r.Get("/security", h.GetSecurity)
 		r.Get("/devices", h.GetDevices)
+		r.Get("/profile", h.GetEditProfile)
 		r.Get("/apps/ask", h.GetAskForKey)
 		r.Post("/apps/ask", h.PostAskForKey)
 		r.Post("/profile/name", h.PostProfileName)
@@ -1020,13 +1021,13 @@ func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
 	gravatarURL := fmt.Sprintf("https://www.gravatar.com/avatar/%x?s=160&d=404", hash)
 	resp, err := http.Get(gravatarURL) //nolint
 	if err != nil || resp.StatusCode != 200 {
-		http.Redirect(w, r, "/?avatar_err=not_found", http.StatusFound)
+		http.Redirect(w, r, "/profile?avatar_err=not_found", http.StatusFound)
 		return
 	}
 	defer resp.Body.Close()
 	imgData, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
 	if err != nil || len(imgData) == 0 {
-		http.Redirect(w, r, "/?avatar_err=fetch_failed", http.StatusFound)
+		http.Redirect(w, r, "/profile?avatar_err=fetch_failed", http.StatusFound)
 		return
 	}
 	mime := resp.Header.Get("Content-Type")
@@ -1034,7 +1035,7 @@ func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
 		mime = mime[:idx]
 	}
 	h.users.SetAvatar(r.Context(), sess.UserID, imgData, mime)
-	http.Redirect(w, r, "/?success=picture", http.StatusFound)
+	http.Redirect(w, r, "/profile?success=picture", http.StatusFound)
 }
 
 func (h *Handlers) changePasswordPage(r *http.Request, user *queries.User, errMsg string) map[string]interface{} {

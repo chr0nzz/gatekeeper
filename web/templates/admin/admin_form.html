@@ -1,0 +1,95 @@
+{{template "admin_base" .}}
+{{define "title"}}{{.Page.Title}} {{.Page.Sub}} - GateKeeper Admin{{end}}
+{{define "content"}}
+{{$page := .Page}}
+<div class="split">
+  <section class="hero lead">
+    <div class="kicker"><a href="{{$.AdminBase}}{{$page.Back}}" aria-label="Back to {{$page.BackLabel}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>{{$page.BackLabel}}</div>
+    <h1>{{$page.Title}}<br><span>{{$page.Sub}}</span></h1>
+    {{if $page.Lede}}<p class="lede">{{$page.Lede}}</p>{{end}}
+    {{template "flash" .}}
+  </section>
+  <section class="stage">
+    {{if eq .Form "user-groups"}}
+    <div class="todo">{{range .Groups}}<form method="POST" action="{{$.AdminBase}}/users/{{$.User.ID}}/groups/{{.ID}}/{{if .IsMember}}remove{{else}}add{{end}}"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}}</span><button type="submit" {{if .IsMember}}class="bad"{{end}}>{{if .IsMember}}Remove{{else}}Add{{end}}</button></form>{{end}}</div>
+    <div class="btns" style="margin-top:22px"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}{{$page.Back}}">Done</a></div>
+    {{else}}
+    <form method="POST" action="{{$.AdminBase}}{{$page.Action}}" class="form {{if eq .Form "webhook"}}wh-form{{end}}" {{if $page.Upload}}enctype="multipart/form-data"{{end}}>
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      {{if eq .Form "group"}}
+      <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.Values.Get "name"}}" required autofocus autocomplete="off"></label>
+      <label class="field"><span class="field-label">Description, optional</span><input class="input" name="description" value="{{.Values.Get "description"}}" autocomplete="off"></label>
+      {{else if eq .Form "rule"}}
+      <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.Values.Get "name"}}" required autofocus autocomplete="off" placeholder="family"><span class="field-hint">It cannot be changed later.</span></label>
+      <label class="field"><span class="field-label">Description, optional</span><input class="input" name="description" value="{{.Values.Get "description"}}" autocomplete="off"></label>
+      {{else if eq .Form "rule-sign-in"}}
+      <label class="field"><span class="field-label">Username</span><input class="input" name="inject_username" value="{{.SignIn}}" autofocus autocomplete="off"></label>
+      <label class="field"><span class="field-label">Password{{if .SignIn}}, leave empty to keep it{{end}}</span><input class="input" type="password" name="inject_password" autocomplete="new-password"></label>
+      {{else if eq .Form "invite"}}
+      <label class="field"><span class="field-label">Email, optional</span><input class="input" type="email" name="email" autofocus autocomplete="off" placeholder="Anyone with the link"></label>
+      <label class="field"><span class="field-label">Note, optional</span><input class="input" name="note" autocomplete="off"></label>
+      {{if .Policies}}<div class="field"><span class="field-label">Give them keys from</span><div class="checks">{{range .Policies}}<label><input type="checkbox" name="policy_ids" value="{{.ID}}"> {{.Name}}</label>{{end}}</div></div>{{end}}
+      <label class="field"><span class="field-label">Works for</span><select class="input select" name="expiry_days"><option value="1">1 day</option><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+      {{else if eq .Form "admin"}}
+      <label class="field"><span class="field-label">Name, optional</span><input class="input" name="display_name" value="{{.Values.Get "display_name"}}" autofocus autocomplete="off"></label>
+      <label class="field"><span class="field-label">Email</span><input class="input" type="email" name="email" value="{{.Values.Get "email"}}" required autocomplete="off"></label>
+      <label class="field"><span class="field-label">Password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
+      <label class="field"><span class="field-label">The same password again</span><input class="input" type="password" name="confirm" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
+      {{else if eq .Form "webhook"}}
+      <input type="hidden" name="events" value="{{.W.Events}}">
+      <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.W.Name}}" required placeholder="Discord"></label>
+      <label class="field"><span class="field-label">Send to</span><select class="input select" name="type">{{range .Types}}<option value="{{.Value}}" {{if eq .Value $.W.Type}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+      <label class="field" data-for="discord slack ntfy_self generic"><span class="field-label">Address</span><input class="input" name="url" value="{{if ne .W.Type "email"}}{{.W.URL}}{{end}}" placeholder="https://"></label>
+      <label class="field" data-for="telegram"><span class="field-label">Bot token</span><input class="input mono" name="token" value="{{.W.Token}}" autocomplete="off"></label>
+      <label class="field" data-for="telegram"><span class="field-label">Chat ID</span><input class="input mono" name="chat_id" value="{{.W.ChatID}}" placeholder="-100123456789"></label>
+      <label class="field" data-for="ntfy ntfy_self"><span class="field-label">Topic</span><input class="input" name="topic" value="{{.W.Topic}}"></label>
+      <label class="field" data-for="ntfy_self"><span class="field-label">Username, optional</span><input class="input" name="username" value="{{.W.Username}}" autocomplete="off"></label>
+      <label class="field" data-for="ntfy_self"><span class="field-label">Password, optional</span><input class="input" type="password" name="password" value="{{.W.Password}}" autocomplete="new-password"></label>
+      <label class="field" data-for="email"><span class="field-label">Email address</span><input class="input" type="email" name="email_to" value="{{if eq .W.Type "email"}}{{.W.URL}}{{end}}"></label>
+      <p class="dim" style="margin:0 0 6px">Choose what to send. Nothing chosen sends everything.</p>
+      {{range .Groups}}<div class="field"><span class="field-label">{{.Name}}</span><div class="checks">{{range .Events}}<label><input type="checkbox" data-event="{{.Value}}">{{.Label}}</label>{{end}}</div></div>{{end}}
+      {{else if eq .Form "upload"}}
+      <label class="field"><span class="field-label">Backup file</span><input class="input" type="file" name="backup" required style="padding-top:11px"></label>
+      {{else if eq .Form "user-name"}}
+      <label class="field"><span class="field-label">Name</span><input class="input" name="display_name" value="{{.User.DisplayName}}" autofocus autocomplete="off"></label>
+      {{else if eq .Form "user-password"}}
+      <label class="field"><span class="field-label">New password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required autofocus minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
+      {{else if eq .Form "user-admin"}}
+      <div class="field"><span class="field-label">Email</span><div class="copy-line"><code>{{.User.Email}}</code></div></div>
+      <label class="field"><span class="field-label">Password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required autofocus minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
+      <label class="field"><span class="field-label">The same password again</span><input class="input" type="password" name="confirm" required autocomplete="new-password"></label>
+      {{else if eq .Form "my-name"}}
+      <label class="field"><span class="field-label">Name</span><input class="input" name="display_name" value="{{with .Admin}}{{.DisplayName}}{{end}}" autofocus autocomplete="off"></label>
+      {{else if eq .Form "my-password"}}
+      <label class="field"><span class="field-label">Password you have now</span><input class="input" type="password" name="current_password" required autofocus autocomplete="current-password"></label>
+      <label class="field"><span class="field-label">New password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="new_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
+      <label class="field"><span class="field-label">New password again</span><input class="input" type="password" name="confirm_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
+      {{if .TOTPEnabled}}<label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="totp_code" required autocomplete="one-time-code"></label>{{end}}
+      {{end}}
+      <div class="btns"><button type="submit" class="btn {{if $page.Danger}}btn-danger{{else}}btn-primary{{end}} btn-lg">{{$page.Button}}</button><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}{{$page.Back}}">Cancel</a>{{if and (eq .Form "rule-sign-in") .SignIn}}<button type="submit" class="btn btn-ghost btn-lg" formaction="{{$.AdminBase}}{{$page.Action}}/clear">Turn off</button>{{end}}</div>
+    </form>
+    {{end}}
+  </section>
+</div>
+{{if eq .Form "webhook"}}
+<script nonce="__CSP_NONCE__">
+document.querySelectorAll('.wh-form').forEach(function (form) {
+  var type = form.elements.type, events = form.elements.events;
+  var boxes = form.querySelectorAll('[data-event]');
+  function fields() {
+    form.querySelectorAll('[data-for]').forEach(function (el) { el.hidden = el.dataset.for.split(' ').indexOf(type.value) < 0; });
+  }
+  fields();
+  type.addEventListener('change', fields);
+  var chosen = events.value.split(',').map(function (s) { return s.trim(); });
+  boxes.forEach(function (box) { box.checked = chosen.indexOf(box.dataset.event) >= 0; });
+  var shown = Array.from(boxes).map(function (box) { return box.dataset.event; });
+  var other = chosen.filter(function (e) { return e && e !== 'all' && shown.indexOf(e) < 0; });
+  form.addEventListener('submit', function () {
+    var list = Array.from(boxes).filter(function (box) { return box.checked; }).map(function (box) { return box.dataset.event; }).concat(other);
+    events.value = list.length ? list.join(',') : 'all';
+  });
+});
+</script>
+{{end}}
+{{end}}

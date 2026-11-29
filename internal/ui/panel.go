@@ -143,9 +143,6 @@ func (h *Handlers) GetHome(w http.ResponseWriter, r *http.Request) {
 		"Sessions":  sessions,
 		"Security":  h.security(ctx, user),
 	}
-	if r.URL.Query().Get("avatar_err") != "" {
-		data["Error"] = "Gravatar has no picture for " + user.Email + "."
-	}
 	h.renderPanel(w, r, "home", user, data)
 }
 
@@ -179,4 +176,16 @@ func (h *Handlers) GetDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	sessions, _ := h.sessions.ListUserSessions(r.Context(), user.ID, sessID)
 	h.renderPanel(w, r, "devices", user, map[string]interface{}{"Sessions": sessions, "Accounts": accounts})
+}
+
+func (h *Handlers) GetEditProfile(w http.ResponseWriter, r *http.Request) {
+	user, _ := h.panelUser(w, r)
+	if user == nil {
+		return
+	}
+	data := map[string]interface{}{}
+	if r.URL.Query().Get("avatar_err") != "" {
+		data["Error"] = "Gravatar has no picture for " + user.Email + "."
+	}
+	h.renderPanel(w, r, "edit_profile", user, data)
 }

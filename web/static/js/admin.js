@@ -1,100 +1,9 @@
-var GKDialog = (function () {
-  var SLIDE_MS = 320;
-  var DOCK_QUERY = '(min-width: 1440px)';
-  var docked = null;
-
-  function isPanel(dialog) {
-    return dialog.classList.contains('panel');
-  }
-
-  function dockFits() {
-    return window.matchMedia(DOCK_QUERY).matches;
-  }
-
-  function flushPendingStyles(el) {
-    return el.getBoundingClientRect().height;
-  }
-
-  function onDockedKeydown(e) {
-    if (e.key === 'Escape' && docked) {
-      e.preventDefault();
-      close(docked);
-    }
-  }
-
-  function open(dialog) {
-    if (!dialog || dialog.open) return;
-    if (docked && docked !== dialog) close(docked);
-    if (isPanel(dialog) && dockFits()) {
-      docked = dialog;
-      dialog.show();
-      document.documentElement.classList.add('gk-panel-docked');
-      document.addEventListener('keydown', onDockedKeydown);
-    } else {
-      dialog.showModal();
-    }
-    if (!isPanel(dialog)) return;
-    flushPendingStyles(dialog);
-    dialog.classList.add('in');
-  }
-
-  function close(dialog) {
-    if (!dialog || !dialog.open) return;
-    if (!isPanel(dialog)) {
-      dialog.close();
-      return;
-    }
-    dialog.classList.remove('in');
-    if (docked === dialog) {
-      document.documentElement.classList.remove('gk-panel-docked');
-      document.removeEventListener('keydown', onDockedKeydown);
-      docked = null;
-    }
-    var finish = function () {
-      dialog.removeEventListener('transitionend', onEnd);
-      if (dialog.open) dialog.close();
-    };
-    var onEnd = function (e) {
-      if (e.target === dialog && e.propertyName === 'transform') finish();
-    };
-    dialog.addEventListener('transitionend', onEnd);
-    setTimeout(finish, SLIDE_MS);
-  }
-
-  return { open: open, close: close };
-})();
-
-document.addEventListener('DOMContentLoaded', function () {
-  document.querySelectorAll('[data-open-dialog]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      GKDialog.open(document.getElementById(btn.dataset.openDialog));
-    });
-  });
-
-  function openFromHash() {
-    var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
-    if (el && el.tagName === 'DIALOG') GKDialog.open(el);
-  }
-  openFromHash();
-  window.addEventListener('hashchange', openFromHash);
-
-  document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      GKDialog.close(btn.closest('dialog'));
-    });
-  });
-
-  document.querySelectorAll('dialog').forEach(function (dialog) {
-    dialog.addEventListener('click', function (e) {
-      if (e.target === dialog) GKDialog.close(dialog);
-    });
-    dialog.addEventListener('cancel', function (e) {
-      if (dialog.classList.contains('panel')) {
-        e.preventDefault();
-        GKDialog.close(dialog);
-      }
-    });
-  });
+document.addEventListener('click', function (e) {
+  var open = e.target.closest('[data-open-dialog]');
+  if (open) document.getElementById(open.dataset.openDialog).showModal();
+  var close = e.target.closest('[data-close-dialog]');
+  if (close) close.closest('dialog').close();
+  if (e.target.tagName === 'DIALOG') e.target.close();
 });
 
 var GK = (function () {
@@ -189,9 +98,9 @@ var GK = (function () {
     { group: 'Go to', icon: 'profile', label: 'My account', href: ADMIN_BASE + '/profile' },
     { group: 'Add', icon: 'plus', label: 'Add a person', href: ADMIN_BASE + '/users/new' },
     { group: 'Add', icon: 'plus', label: 'Add an app', href: ADMIN_BASE + '/apps/new' },
-    { group: 'Add', icon: 'plus', label: 'New rule', href: ADMIN_BASE + '/policies#new-policy-dialog' },
-    { group: 'Add', icon: 'plus', label: 'New group', href: ADMIN_BASE + '/groups#new-group-dialog' },
-    { group: 'Add', icon: 'plus', label: 'New invite', href: ADMIN_BASE + '/invites#new-invite-dialog' },
+    { group: 'Add', icon: 'plus', label: 'New rule', href: ADMIN_BASE + '/policies/new' },
+    { group: 'Add', icon: 'plus', label: 'New group', href: ADMIN_BASE + '/groups/new' },
+    { group: 'Add', icon: 'plus', label: 'New invite', href: ADMIN_BASE + '/invites/new' },
   ];
 
   var iconPaths = {

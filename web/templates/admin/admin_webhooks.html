@@ -1,21 +1,3 @@
-{{define "webhook-fields"}}
-<input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<input type="hidden" name="events" value="{{.W.Events}}">
-<div class="modal-body">
-  <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.W.Name}}" required placeholder="Discord"></label>
-  <label class="field"><span class="field-label">Send to</span><select class="input select" name="type">{{range .Types}}<option value="{{.Value}}" {{if eq .Value $.W.Type}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
-  <label class="field" data-for="discord slack ntfy_self generic"><span class="field-label">Address</span><input class="input" name="url" value="{{if ne .W.Type "email"}}{{.W.URL}}{{end}}" placeholder="https://"></label>
-  <label class="field" data-for="telegram"><span class="field-label">Bot token</span><input class="input mono" name="token" value="{{.W.Token}}" autocomplete="off"></label>
-  <label class="field" data-for="telegram"><span class="field-label">Chat ID</span><input class="input mono" name="chat_id" value="{{.W.ChatID}}" placeholder="-100123456789"></label>
-  <label class="field" data-for="ntfy ntfy_self"><span class="field-label">Topic</span><input class="input" name="topic" value="{{.W.Topic}}"></label>
-  <label class="field" data-for="ntfy_self"><span class="field-label">Username, optional</span><input class="input" name="username" value="{{.W.Username}}" autocomplete="off"></label>
-  <label class="field" data-for="ntfy_self"><span class="field-label">Password, optional</span><input class="input" type="password" name="password" value="{{.W.Password}}" autocomplete="new-password"></label>
-  <label class="field" data-for="email"><span class="field-label">Email address</span><input class="input" type="email" name="email_to" value="{{if eq .W.Type "email"}}{{.W.URL}}{{end}}"></label>
-  <p class="dim" style="margin:6px 0 0">Choose what to send. Nothing chosen sends everything.</p>
-  {{range .Groups}}<div class="field-label" style="margin-top:14px">{{.Name}}</div><div class="checks">{{range .Events}}<label><input type="checkbox" data-event="{{.Value}}">{{.Label}}</label>{{end}}</div>{{end}}
-</div>
-<div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">{{if .W.ID}}Save{{else}}Add{{end}}</button></div>
-{{end}}
 {{template "admin_base" .}}
 {{define "title"}}Notifications - GateKeeper Admin{{end}}
 {{define "content"}}
@@ -25,7 +7,7 @@
     <h1>Notifications<br><span>{{if eq .On 0}}are off.{{else if eq .On 1}}go to 1 place.{{else}}go to {{.On}} places.{{end}}</span></h1>
     <p class="lede">Get a message when something happens here.</p>
     {{template "flash" .}}
-    <div class="btns"><button type="button" class="btn btn-primary btn-lg" data-open-dialog="new-webhook-dialog">Add one</button></div>
+    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/webhooks/new">Add one</a></div>
   </section>
   <section class="stage stack">
     {{range .Webhooks}}
@@ -33,7 +15,7 @@
       <span><b>{{.Name}}</b><span>{{index $.TypeNames .Type}}, {{if eq .Events "all"}}everything{{else}}some events{{end}}{{if not .Enabled}}, off{{end}}</span></span>
       <span class="acts">
         <form method="POST" action="{{$.AdminBase}}/webhooks/{{.ID}}/test"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">Test</button></form>
-        <button type="button" class="link" data-open-dialog="edit-wh-{{.ID}}">Change</button>
+        <a class="link" href="{{$.AdminBase}}/webhooks/{{.ID}}">Change</a>
         <form method="POST" action="{{$.AdminBase}}/webhooks/{{.ID}}/toggle"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">{{if .Enabled}}Turn off{{else}}Turn on{{end}}</button></form>
         <form method="POST" action="{{$.AdminBase}}/webhooks/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link bad" data-confirm="Delete {{.Name}}?">Delete</button></form>
       </span>
@@ -41,26 +23,4 @@
     {{else}}<div class="slot-box empty-box"><b>No notifications yet</b><span>Discord, Slack, Telegram, ntfy, email or any address that takes JSON.</span></div>{{end}}
   </section>
 </div>
-{{range .Webhooks}}<dialog id="edit-wh-{{.ID}}" class="panel"><div class="modal-head"><h2>{{.Name}}</h2></div><form method="POST" action="{{$.AdminBase}}/webhooks/{{.ID}}/edit" class="wh-form">{{template "webhook-fields" dict "W" . "CSRF" $.CSRFToken "Types" $.Types "Groups" $.Groups}}</form></dialog>
-{{end}}
-<dialog id="new-webhook-dialog" class="panel"><div class="modal-head"><h2>New notification</h2></div><form method="POST" action="{{$.AdminBase}}/webhooks" class="wh-form">{{template "webhook-fields" dict "W" .New "CSRF" .CSRFToken "Types" .Types "Groups" .Groups}}</form></dialog>
-<script nonce="__CSP_NONCE__">
-document.querySelectorAll('.wh-form').forEach(function (form) {
-  var type = form.elements.type, events = form.elements.events;
-  var boxes = form.querySelectorAll('[data-event]');
-  function fields() {
-    form.querySelectorAll('[data-for]').forEach(function (el) { el.hidden = el.dataset.for.split(' ').indexOf(type.value) < 0; });
-  }
-  fields();
-  type.addEventListener('change', fields);
-  var chosen = events.value.split(',').map(function (s) { return s.trim(); });
-  boxes.forEach(function (box) { box.checked = chosen.indexOf(box.dataset.event) >= 0; });
-  var shown = Array.from(boxes).map(function (box) { return box.dataset.event; });
-  var other = chosen.filter(function (e) { return e && e !== 'all' && shown.indexOf(e) < 0; });
-  form.addEventListener('submit', function () {
-    var list = Array.from(boxes).filter(function (box) { return box.checked; }).map(function (box) { return box.dataset.event; }).concat(other);
-    events.value = list.length ? list.join(',') : 'all';
-  });
-});
-</script>
 {{end}}

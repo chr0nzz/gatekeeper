@@ -27,8 +27,11 @@ func TestAppLauncherAndAskingForAKey(t *testing.T) {
 	cookie := u.signIn(t, id)
 
 	body := u.get("/", cookie).Body.String()
-	if !strings.Contains(body, `href="https://open.example.com"`) || strings.Contains(body, `href="https://shut.example.com"`) || !strings.Contains(body, ">Ask</button>") || strings.Contains(body, "secret") {
+	if !strings.Contains(body, `href="https://open.example.com"`) || strings.Contains(body, `href="https://shut.example.com"`) || !strings.Contains(body, `href="/apps/ask"`) || strings.Contains(body, "secret") {
 		t.Fatal("wrong apps on the home page")
+	}
+	if list := u.get("/apps/ask", cookie).Body.String(); !strings.Contains(list, ">Ask</button>") || strings.Contains(list, "secret") {
+		t.Error("wrong apps to ask for")
 	}
 	if rec := u.get("/apps/ask?key="+url.QueryEscape(shut), cookie); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Ask for a key") {
 		t.Errorf("ask page = %d", rec.Code)
@@ -46,12 +49,15 @@ func TestAppLauncherAndAskingForAKey(t *testing.T) {
 	if len(reqs) != 1 || reqs[0].AppKey != shut || u.auditCount("key.requested") != 1 {
 		t.Fatalf("requests = %+v, audit = %d", reqs, u.auditCount("key.requested"))
 	}
-	if !strings.Contains(u.get("/", cookie).Body.String(), ">Asked</span>") {
-		t.Error("the home page does not show the request")
+	if !strings.Contains(u.get("/apps/ask", cookie).Body.String(), ">Asked</span>") {
+		t.Error("the list does not show the request")
 	}
 	u.set(t, "key_requests_enabled", "0")
 	if strings.Contains(u.get("/", cookie).Body.String(), "shut") {
 		t.Error("closed apps are shown when asking is off")
+	}
+	if rec := u.get("/apps/ask", cookie); location(rec) != "/" {
+		t.Error("the list opens when asking is off")
 	}
 }
 

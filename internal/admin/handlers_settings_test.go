@@ -114,26 +114,27 @@ func TestSystemPagesRender(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	for path, want := range map[string]string{
-		"/settings":           "Allowed redirects",
-		"/settings/email":     `name="smtp_host"`,
-		"/settings/signup":    `name="registration_mode"`,
-		"/settings/passwords": `name="password_min_length"`,
-		"/settings/sessions":  `name="audit_retention_days"`,
-		"/settings/look":      `name="login_app_name"`,
-		"/settings/redirects": `name="redirect_allowed_hosts"`,
-		"/settings/key":       "RS256",
-		"/social":             "/auth/social/discord/callback",
-		"/webhooks":           "totp.recovery_used",
-		"/backups":            `name="backup_storage"`,
-		"/admins":             "admin@example.com",
-		"/profile":            "Password only.",
+		"/settings":              "Allowed redirects",
+		"/settings/email":        `name="smtp_host"`,
+		"/settings/signup":       `name="registration_mode"`,
+		"/settings/email-design": `name="email_accent_color"`,
+		"/settings/passwords":    `name="password_min_length"`,
+		"/settings/sessions":     `name="audit_retention_days"`,
+		"/settings/look":         `name="login_app_name"`,
+		"/settings/redirects":    `name="redirect_allowed_hosts"`,
+		"/settings/key":          "RS256",
+		"/social":                "/auth/social/discord/callback",
+		"/webhooks":              "No notifications yet",
+		"/backups":               `name="backup_storage"`,
+		"/admins":                "admin@example.com",
+		"/profile":               "Password only.",
 	} {
 		rec := a.get(path, cookie)
 		if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, want) || !strings.Contains(body, "</html>") {
 			t.Errorf("%s: %d, has %q: %v", path, rec.Code, want, strings.Contains(body, want))
 		}
 	}
-	for _, path := range []string{"/settings/email-design", "/settings/nothing"} {
+	for _, path := range []string{"/settings/nothing"} {
 		if rec := a.get(path, cookie); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
@@ -516,8 +517,8 @@ func TestGroupLifecycleAddsAndRemovesMembers(t *testing.T) {
 	cookie := a.signIn(t)
 	ctx := context.Background()
 
-	if rec := a.postForm("/groups", url.Values{"name": {"  "}}, cookie); adminLocation(rec) != "/groups" {
-		t.Fatalf("blank group redirect: got %q", adminLocation(rec))
+	if rec := a.postForm("/groups", url.Values{"name": {"  "}}, cookie); !strings.Contains(rec.Body.String(), "A group needs a name.") {
+		t.Fatal("a blank group name was not refused")
 	}
 	if groups, _ := a.h.groups.List(ctx); len(groups) != 0 {
 		t.Fatalf("blank name created %d groups", len(groups))

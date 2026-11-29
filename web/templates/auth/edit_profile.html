@@ -1,0 +1,24 @@
+{{template "base" .}}
+{{define "title"}}Edit profile - GateKeeper{{end}}
+{{define "content"}}
+<main class="main"><div class="page">
+<div class="split">
+  <section class="hero lead">
+    <div class="kicker"><a href="/" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>Home</div>
+    <div class="person-head">{{if .User.HasAvatar}}<img src="/avatar/{{.User.ID}}" alt="" width="72" height="72">{{end}}<h1>Your<br><span>profile.</span></h1></div>
+    <p class="lede">Your name and picture are shown to admins and to apps that ask for them.</p>
+    {{template "panel-flash" .}}
+    <div class="todo"><form method="POST" action="/profile/avatar"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>Picture <span class="dim">from Gravatar</span></span><button type="submit">{{if .User.HasAvatar}}Get it again{{else}}Use it{{end}}</button></form></div>
+  </section>
+  <section class="stage">
+    <form method="POST" action="/profile/name" class="form">
+      <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+      <label class="field"><span class="field-label">Name</span><input class="input" name="display_name" value="{{.User.DisplayName}}" autofocus autocomplete="name"></label>
+      <div class="field"><span class="field-label">Email</span><div class="copy-line"><code>{{.User.Email}}</code></div></div>
+      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Save</button><a class="btn btn-ghost btn-lg" href="/">Cancel</a></div>
+    </form>
+  </section>
+</div>
+</div></main>
+{{template "panel-dock" .}}
+{{end}}

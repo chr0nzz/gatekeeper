@@ -215,19 +215,7 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 	locked := lockedUntil.Valid && lockedUntil.Int64 > time.Now().Unix()
 
 	userGroups, _ := h.groups.GetUserGroups(ctx, id)
-	inGroup := map[string]bool{}
-	for _, g := range userGroups {
-		inGroup[g] = true
-	}
-	type groupMembership struct {
-		queries.Group
-		IsMember bool
-	}
-	allGroups, _ := h.groups.List(ctx)
-	var groups []groupMembership
-	for _, g := range allGroups {
-		groups = append(groups, groupMembership{Group: g, IsMember: inGroup[g.Name]})
-	}
+	groups := h.groupMemberships(ctx, id)
 
 	var newest *queries.App
 	var newestAt int64
@@ -239,16 +227,6 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 	existingAdmin, _ := h.admins.GetByEmail(ctx, user.Email)
 	strength, weak, off := signInStrength(*user, len(passkeys), locked)
 
-	errMessages := map[string]string{
-		"admin_missing":  "Password is required.",
-		"admin_mismatch": "Passwords do not match.",
-		"admin_exists":   "An admin account with this email already exists.",
-		"admin_server":   "Server error. Please try again.",
-		"delete_email":   "The email did not match, so nothing was deleted.",
-		"passkey_failed": "The email could not be sent. Check the email settings.",
-		"reset_failed":   "The password reset email could not be sent. Check the email settings.",
-		"weak_password":  fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(ctx).MinLength),
-	}
 	successMessages := map[string]string{
 		"reset_sent":     "Password reset email sent.",
 		"passkey_asked":  "Email sent asking for a passkey.",
@@ -274,7 +252,7 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 		"NewestAt":      newestAt,
 		"IsAdmin":       existingAdmin != nil,
 		"HasPassword":   user.PasswordHash != "",
-		"Error":         errMessages[r.URL.Query().Get("err")],
+		"Error":         h.userErrors(ctx)[r.URL.Query().Get("err")],
 		"Success":       successMessages[r.URL.Query().Get("success")],
 	})
 }
@@ -340,4 +318,36 @@ func (h *Handlers) PostUserPasskeyDelete(w http.ResponseWriter, r *http.Request)
 	h.passkeys.DeleteCredential(r.Context(), id, chi.URLParam(r, "passkey"))
 	h.auditLog.Log(r.Context(), audit.EventPasskeyRevoked, id, h.adminIDFromRequest(r), r.RemoteAddr, "admin")
 	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusSeeOther)
+}
+
+type groupMembership struct {
+	queries.Group
+	IsMember bool
+}
+
+func (h *Handlers) groupMemberships(ctx context.Context, userID string) []groupMembership {
+	names, _ := h.groups.GetUserGroups(ctx, userID)
+	in := map[string]bool{}
+	for _, name := range names {
+		in[name] = true
+	}
+	all, _ := h.groups.List(ctx)
+	var out []groupMembership
+	for _, g := range all {
+		out = append(out, groupMembership{Group: g, IsMember: in[g.Name]})
+	}
+	return out
+}
+
+func (h *Handlers) userErrors(ctx context.Context) map[string]string {
+	return map[string]string{
+		"admin_missing":  "Password is required.",
+		"admin_mismatch": "Passwords do not match.",
+		"admin_exists":   "An admin account with this email already exists.",
+		"admin_server":   "Server error. Please try again.",
+		"delete_email":   "The email did not match, so nothing was deleted.",
+		"passkey_failed": "The email could not be sent. Check the email settings.",
+		"reset_failed":   "The password reset email could not be sent. Check the email settings.",
+		"weak_password":  fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(ctx).MinLength),
+	}
 }

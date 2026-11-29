@@ -73,7 +73,11 @@ func TestAdminSmallFixes(t *testing.T) {
 		"/admins":                      {"email": {"z@example.com"}, "password": {"x"}, "confirm": {"x"}},
 	} {
 		rec := a.postForm(path, form, cookie)
-		if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "at least 12 characters") {
+		body := rec.Body.String()
+		if path := adminLocation(rec); path != "" {
+			body = a.get(path, cookie).Body.String()
+		}
+		if !strings.Contains(body, "alert-err") || !strings.Contains(body, "at least 12 characters") {
 			t.Errorf("%s did not explain the weak password", path)
 		}
 	}

@@ -94,8 +94,8 @@ func TestProfileNameUpdatePersists(t *testing.T) {
 	if got := uiAcctUser(t, h, id).DisplayName; got != "Ada Lovelace" {
 		t.Fatalf("display name = %q, want trimmed %q", got, "Ada Lovelace")
 	}
-	if body := h.get("/", cookie).Body.String(); !strings.Contains(body, "Ada Lovelace") {
-		t.Fatal("home page did not render the new display name")
+	if body := h.get("/profile", cookie).Body.String(); !strings.Contains(body, "Ada Lovelace") {
+		t.Fatal("profile page did not render the new display name")
 	}
 }
 

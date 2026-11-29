@@ -178,34 +178,34 @@ func (h *Handlers) PostBackupUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := r.ParseMultipartForm(64 << 20); err != nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Upload too large or malformed"), http.StatusSeeOther)
+		h.showForm(w, r, "upload", "Upload too large or malformed")
 		return
 	}
 	file, _, err := r.FormFile("backup")
 	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("No file uploaded"), http.StatusSeeOther)
+		h.showForm(w, r, "upload", "No file uploaded")
 		return
 	}
 	defer file.Close()
 
 	encrypted, err := io.ReadAll(file)
 	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Read failed: "+err.Error()), http.StatusSeeOther)
+		h.showForm(w, r, "upload", "Read failed: "+err.Error())
 		return
 	}
 
 	plain, err := gkbackup.Decrypt(encrypted, []byte(h.secretKey))
 	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Decrypt failed - this backup was not encrypted with the current SECRET_KEY, or the file is corrupt"), http.StatusSeeOther)
+		h.showForm(w, r, "upload", "Decrypt failed - this backup was not encrypted with the current SECRET_KEY, or the file is corrupt")
 		return
 	}
 	if !bytes.HasPrefix(plain, []byte(sqliteHeader)) {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Decrypted file is not a valid GateKeeper database"), http.StatusSeeOther)
+		h.showForm(w, r, "upload", "Decrypted file is not a valid GateKeeper database")
 		return
 	}
 
 	if err := os.WriteFile(h.dbPath+".restore", plain, 0600); err != nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Write failed: "+err.Error()), http.StatusSeeOther)
+		h.showForm(w, r, "upload", "Write failed: "+err.Error())
 		return
 	}
 

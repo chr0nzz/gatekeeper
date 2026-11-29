@@ -44,6 +44,10 @@ func (h *Handlers) GetAskForKey(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
+	if !r.URL.Query().Has("key") {
+		h.renderAskList(w, r)
+		return
+	}
 	app := h.askableApp(r, data.UserID, r.URL.Query().Get("key"))
 	if app == nil {
 		http.Redirect(w, r, "/", http.StatusFound)
@@ -78,4 +82,19 @@ func (h *Handlers) PostAskForKey(w http.ResponseWriter, r *http.Request) {
 		h.auditLog.Log(r.Context(), "key.requested", data.UserID, "", r.RemoteAddr, app.Name)
 	}
 	http.Redirect(w, r, "/?success=asked", http.StatusSeeOther)
+}
+
+func (h *Handlers) renderAskList(w http.ResponseWriter, r *http.Request) {
+	user, _ := h.panelUser(w, r)
+	if user == nil {
+		return
+	}
+	_, closed, _ := h.apps.UserApps(r.Context(), user.ID)
+	if len(closed) == 0 || !h.keyRequestsEnabled(r.Context()) {
+		http.Redirect(w, r, "/", http.StatusFound)
+		return
+	}
+	h.renderPanel(w, r, "ask", user, map[string]interface{}{
+		"OtherApps": closed, "Requested": h.apps.Requested(r.Context(), user.ID),
+	})
 }

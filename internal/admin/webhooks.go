@@ -3,7 +3,6 @@ package admin
 import (
 	"net/http"
 
-	"github.com/chr0nzz/gatekeeper/internal/db/queries"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -66,8 +65,7 @@ func (h *Handlers) renderWebhooks(w http.ResponseWriter, r *http.Request, errMsg
 		}
 	}
 	h.render(w, r, "admin_webhooks.html", map[string]interface{}{
-		"Webhooks": hooks, "On": on, "TypeNames": names, "Types": webhookTypes, "Groups": webhookGroups,
-		"New": queries.Webhook{Type: "discord", Events: "all"}, "Error": errMsg, "Success": okMsg,
+		"Webhooks": hooks, "On": on, "TypeNames": names, "Error": errMsg, "Success": okMsg,
 	})
 }
 

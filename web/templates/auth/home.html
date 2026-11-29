@@ -15,12 +15,12 @@
       {{end}}{{end}}
       {{if gt (len .Sessions) 3}}<div><span class="dim">{{len .Sessions}} devices in all</span><a href="/devices">See them</a></div>{{end}}
     </div>
-    <div class="btns"><button type="button" class="btn btn-ghost btn-lg" data-open-dialog="profile-dialog">Edit profile</button></div>
+    <div class="btns"><a class="btn btn-ghost btn-lg" href="/profile">Edit profile</a></div>
   </section>
   <section class="stage stack">
     <div class="launch">
       {{range .Apps}}<a class="launch-app" href="{{.LaunchURL}}">{{template "app-icon" .}}<b>{{.Name}}</b></a>{{end}}
-      {{if .OtherApps}}<button type="button" class="launch-app ask" data-open-dialog="ask-dialog"><svg viewBox="-8 -8 16 18" aria-hidden="true"><circle cy="-3.4" r="4.2"/><path d="M-2-1h4l1.7 9.5h-7.4z"/></svg><span>Ask for<br>another app</span></button>{{end}}
+      {{if .OtherApps}}<a class="launch-app ask" href="/apps/ask"><svg viewBox="-8 -8 16 18" aria-hidden="true"><circle cy="-3.4" r="4.2"/><path d="M-2-1h4l1.7 9.5h-7.4z"/></svg><span>Ask for<br>another app</span></a>{{end}}
       {{if not (or .Apps .OtherApps)}}<div class="slot-box empty-box"><b>No apps yet</b><span>An admin gives you keys to apps.</span></div>{{end}}
     </div>
     <div class="slot-row">
@@ -32,7 +32,5 @@
   </section>
 </div>
 </div></main>
-<dialog id="profile-dialog"><div class="modal-head"><h2>Your profile</h2></div><div class="modal-body"><form method="POST" action="/profile/name" id="name-form"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><label class="field"><span class="field-label">Name</span><input class="input" name="display_name" value="{{.User.DisplayName}}" autocomplete="name"></label></form><form method="POST" action="/profile/avatar" class="todo" style="display:block"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><div><span>Picture <span class="dim">from Gravatar</span></span><button type="submit">{{if .User.HasAvatar}}Get it again{{else}}Use it{{end}}</button></div></form></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" form="name-form" class="btn btn-primary">Save name</button></div></dialog>
-{{if .OtherApps}}<dialog id="ask-dialog"><div class="modal-head"><h2>Ask for a key</h2><p>An admin gets your request.</p></div><div class="modal-body"><div class="todo">{{range .OtherApps}}<form method="POST" action="/apps/ask"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="key" value="{{.Key}}"><span class="ask-row">{{template "app-icon" .}}{{.Name}}</span>{{if index $.Requested .Key}}<span class="dim">Asked</span>{{else}}<button type="submit">Ask</button>{{end}}</form>{{end}}</div></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Close</button></div></dialog>{{end}}
 {{template "panel-dock" .}}
 {{end}}

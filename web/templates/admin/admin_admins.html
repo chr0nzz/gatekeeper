@@ -7,7 +7,7 @@
     <h1>{{if eq .AdminCount 1}}1 person<br><span>runs this.</span>{{else}}{{.AdminCount}} people<br><span>run this.</span>{{end}}</h1>
     <p class="lede">An admin can change everything here.</p>
     {{template "flash" .}}
-    <div class="btns"><button type="button" class="btn btn-primary btn-lg" data-open-dialog="new-admin-dialog">New admin</button></div>
+    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/admins/new">New admin</a></div>
   </section>
   <section class="stage stack">
     {{range .Admins}}
@@ -24,5 +24,4 @@
     {{end}}
   </section>
 </div>
-<dialog id="new-admin-dialog"><div class="modal-head"><h2>New admin</h2></div><form method="POST" action="{{$.AdminBase}}/admins"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Name, optional</span><input class="input" name="display_name" autocomplete="off"></label><label class="field"><span class="field-label">Email address</span><input class="input" type="email" name="email" required autocomplete="off"></label><label class="field"><span class="field-label">Password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label><label class="field"><span class="field-label">The same password again</span><input class="input" type="password" name="confirm" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Add admin</button></div></form></dialog>
 {{end}}

@@ -188,7 +188,7 @@ app.immich:///oauth-callback</pre>
         </div>
         <div style="padding:10px 16px;border-top:1px solid var(--bd-0);font-size:11.5px;color:var(--tx-3)">
           On success GateKeeper sets <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-User</span>, <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Email</span>, and <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Groups</span> (comma-separated group names) headers on the forwarded request.
-          <span style="display:inline-block;margin-left:10px;padding-left:10px;border-left:1px solid var(--bd-1)">Using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">credential injection</a>? Also add <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> to <span style="font-family:var(--font-mono);color:var(--tx-2)">authResponseHeaders</span>.</span>
+          <span style="display:inline-block;margin-left:10px;padding-left:10px;border-left:1px solid var(--bd-1)">Using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">app sign-in</a>? Also add <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> to <span style="font-family:var(--font-mono);color:var(--tx-2)">authResponseHeaders</span>.</span>
         </div>
       </div>
 
@@ -213,17 +213,28 @@ app.immich:///oauth-callback</pre>
 
     location = /gk-auth {
         internal;
-        proxy_pass              {{.BaseURL}}/auth/verify;
+        proxy_pass              http://gatekeeper:8282/auth/verify;
         proxy_pass_request_body off;
         proxy_set_header        Content-Length "";
         proxy_set_header        X-Forwarded-Host $host;
         proxy_set_header        X-Forwarded-Proto $scheme;
         proxy_set_header        X-Forwarded-Uri $request_uri;
+        proxy_intercept_errors  on;
+        error_page              302 = @gk_unauthorized;
+    }
+
+    location @gk_unauthorized {
+        return 401;
+    }
+
+    error_page 401 = @gk_login;
+    location @gk_login {
+        return 302 {{.BaseURL}}/login?redirect_uri=$scheme://$host$request_uri;
     }
 }</pre>
         </div>
         <div style="padding:10px 16px;border-top:1px solid var(--bd-0);font-size:11.5px;color:var(--tx-3)">
-          Requires <span style="font-family:var(--font-mono);color:var(--tx-2)">ngx_http_auth_request_module</span> - included in most Nginx builds. The <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> lines are only needed when using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">credential injection</a>.
+          Requires <span style="font-family:var(--font-mono);color:var(--tx-2)">ngx_http_auth_request_module</span> - included in most Nginx builds. The <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> lines are only needed when using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">app sign-in</a>.
         </div>
       </div>
 
@@ -238,7 +249,7 @@ app.immich:///oauth-callback</pre>
 }</pre>
         </div>
         <div style="padding:10px 16px;border-top:1px solid var(--bd-0);font-size:11.5px;color:var(--tx-3)">
-          Requires Caddy v2.5+ with the <span style="font-family:var(--font-mono);color:var(--tx-2)">forward_auth</span> directive. <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> is only forwarded when using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">credential injection</a>.
+          Requires Caddy v2.5+ with the <span style="font-family:var(--font-mono);color:var(--tx-2)">forward_auth</span> directive. <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> is only forwarded when using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">app sign-in</a>.
         </div>
       </div>
     </div>

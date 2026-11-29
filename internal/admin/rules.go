@@ -97,15 +97,15 @@ func (h *Handlers) PostCreatePolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
-		h.renderRules(w, r, "", "A rule needs a name.")
+		h.showForm(w, r, "rule", "A rule needs a name.")
 		return
 	}
 	if existing, _ := h.policies.GetByName(r.Context(), name); existing != nil {
-		h.renderRules(w, r, existing.ID, "There is already a rule with that name.")
+		h.showForm(w, r, "rule", "There is already a rule with that name.")
 		return
 	}
 	if err := h.policies.Create(r.Context(), name, strings.TrimSpace(r.FormValue("description"))); err != nil {
-		h.renderRules(w, r, "", "The rule could not be made.")
+		h.showForm(w, r, "rule", "The rule could not be made.")
 		return
 	}
 	h.auditLog.Log(r.Context(), "policy.created", "", h.adminIDFromRequest(r), r.RemoteAddr, name)

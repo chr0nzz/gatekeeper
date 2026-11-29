@@ -1,0 +1,17 @@
+{{template "base" .}}
+{{define "title"}}Ask for a key - GateKeeper{{end}}
+{{define "content"}}
+<main class="main"><div class="page">
+<div class="split">
+  <section class="hero lead">
+    <div class="kicker"><a href="/" aria-label="Back to Home"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>Home</div>
+    <h1>Ask for<br><span>a key.</span></h1>
+    <p class="lede">An admin gets your request.</p>
+  </section>
+  <section class="stage">
+    <div class="todo">{{range .OtherApps}}<form method="POST" action="/apps/ask"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="key" value="{{.Key}}"><span class="ask-row">{{template "app-icon" .}}{{.Name}}</span>{{if index $.Requested .Key}}<span class="dim">Asked</span>{{else}}<button type="submit">Ask</button>{{end}}</form>{{end}}</div>
+  </section>
+</div>
+</div></main>
+{{template "panel-dock" .}}
+{{end}}

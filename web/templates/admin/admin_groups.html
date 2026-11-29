@@ -7,12 +7,11 @@
     <h1>{{if eq (len .Groups) 1}}1 group.{{else}}{{len .Groups}} groups.{{end}}</h1>
     <p class="lede">Apps can use groups to decide what someone may do. Who may open an app is set by rules.</p>
     {{template "people-tabs" .}}
-    <div class="btns"><button type="button" class="btn btn-primary btn-lg" data-open-dialog="new-group-dialog">New group</button></div>
+    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/groups/new">New group</a></div>
   </section>
   <section class="stage stack">
     {{range .Groups}}<a class="slot-box wide on-soft" href="{{$.AdminBase}}/groups/{{.ID}}"><span><b>{{.Name}}</b><span>{{if .Description}}{{.Description}}{{else}}No description{{end}}</span></span><span>{{if eq .MemberCount 1}}1 person{{else}}{{.MemberCount}} people{{end}}</span></a>
     {{else}}<div class="slot-box empty-box"><b>No groups yet</b><span>Make one and add people to it.</span></div>{{end}}
   </section>
 </div>
-<dialog id="new-group-dialog"><div class="modal-head"><h2>New group</h2><p>Apps receive the name exactly as you type it.</p></div><form method="POST" action="{{$.AdminBase}}/groups"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Name</span><input class="input" name="name" required autocomplete="off"></label><label class="field"><span class="field-label">Description, optional</span><input class="input" name="description" autocomplete="off"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Make group</button></div></form></dialog>
 {{end}}

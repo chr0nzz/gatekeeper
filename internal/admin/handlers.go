@@ -200,7 +200,9 @@ func (h *Handlers) render(w http.ResponseWriter, r *http.Request, name string, d
 	}
 	data["CSRFToken"] = h.csrfToken(r)
 	data["AdminBase"] = h.adminBase
-	data["ActivePage"] = activePageFor(name)
+	if name != "admin_form.html" {
+		data["ActivePage"] = activePageFor(name)
+	}
 	data["AdminEmail"] = h.adminEmailFromRequest(r)
 	data["AppVersion"] = h.version
 	var userCount, clientCount int
@@ -293,6 +295,10 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/users", h.PostCreateUser)
 		r.Get("/users/{id}", h.GetUser)
 		r.Post("/users/{id}/password", h.PostSetPassword)
+		r.Get("/users/{id}/name", h.getUserForm("user-name"))
+		r.Get("/users/{id}/groups", h.getUserForm("user-groups"))
+		r.Get("/users/{id}/password", h.getUserForm("user-password"))
+		r.Get("/users/{id}/make-admin", h.getUserForm("user-admin"))
 		r.Post("/users/{id}/reset-email", h.PostSendReset)
 		r.Post("/users/{id}/disable", h.PostDisableUser)
 		r.Post("/users/{id}/enable", h.PostEnableUser)
@@ -329,17 +335,21 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/clients/{id}/test", h.GetClientTest)
 		r.Get("/policies", h.GetPolicies)
 		r.Post("/policies", h.PostCreatePolicy)
+		r.Get("/policies/new", h.getForm("rule"))
 		r.Get("/policies/{id}", h.GetPolicy)
+		r.Get("/policies/{id}/sign-in", h.GetPolicySignIn)
 		r.Post("/policies/{id}/delete", h.PostDeletePolicy)
 		r.Post("/policies/{id}/members", h.PostAddPolicyMember)
 		r.Post("/policies/{id}/members/{userID}/remove", h.PostRemovePolicyMember)
 		r.Post("/policies/{id}/inject", h.PostPolicyInject)
 		r.Post("/policies/{id}/inject/clear", h.PostPolicyInjectClear)
 		r.Get("/invites", h.GetInvites)
+		r.Get("/invites/new", h.getForm("invite"))
 		r.Post("/invites", h.PostCreateInvite)
 		r.Post("/invites/{id}/revoke", h.PostRevokeInvite)
 		r.Get("/groups", h.GetGroups)
 		r.Post("/groups", h.PostCreateGroup)
+		r.Get("/groups/new", h.getForm("group"))
 		r.Get("/groups/{id}", h.GetGroup)
 		r.Post("/groups/{id}/delete", h.PostDeleteGroup)
 		r.Post("/groups/{id}/members", h.PostAddGroupMember)
@@ -355,6 +365,8 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/social", h.GetSocialSettings)
 		r.Post("/social", h.PostSocialSettings)
 		r.Get("/webhooks", h.GetWebhooks)
+		r.Get("/webhooks/new", h.getForm("webhook"))
+		r.Get("/webhooks/{id}", h.GetWebhook)
 		r.Post("/webhooks", h.PostCreateWebhook)
 		r.Post("/webhooks/{id}/edit", h.PostEditWebhook)
 		r.Post("/webhooks/{id}/delete", h.PostDeleteWebhook)
@@ -364,16 +376,20 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/backups", h.GetBackups)
 		r.Post("/backups/settings", h.PostBackupSettings)
 		r.Post("/backups/now", h.PostBackupNow)
+		r.Get("/backups/upload", h.getForm("upload"))
 		r.Post("/backups/upload", h.PostBackupUpload)
 		r.Get("/backups/{id}/download", h.GetBackupDownload)
 		r.Post("/backups/{id}/restore", h.PostBackupRestore)
 		r.Post("/backups/{id}/delete", h.PostBackupDelete)
 		r.Get("/admins", h.GetAdmins)
+		r.Get("/admins/new", h.getForm("admin"))
 		r.Post("/admins", h.PostCreateAdmin)
 		r.Post("/admins/{id}/delete", h.PostDeleteAdmin)
 		r.Post("/admins/{id}/reset-2fa", h.PostResetAdmin2FA)
 
 		r.Get("/profile", h.GetProfile)
+		r.Get("/profile/name", h.getForm("my-name"))
+		r.Get("/profile/password", h.getForm("my-password"))
 		r.Post("/profile/display-name", h.PostProfileDisplayName)
 		r.Post("/profile/password", h.PostProfilePassword)
 		r.Post("/profile/revoke-sessions", h.PostProfileRevokeSessions)
@@ -975,7 +991,7 @@ func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	password := r.FormValue("password")
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+id+"?err=weak_password", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+id+"/password?err=weak_password", http.StatusSeeOther)
 		return
 	}
 	hash, err := auth.HashPassword(password)
@@ -1477,7 +1493,6 @@ var adminErrors = map[string]string{
 	"last":     "You cannot delete the last admin.",
 	"mismatch": "The two passwords are not the same.",
 	"missing":  "Email and password are required.",
-	"weak":     "That password does not follow the password rules.",
 	"exists":   "An admin with that email already exists.",
 	"server":   "That did not work. Try again.",
 }
@@ -1492,24 +1507,24 @@ func (h *Handlers) PostCreateAdmin(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	confirm := r.FormValue("confirm")
 	if email == "" || password == "" {
-		http.Redirect(w, r, h.adminBase+"/admins?err=missing", http.StatusSeeOther)
+		h.showForm(w, r, "admin", adminErrors["missing"])
 		return
 	}
 	if password != confirm {
-		http.Redirect(w, r, h.adminBase+"/admins?err=mismatch", http.StatusSeeOther)
+		h.showForm(w, r, "admin", adminErrors["mismatch"])
 		return
 	}
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/admins?err=weak", http.StatusSeeOther)
+		h.showForm(w, r, "admin", err.Error())
 		return
 	}
 	hash, err := auth.HashPassword(password)
 	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/admins?err=server", http.StatusSeeOther)
+		h.showForm(w, r, "admin", adminErrors["server"])
 		return
 	}
 	if err := h.admins.Create(r.Context(), email, hash, displayName); err != nil {
-		http.Redirect(w, r, h.adminBase+"/admins?err=exists", http.StatusSeeOther)
+		h.showForm(w, r, "admin", adminErrors["exists"])
 		return
 	}
 	h.auditLog.Log(r.Context(), "admin.admin_created", "", h.adminIDFromRequest(r), r.RemoteAddr, email)
@@ -1578,25 +1593,25 @@ func (h *Handlers) PostMakeUserAdmin(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	confirm := r.FormValue("confirm")
 	if password == "" {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err=admin_missing", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_missing", http.StatusSeeOther)
 		return
 	}
 	if password != confirm {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err=admin_mismatch", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_mismatch", http.StatusSeeOther)
 		return
 	}
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err=weak_password", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=weak_password", http.StatusSeeOther)
 		return
 	}
 	existing, _ := h.admins.GetByEmail(r.Context(), user.Email)
 	if existing != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err=admin_exists", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_exists", http.StatusSeeOther)
 		return
 	}
 	hash, err := auth.HashPassword(password)
 	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err=admin_server", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_server", http.StatusSeeOther)
 		return
 	}
 	displayName := user.DisplayName
@@ -1604,7 +1619,7 @@ func (h *Handlers) PostMakeUserAdmin(w http.ResponseWriter, r *http.Request) {
 		displayName = user.Email
 	}
 	if err := h.admins.Create(r.Context(), user.Email, hash, displayName); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err=admin_server", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_server", http.StatusSeeOther)
 		return
 	}
 	h.auditLog.Log(r.Context(), "admin.admin_created", userID, h.adminIDFromRequest(r), r.RemoteAddr, user.Email)
@@ -1709,28 +1724,20 @@ func (h *Handlers) PostProfilePassword(w http.ResponseWriter, r *http.Request) {
 	newPass := r.FormValue("new_password")
 	confirm := r.FormValue("confirm_password")
 	if auth.VerifyPassword(current, admin.PasswordHash) != nil {
-		data := h.profilePageData(r)
-		data["Error"] = "Current password is incorrect"
-		h.render(w, r, "admin_profile.html", data)
+		h.showForm(w, r, "my-password", "Current password is incorrect")
 		return
 	}
 	if newPass != confirm {
-		data := h.profilePageData(r)
-		data["Error"] = "Passwords do not match"
-		h.render(w, r, "admin_profile.html", data)
+		h.showForm(w, r, "my-password", "Passwords do not match")
 		return
 	}
 	if err := h.passwordPolicy(r.Context()).Check(newPass); err != nil {
-		data := h.profilePageData(r)
-		data["Error"] = err.Error()
-		h.render(w, r, "admin_profile.html", data)
+		h.showForm(w, r, "my-password", err.Error())
 		return
 	}
 	hash, err := auth.HashPassword(newPass)
 	if err != nil {
-		data := h.profilePageData(r)
-		data["Error"] = err.Error()
-		h.render(w, r, "admin_profile.html", data)
+		h.showForm(w, r, "my-password", err.Error())
 		return
 	}
 	enabled, err := h.totp.Enabled(r.Context(), "admin:"+adminID)
@@ -1738,9 +1745,7 @@ func (h *Handlers) PostProfilePassword(w http.ResponseWriter, r *http.Request) {
 		err = h.verifyAdminCode(r, adminID, r.FormValue("totp_code"))
 	}
 	if err != nil {
-		data := h.profilePageData(r)
-		data["Error"] = err.Error()
-		h.render(w, r, "admin_profile.html", data)
+		h.showForm(w, r, "my-password", err.Error())
 		return
 	}
 	h.db.ExecContext(r.Context(), `UPDATE admin_users SET password_hash=? WHERE id=?`, hash, adminID)
@@ -2083,11 +2088,11 @@ func (h *Handlers) PostCreateGroup(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(r.FormValue("name"))
 	description := strings.TrimSpace(r.FormValue("description"))
 	if name == "" {
-		http.Redirect(w, r, h.adminBase+"/groups", http.StatusFound)
+		h.showForm(w, r, "group", "A group needs a name.")
 		return
 	}
 	if err := h.groups.Create(r.Context(), name, description); err != nil {
-		http.Error(w, "Could not create group: "+err.Error(), http.StatusInternalServerError)
+		h.showForm(w, r, "group", "The group could not be made. There may already be one with that name.")
 		return
 	}
 	h.auditLog.Log(r.Context(), "group.created", "", h.adminIDFromRequest(r), r.RemoteAddr, name)
@@ -2159,7 +2164,7 @@ func (h *Handlers) PostAddUserToGroup(w http.ResponseWriter, r *http.Request) {
 	groupID := chi.URLParam(r, "groupID")
 	h.groups.AddMember(r.Context(), groupID, userID)
 	h.auditLog.Log(r.Context(), "group.member_added", userID, h.adminIDFromRequest(r), r.RemoteAddr, groupID)
-	http.Redirect(w, r, h.adminBase+"/users/"+userID, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users/"+userID+"/groups", http.StatusFound)
 }
 
 func (h *Handlers) PostRemoveUserFromGroup(w http.ResponseWriter, r *http.Request) {
@@ -2171,7 +2176,7 @@ func (h *Handlers) PostRemoveUserFromGroup(w http.ResponseWriter, r *http.Reques
 	groupID := chi.URLParam(r, "groupID")
 	h.groups.RemoveMember(r.Context(), groupID, userID)
 	h.auditLog.Log(r.Context(), "group.member_removed", userID, h.adminIDFromRequest(r), r.RemoteAddr, groupID)
-	http.Redirect(w, r, h.adminBase+"/users/"+userID, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users/"+userID+"/groups", http.StatusFound)
 }
 
 // PostCreateWebhook creates a new webhook.

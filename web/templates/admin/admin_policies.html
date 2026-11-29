@@ -17,7 +17,7 @@
     {{end}}
     <div class="todo">
       <div><span>Address for your proxy</span><button type="button" data-copy="{{$.Address}}">Copy</button></div>
-      <div><span>Sign in to the app for them{{if .SignIn}} <span class="dim">as {{.SignIn}}</span>{{end}}</span><button type="button" data-open-dialog="inject-dialog">{{if .SignIn}}Change{{else}}Set up{{end}}</button></div>
+      <div><span>Sign in to the app for them{{if .SignIn}} <span class="dim">as {{.SignIn}}</span>{{end}}</span><a href="{{$.AdminBase}}/policies/{{.ID}}/sign-in">{{if .SignIn}}Change{{else}}Set up{{end}}</a></div>
       <form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>Delete this rule</span><button type="submit" class="bad" data-confirm="Delete the rule {{.Name}}?">Delete</button></form>
     </div>
     {{else}}
@@ -26,7 +26,7 @@
     <p class="lede">A rule says who may open an app. Make one, then choose it on the app.</p>
     {{template "flash" $}}
     {{end}}
-    <div class="btns"><button type="button" class="btn {{if .Current}}btn-ghost{{else}}btn-primary{{end}} btn-lg" data-open-dialog="new-policy-dialog">New rule</button></div>
+    <div class="btns"><a class="btn {{if .Current}}btn-ghost{{else}}btn-primary{{end}} btn-lg" href="{{$.AdminBase}}/policies/new">New rule</a></div>
   </section>
 
   <section class="stage stack">
@@ -39,9 +39,4 @@
   </section>
 </div>
 
-<dialog id="new-policy-dialog"><div class="modal-head"><h2>New rule</h2></div><form method="POST" action="{{$.AdminBase}}/policies"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Name</span><input class="input" name="name" required autocomplete="off" placeholder="family"><span class="field-hint">It cannot be changed later.</span></label><label class="field"><span class="field-label">Description, optional</span><input class="input" name="description" autocomplete="off"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Make rule</button></div></form></dialog>
-
-{{with .Current}}
-<dialog id="inject-dialog"><div class="modal-head"><h2>Sign in for them</h2><p>For forward-auth apps that ask for a username and password with HTTP Basic. Your proxy must pass on the Authorization header.</p></div><form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/inject"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Username</span><input class="input" name="inject_username" value="{{.SignIn}}" autocomplete="off"></label><label class="field"><span class="field-label">Password{{if .SignIn}}, leave empty to keep it{{end}}</span><input class="input" type="password" name="inject_password" autocomplete="new-password"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save</button>{{if .SignIn}}<button type="submit" class="btn btn-ghost" formaction="{{$.AdminBase}}/policies/{{.ID}}/inject/clear">Turn off</button>{{end}}</div></form></dialog>
-{{end}}
 {{end}}

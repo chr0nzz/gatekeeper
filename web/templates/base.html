@@ -43,7 +43,7 @@
 {{define "panel-flash"}}{{template "gate-error" .}}{{if .Success}}<div class="alert alert-ok" style="margin:0"><b>{{.Success}}</b></div>{{end}}{{end}}
 {{define "panel-dock"}}<nav class="dock user-dock" aria-label="Main">
   <a class="dock-logo" href="/" aria-label="GateKeeper"></a>
-  <a class="dock-link {{if eq .Page "home"}}on{{end}}" href="/">Home</a>
+  <a class="dock-link {{if or (eq .Page "home") (eq .Page "edit_profile") (eq .Page "ask")}}on{{end}}" href="/">Home</a>
   <a class="dock-link {{if eq .Page "security"}}on{{end}}" href="/security">Security</a>
   <a class="dock-link {{if eq .Page "devices"}}on{{end}}" href="/devices">Devices</a>
   <span class="dock-sep"></span>
@@ -64,5 +64,4 @@
     </div></div>
   <form method="POST" action="/logout"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="row-btn">Sign out</button></form>
 </div>
-<script src="/static/js/theme.js"></script>
-<script src="/static/js/panel.js"></script>{{end}}
+<script src="/static/js/theme.js"></script>{{end}}

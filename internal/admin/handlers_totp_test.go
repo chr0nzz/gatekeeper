@@ -138,7 +138,7 @@ func TestAdminTOTPDisableAndPasswordChange(t *testing.T) {
 	cookie := a.signIn(t)
 	_, codes := enrollAdminTOTP(t, a, cookie)
 
-	if body := a.get("/profile", cookie).Body.String(); !strings.Contains(body, `name="totp_code"`) {
+	if body := a.get("/profile/password", cookie).Body.String(); !strings.Contains(body, `name="totp_code"`) {
 		t.Fatal("password form has no code field")
 	}
 	form := url.Values{"current_password": {adminTestPassword}, "new_password": {"another-long-password"}, "confirm_password": {"another-long-password"}}

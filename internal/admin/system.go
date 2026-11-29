@@ -20,7 +20,6 @@ type settingNumber struct {
 
 type settingSection struct {
 	Title   string
-	Page    string
 	Text    []string
 	Checks  []string
 	Numbers map[string]settingNumber
@@ -30,7 +29,7 @@ var settingSections = map[string]settingSection{
 	"email": {Title: "Email",
 		Text:    []string{"smtp_host", "smtp_username", "smtp_from", "smtp_tls", "email_sender_name"},
 		Numbers: map[string]settingNumber{"smtp_port": {"The port", 1, 65535}}},
-	"email-design": {Title: "Email", Page: "email",
+	"email-design": {Title: "Email design",
 		Text: []string{"email_logo_url", "email_accent_color"}},
 	"signup": {Title: "Sign-up",
 		Text:   []string{"registration_mode", "registration_allowed_domains", "allowed_email_domains"},
@@ -237,7 +236,7 @@ func (h *Handlers) GetSettings(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) GetSetting(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "section")
 	section, ok := settingSections[id]
-	if !ok || section.Page != "" {
+	if !ok {
 		http.NotFound(w, r)
 		return
 	}
@@ -270,11 +269,7 @@ func (h *Handlers) PostSetting(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	page := section.Page
-	if page == "" {
-		page = id
-	}
-	back := h.adminBase + "/settings/" + page
+	back := h.adminBase + "/settings/" + id
 	ctx := r.Context()
 	r.ParseForm()
 	for key, number := range section.Numbers {

@@ -7,7 +7,7 @@
     <h1>{{if .Last}}Last backup<br><span>{{.Last}}.</span>{{else}}No backup<br><span>yet.</span>{{end}}</h1>
     <p class="lede">A copy of the database, locked with your SECRET_KEY. Keep that key somewhere safe, you need it to restore.</p>
     {{template "flash" .}}
-    <div class="todo"><div><span>Restore from a file</span><button type="button" data-open-dialog="upload-backup-dialog">Choose</button></div></div>
+    <div class="todo"><div><span>Restore from a file</span><a href="{{$.AdminBase}}/backups/upload">Choose</a></div></div>
     <div class="btns">
       <form method="POST" action="{{$.AdminBase}}/backups/now"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-primary btn-lg">Back up now</button></form>
       <button type="submit" form="backup" class="btn btn-ghost btn-lg">Save changes</button>
@@ -32,7 +32,6 @@
     {{end}}
   </section>
 </div>
-<dialog id="upload-backup-dialog"><div class="modal-head"><h2>Restore from a file</h2><p>It must come from a GateKeeper with the same SECRET_KEY. Everything here is replaced after you restart GateKeeper, and everyone is signed out.</p></div><form method="POST" action="{{$.AdminBase}}/backups/upload" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Backup file</span><input class="input" type="file" name="backup" required style="padding-top:11px"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-danger">Restore</button></div></form></dialog>
 {{range .Backups}}<dialog id="restore-dialog-{{.ID}}"><div class="modal-head"><h2>Restore this backup?</h2><p>From {{formatBackupTime .CreatedAt}}. Everything here is replaced after you restart GateKeeper, and everyone is signed out.</p></div><form method="POST" action="{{$.AdminBase}}/backups/{{.ID}}/restore"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-danger">Restore</button></div></form></dialog>
 {{end}}
 <script nonce="__CSP_NONCE__">

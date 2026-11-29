@@ -151,7 +151,7 @@ func TestInviteFormStoresRules(t *testing.T) {
 	cookie := a.signIn(t)
 	a.policies(t, "family")
 	pol, _ := a.h.policies.GetByName(context.Background(), "family")
-	if !strings.Contains(a.get("/invites", cookie).Body.String(), `name="policy_ids"`) {
+	if !strings.Contains(a.get("/invites/new", cookie).Body.String(), `name="policy_ids"`) {
 		t.Error("no rules on the invite form")
 	}
 	a.postForm("/invites", url.Values{"policy_ids": {pol.ID}}, cookie)
