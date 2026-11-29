@@ -247,7 +247,7 @@ func (h *Handlers) requireSession(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/login", http.StatusFound)
 			return
 		}
-		if step := h.nextStep(r.Context(), data); step != "" && !(step == forcedPasswordPath && r.URL.Path == "/profile/password") {
+		if step := h.nextStep(r.Context(), data); step != "" && (step != forcedPasswordPath || r.URL.Path != "/profile/password") {
 			http.Redirect(w, r, step, http.StatusFound)
 			return
 		}
