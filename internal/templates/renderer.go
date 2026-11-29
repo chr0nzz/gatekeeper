@@ -2,6 +2,7 @@ package templates
 
 import (
 	"fmt"
+	"hash/fnv"
 	"html/template"
 	"io/fs"
 	"math"
@@ -35,6 +36,20 @@ var funcMap = template.FuncMap{
 			days := int(math.Round(d.Hours() / 24))
 			return fmt.Sprintf("%dd ago", days)
 		}
+	},
+	"hue": func(name string) int {
+		sum := fnv.New32a()
+		sum.Write([]byte(name))
+		return int(sum.Sum32()%24) * 15
+	},
+	"initial": func(name string) string {
+		for _, r := range name {
+			return strings.ToUpper(string(r))
+		}
+		return "?"
+	},
+	"clock": func(ts int64) string {
+		return time.Unix(ts, 0).Format("15:04")
 	},
 	"unixtime": func(ts int64) time.Time {
 		return time.Unix(ts, 0)

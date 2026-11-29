@@ -71,6 +71,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  function openFromHash() {
+    var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    if (el && el.tagName === 'DIALOG') GKDialog.open(el);
+  }
+  openFromHash();
+  window.addEventListener('hashchange', openFromHash);
+
   document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       GKDialog.close(btn.closest('dialog'));

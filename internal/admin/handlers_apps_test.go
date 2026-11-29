@@ -66,6 +66,7 @@ func TestKeyRequestsApproveAndDecline(t *testing.T) {
 	a.policies(t, "staff")
 	pol, _ := a.h.policies.GetByName(ctx, "staff")
 	a.h.apps.SetPolicy(ctx, key, pol.ID)
+	a.signedInOnce(t)
 
 	ask := func() string {
 		a.h.apps.RequestKey(ctx, id, key)
@@ -75,7 +76,7 @@ func TestKeyRequestsApproveAndDecline(t *testing.T) {
 		}
 		return reqs[0].ID
 	}
-	if body := a.get("/", cookie).Body.String(); strings.Contains(body, "asking for a key") {
+	if body := a.get("/", cookie).Body.String(); strings.Contains(body, "wants a key") {
 		t.Error("dashboard shows requests when there are none")
 	}
 	a.postForm("/requests/"+ask()+"/decline", nil, cookie)
@@ -83,7 +84,7 @@ func TestKeyRequestsApproveAndDecline(t *testing.T) {
 		t.Fatal("decline gave the key")
 	}
 	req := ask()
-	if body := a.get("/", cookie).Body.String(); !strings.Contains(body, "1 asking for a key") {
+	if body := a.get("/", cookie).Body.String(); !strings.Contains(body, "wants a key to one") {
 		t.Error("dashboard does not show the request")
 	}
 	a.postForm("/requests/"+req+"/approve", nil, cookie)
@@ -116,7 +117,7 @@ func TestAlarmNeedsABurst(t *testing.T) {
 	if got == nil || got.Count != 10 || got.Address != "203.0.113.40" || len(got.Users) != 1 || got.Users[0].Tries != 10 {
 		t.Fatalf("alarm = %+v", got)
 	}
-	if !strings.Contains(a.get("/", cookie).Body.String(), "10 refused sign-ins") {
+	if !strings.Contains(a.get("/", cookie).Body.String(), "10 refused") {
 		t.Error("dashboard does not show the alarm")
 	}
 }
@@ -124,6 +125,7 @@ func TestAlarmNeedsABurst(t *testing.T) {
 func TestBackupReminder(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
+	a.signedInOnce(t)
 	shows := func(text string) bool { return strings.Contains(a.get("/", cookie).Body.String(), text) }
 	if !shows("No backup yet") {
 		t.Error("no reminder without a backup")
@@ -161,5 +163,12 @@ func TestPasskeyReminderReportsAFailedEmail(t *testing.T) {
 	rec := a.postForm("/users/"+id+"/ask-passkey", nil, cookie)
 	if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "could not be sent") {
 		t.Error("a failed email was not shown")
+	}
+}
+
+func (a *adminHarness) signedInOnce(t *testing.T) {
+	t.Helper()
+	if _, err := a.db.Exec(`INSERT INTO audit_log (id, event, created_at) VALUES ('first','login.success',1)`); err != nil {
+		t.Fatal(err)
 	}
 }

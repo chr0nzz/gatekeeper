@@ -111,21 +111,27 @@ document.addEventListener('click', function (e) {
 });
 
 document.addEventListener('DOMContentLoaded', function () {
-  var more = document.getElementById('dock-more');
-  var menu = document.getElementById('dock-menu');
-  if (!more || !menu) return;
-  function set(open) {
-    menu.classList.toggle('open', open);
-    more.setAttribute('aria-expanded', open ? 'true' : 'false');
+  var buttons = document.querySelectorAll('[data-dock-menu]');
+  if (!buttons.length) return;
+  function show(id) {
+    document.querySelectorAll('.dock-menu').forEach(function (menu) {
+      menu.classList.toggle('open', menu.id === id);
+    });
+    buttons.forEach(function (btn) {
+      btn.setAttribute('aria-expanded', btn.dataset.dockMenu === id ? 'true' : 'false');
+    });
   }
-  more.addEventListener('click', function (e) {
-    e.stopPropagation();
-    set(!menu.classList.contains('open'));
+  buttons.forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var id = btn.dataset.dockMenu;
+      show(document.getElementById(id).classList.contains('open') ? '' : id);
+    });
   });
   document.addEventListener('click', function (e) {
-    if (!menu.contains(e.target)) set(false);
+    if (!e.target.closest('.dock-menu') || e.target.closest('.dock-menu a')) show('');
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') set(false);
+    if (e.key === 'Escape') show('');
   });
 });

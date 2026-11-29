@@ -1,3 +1,4 @@
+{{define "app-icon"}}{{if .HasIcon}}<img class="app-tile" src="/oidc/icon/{{.ID}}" alt="" loading="lazy">{{else}}<span class="app-tile letter" style="--h:{{hue .Name}}" aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}
 {{define "admin_base"}}<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,10 +62,19 @@
   <a class="dock-link dock-only-wide {{if or (eq $p "settings") (eq $p "social") (eq $p "webhooks") (eq $p "backups") (eq $p "admins") (eq $p "profile")}}on{{end}}" href="{{$.AdminBase}}/settings">System</a>
   <span class="dock-sep"></span>
   <button type="button" class="dock-link dock-only-wide" id="search-trigger" title="Search (Ctrl K)">Search</button>
-  <button type="button" class="dock-link" id="dock-more" aria-haspopup="true" aria-expanded="false" aria-controls="dock-menu">More<span class="dock-dot" id="dock-dot" {{if not .HasUpdate}}hidden{{end}}></span></button>
+  <button type="button" class="dock-link dock-only-wide" data-dock-menu="dock-add" aria-haspopup="true" aria-expanded="false">Add</button>
+  <button type="button" class="dock-link" data-dock-menu="dock-menu" aria-haspopup="true" aria-expanded="false">More<span class="dock-dot" id="dock-dot" {{if not .HasUpdate}}hidden{{end}}></span></button>
 </nav>
+<div class="dock-menu" id="dock-add">
+  <a href="{{$.AdminBase}}/users/new">Person</a>
+  <a href="{{$.AdminBase}}/invites#new-invite-dialog">Invite</a>
+  <a href="{{$.AdminBase}}/clients#new-client-dialog">App</a>
+  <a href="{{$.AdminBase}}/policies#new-policy-dialog">Rule</a>
+  <a href="{{$.AdminBase}}/groups#new-group-dialog">Group</a>
+</div>
 <div class="dock-menu" id="dock-menu">
   {{if .AdminEmail}}<div class="who">{{.AdminEmail}}</div>{{end}}
+  <button type="button" class="row-btn dock-only-narrow" data-dock-menu="dock-add">Add</button>
   <a class="dock-only-narrow" href="{{$.AdminBase}}/policies">Rules</a>
   <a class="dock-only-narrow" href="{{$.AdminBase}}/settings">System</a>
   <a href="{{$.AdminBase}}/profile">My account</a>
