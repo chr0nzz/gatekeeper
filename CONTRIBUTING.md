@@ -83,7 +83,7 @@ GateKeeper follows a few rules consistently. New code should too:
 
 ## Pull requests
 
-- Target the `main` branch.
+- Target the `dev` branch.
 - Include a clear description of what changed and why.
 - If the change fixes a bug, reference the issue number.
 - Keep the diff small and reviewable.
