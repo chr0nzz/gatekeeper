@@ -1,22 +1,30 @@
 ---
-title: Your profile
-description: Set a display name and avatar on your GateKeeper account.
+title: Your
+sub: pages.
+description: What people see after they sign in.
 ---
 
-Your profile page at `/` (the home screen after sign-in) lets you set a display name and pull in a Gravatar avatar.
+## Home
 
-## Display name
+The apps you can open. Click one to open it. **Ask for another app** lists the rest, and an admin decides.
 
-Enter a name in the **Display name** field and click **Save**. This name appears in the admin audit log, the user list, and anywhere your account is shown in the interface.
+**Edit profile** changes your name and gets your picture from [Gravatar](https://gravatar.com), a service that links a picture to an email address. GateKeeper downloads the picture and keeps a copy, so your browser does not contact Gravatar.
 
-If no display name is set, your email address is shown instead.
+## Security
 
-## Avatar
+A ring with four sides: passkeys, authenticator, password and recovery codes. A side lights up when it is set up. The page suggests what to do next.
 
-GateKeeper uses [Gravatar](https://gravatar.com) for profile pictures. Gravatar links your picture to your email address. If you have a Gravatar account with the same email you use to sign in, click the refresh icon next to your avatar circle to pull it in.
+- Add or remove a passkey
+- Set up or remove the authenticator
+- Get new recovery codes
+- Change your password
 
-The image is fetched server-side and cached in the database - your email address is never exposed to Gravatar from the browser.
+## Devices
 
-If no Gravatar exists for your email, your initials are shown instead.
+Every device you are signed in on. Sign out one, or all the others.
 
-To update your avatar after changing your Gravatar picture, click the refresh icon again.
+Below that are your connected accounts, if an admin turned on [social login](/admin/social-login).
+
+## More
+
+Choose light, dark or the same as your device, and sign out.

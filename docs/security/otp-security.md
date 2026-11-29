@@ -1,6 +1,7 @@
 ---
-title: OTP security
-description: How email OTPs are generated, stored, rate-limited, and locked out.
+title: Email
+sub: codes.
+description: How codes are made, stored and limited.
 ---
 
 ## Code generation

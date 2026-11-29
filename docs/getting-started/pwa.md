@@ -1,6 +1,7 @@
 ---
-title: Install as an app (PWA)
-description: Add GateKeeper to your home screen as a standalone app on mobile and desktop.
+title: Phone
+sub: app.
+description: Put GateKeeper on your home screen.
 ---
 
 GateKeeper ships as a Progressive Web App (PWA). You can install it on your phone or computer and use it like a native app - no browser chrome, standalone window, and a home screen icon.

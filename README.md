@@ -9,10 +9,10 @@ Single Docker container, SQLite database, configured entirely through the admin 
 
 [![Tests](https://github.com/chr0nzz/gatekeeper/actions/workflows/test.yml/badge.svg)](https://github.com/chr0nzz/gatekeeper/actions/workflows/test.yml)
 [![Build and push](https://github.com/chr0nzz/gatekeeper/actions/workflows/docker.yml/badge.svg)](https://github.com/chr0nzz/gatekeeper/actions/workflows/docker.yml)
-[![Release](https://img.shields.io/github/v/release/chr0nzz/gatekeeper?color=4338ca)](https://github.com/chr0nzz/gatekeeper/releases)
+[![Release](https://img.shields.io/github/v/release/chr0nzz/gatekeeper?color=0b7f66)](https://github.com/chr0nzz/gatekeeper/releases)
 [![Go](https://img.shields.io/badge/go-1.26-00ADD8?logo=go&logoColor=white)](https://go.dev)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-gatekeeper.xyzlab.dev-4338ca)](https://gatekeeper.xyzlab.dev)
+[![Docs](https://img.shields.io/badge/docs-gatekeeper.xyzlab.dev-0b7f66)](https://gatekeeper.xyzlab.dev)
 [![Discord](https://img.shields.io/badge/discord-xyzlab.dev-5865F2?logo=discord&logoColor=white)](https://discord.gg/eUb9CyuqHC)
 [![RepoGrade](https://www.repo-grade.com/api/badge/chr0nzz/gatekeeper)](https://www.repo-grade.com/report/chr0nzz/gatekeeper)
 
@@ -26,30 +26,34 @@ Single Docker container, SQLite database, configured entirely through the admin 
 
 ## What it does
 
-- **OIDC identity provider** - any app that speaks OpenID Connect can delegate login to GateKeeper. Works with Grafana, Jellyfin, Portainer, and anything else that supports it.
-- **ForwardAuth middleware** - protect apps at the reverse proxy without touching their code. Works with Traefik, Nginx, and Caddy. Credential injection signs users into apps that have no SSO support of their own.
-- **Many ways to sign in** - password with an emailed code, passwordless email codes, authenticator apps, passkeys, QR code scanned from your phone, or GitHub, Google, and Discord.
-- **Users, groups, and policies** - group membership is published as an OIDC claim for role mapping, and policies restrict which users reach which app.
-- **Self-registration** - disabled, invite-only, open, or approval-required, with single-use invite links.
-- **Encrypted backups** - scheduled snapshots to local storage or any S3-compatible object store, restored from the admin UI.
-- **Webhooks and audit log** - an append-only record of every auth and admin event, with notifications to Discord, Slack, Telegram, ntfy, or any HTTP endpoint.
-- **Admin UI for everything** - users, clients, policies, settings, and backups. No config files, no CLI.
+- **One sign-in for your apps** - apps that support OIDC connect directly. Everything else goes behind Traefik, Caddy or Nginx with forward-auth.
+- **Many ways to sign in** - passkeys, a password with an emailed code, an emailed code alone, authenticator apps, a QR code scanned with your phone, or GitHub, Google and Discord.
+- **Keys to apps** - see every person and every app on one page, and give or take keys with a click. People can ask for a key.
+- **Rules and groups** - rules say who may open an app. Groups are sent to apps that use them.
+- **Today and Log** - who came in, who was refused and what changed, in plain words.
+- **Notifications** - Discord, Slack, Telegram, ntfy, email or any HTTP address.
+- **Backups** - encrypted, on a schedule, to a folder or S3 storage.
+- **Set up in the admin panel** - no config files.
 
 ## Screenshots
 
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/showcase-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="docs/public/screenshots/showcase-light.gif">
-  <img alt="GateKeeper admin panel: dashboard, users, OIDC clients, audit log, settings, and sign-in" src="docs/public/screenshots/showcase-dark.gif" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/today-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/public/screenshots/today-light.png">
+  <img alt="GateKeeper: a ring of 24 dashes, one for each hour, lit when someone signed in" src="docs/public/screenshots/today-dark.png" width="100%">
 </picture>
 
-<sub>Dashboard · Users · OIDC clients · Audit log · Settings · Sign-in</sub>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/people-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/public/screenshots/people-light.png">
+  <img alt="The People page: every person, every app, every key" src="docs/public/screenshots/people-dark.png" width="100%">
+</picture>
 
 </div>
 
-Every page follows your theme. The full [screenshot gallery](https://gatekeeper.xyzlab.dev/screenshots) covers the user portal, policies, groups, and backups too.
+Every page follows your theme. The full [screenshot gallery](https://gatekeeper.xyzlab.dev/screenshots) shows the rest.
 
 ## Quick start
 

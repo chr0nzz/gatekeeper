@@ -1,53 +1,51 @@
 ---
-title: Managing users
-description: Create, edit, disable, and delete users from the admin panel.
+title: People
+sub: and their keys.
+description: Add people, see how they sign in, and give them keys to apps.
 ---
 
-## Creating a user
+`/users` shows every person and every app. A slot is one person and one app.
 
-Go to `/users` and click **New user**. Enter an email address and choose a sign-in method:
+| Slot | Meaning |
+|---|---|
+| Solid | Opened the app today |
+| Filled | Has a key |
+| Dotted | The app is open to everyone |
+| Dashed | No key |
 
-- **Email + Password** - the user gets a temporary password and is required to change it on first login. The password must satisfy your [password policy](/security/password-policy).
-- **Email Only** - creates a passwordless account. The user signs in with just their email address and a one-time code sent to it. No password is set.
+Click a slot to give a key or take it back. See [Apps and keys](/admin/apps).
 
-If allowed email domains are configured in `/settings`, the email must match one of those domains.
+## Add a person
 
-## User list
+Open **Add**, then **Person**.
 
-The user list shows each user's avatar, display name (or email if none is set), 2FA status (TOTP enrolled / email only / none), session count, status (active / locked / disabled), and a copy button for the user ID.
+- **With a password**: you choose a first password. It must follow your [password rules](/security/password-policy), and they change it at the first sign-in.
+- **Email code only**: no password. They sign in with a code sent by email.
 
-Use the filter chips to narrow to **Active**, **Locked**, **Disabled**, or **No 2FA** users. Type in the search box to filter by email or user ID.
+You can also send an [invite](/admin/invites), or let people [sign up](/admin/registration).
 
-## User detail page
+## A person's page
 
-Click any user's row or the arrow icon to go to their detail page. From here you can:
+Click a name to see the apps they can open, how they sign in, and where they are signed in.
 
-### Account actions
-
-- **Set password** - directly set a new password. All sessions are revoked.
-- **Send reset email** - sends a self-service password reset link. Expires in 30 minutes.
-- **Revoke all sessions** - immediately signs the user out on every device.
-- **Toggle passwordless** - enable or disable email-only sign-in for this user.
-- **Reset TOTP** - removes the authenticator enrollment and all recovery codes. The user re-enrolls on next login.
-
-### Danger zone
-
-- **Disable account** - the account cannot log in. Sessions are revoked. Reversible.
-- **Enable account** - restores a disabled account. No data is lost.
-- **Delete user** - permanently removes the account, sessions, OIDC grants, and credentials. Requires typing the email to confirm.
+| Action | What happens |
+|---|---|
+| Edit name | Changes the name shown here and sent to apps |
+| Groups | Adds or removes [groups](/admin/groups) |
+| Email a reset | Sends a link to set a new password. It works for 30 minutes. |
+| Set a password | Signs them out everywhere. They choose a new password at the next sign-in. |
+| Sign in without a password | Lets an email code be enough on its own |
+| Ask for a passkey | Emails them a link to add one |
+| Make an admin | Makes a separate admin account with its own password |
+| Remove a passkey or authenticator | They can set up a new one |
+| Sign out | One device, or everywhere |
+| Disable | Signs them out and stops them signing in. You can undo it. |
+| Delete | Removes the account, its keys and its sign-in methods. You type the email to confirm. |
 
 ## Locked accounts
 
-If a user fails OTP verification 5 times in 10 minutes, their account is temporarily locked. The detail page shows a warning banner with an **Unlock now** button if you need to restore access before the automatic lockout expires.
+Five wrong codes in 10 minutes lock an account for 10 minutes. **Unlock** on the person's page ends it early.
 
-## TOTP recovery codes
+## Waiting for you
 
-The detail page shows how many recovery codes remain. GateKeeper stores only argon2id hashes - the actual codes are not recoverable from the database.
-
-## Passkeys
-
-Registered passkeys are listed on the detail page with name and registration date.
-
-## Admin account
-
-Your own admin account (password, TOTP, passkeys) is managed at `/profile` ("My account" in the sidebar).
+People who asked for an account appear at the top of the page, with **Approve** and **Decline**. Requests for a key are on the Apps page.

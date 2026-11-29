@@ -164,6 +164,75 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
                  now - day * DAY - i * 1800),
             )
 
+    today = time.localtime()
+    midnight = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday, 0, 0, 0, 0, 0, -1)))
+    ids = {name.split()[0]: uid for (name, _, _), uid in zip(people, user_ids)}
+
+    forward = [("radarr", "Radarr", ""), ("vault", "Vault", "admins"), ("komodo", "Komodo", "admins"), ("paperless", "Paperless", "media")]
+    for key, name, policy in forward:
+        conn.execute(
+            "INSERT INTO forward_apps (id,host,name,policy_id,created_at) VALUES (?,?,?,?,?)",
+            (key, f"{key}.example.com", name, policy_ids.get(policy, ""), now - 20 * DAY),
+        )
+    conn.execute("UPDATE policies SET inject_username='guest' WHERE name='media'")
+
+    conn.execute("DELETE FROM audit_log WHERE created_at>=?", (midnight,))
+    sign_ins = [
+        (8.1, "Sarah", "login.passkey", "Grafana", ""),
+        (9.4, "Marcus", "login.success", "Immich", "password"),
+        (10.2, "Tom", "login.passkey", "Jellyfin", ""),
+        (11.0, "Priya", "login.success", "Immich", "passwordless"),
+        (12.7, "Lena", "login.success", "radarr.example.com", "passwordless"),
+        (15.3, "Sarah", "login.success", "Grafana", "sso"),
+        (15.86, "Diego", "login.failure", "", "wrong password"),
+        (16.2, "Marcus", "login.passkey", "Jellyfin", ""),
+        (16.73, "Sarah", "login.passkey", "Immich", ""),
+    ]
+    changes = [
+        (9.2, "settings.updated", None, "Passwords"),
+        (14.1, "key.given", "Lena", "Radarr"),
+    ]
+    rows = [(h, event, ids[name], app or None, detail) for h, name, event, app, detail in sign_ins]
+    rows += [(h, event, ids.get(name), admin_id, detail) for h, event, name, detail in changes]
+    for hour, event, user, actor, detail in rows:
+        conn.execute(
+            "INSERT INTO audit_log (id,event,user_id,actor_id,ip,detail,created_at)"
+            " VALUES (?,?,?,?,?,?,?)",
+            (str(uuid.uuid4()), event, user, actor, "192.168.1.20:0", detail, midnight + int(hour * 3600)),
+        )
+    for name, key, hour in [("Sarah", "oidc:immich", 16.73), ("Marcus", "oidc:jellyfin", 16.2), ("Sarah", "oidc:grafana", 15.3), ("Lena", "fa:radarr", 12.7)]:
+        conn.execute("INSERT INTO app_access VALUES (?,?,?)", (ids[name], key, midnight + int(hour * 3600)))
+
+    conn.execute(
+        "INSERT INTO users (id,email,password_hash,created_at,updated_at,display_name,disabled,"
+        "pending_approval) VALUES ('jonas','jonas@example.com','x',?,?,'Jonas Beck',1,1)",
+        (now, now),
+    )
+    conn.execute("INSERT INTO key_requests VALUES ('request',?,'fa:vault',?)", (ids["Tom"], now))
+    for i, (name, device) in enumerate([("Sarah", "MacBook"), ("Sarah", "YubiKey"), ("Marcus", "Pixel"), ("Tom", "Windows Hello")]):
+        conn.execute(
+            "INSERT INTO passkeys (id,user_id,name,credential_id,credential_data,created_at)"
+            " VALUES (?,?,?,?,'{}',?)",
+            (f"passkey{i}", ids[name], device, f"{i:02x}", now - (40 - i) * DAY),
+        )
+    for i in range(8):
+        conn.execute(
+            "INSERT INTO totp_recovery_codes (id,user_id,code_hash,used,created_at) VALUES (?,?,?,0,?)",
+            (f"code{i}", ids["Sarah"], "x", now - 30 * DAY),
+        )
+    for i in range(3):
+        stamp = time.strftime("%Y-%m-%dT%H-%M-%SZ", time.gmtime(now - i * DAY))
+        conn.execute(
+            "INSERT INTO backups (id,name,size,storage,created_at) VALUES (?,?,?,'local',?)",
+            (f"backup{i}", f"gatekeeper-{stamp}.db.enc", 412_000 - i * 3_000, now - i * DAY - 1800),
+        )
+    for key, value in {
+        "smtp_host": "smtp.example.com", "smtp_from": "auth@example.com", "registration_mode": "approval",
+        "password_require_number": "1", "social_google_enabled": "1", "social_google_client_id": "demo",
+        "backup_storage": "local", "backup_local_path": "/backups", "backup_schedule": "daily",
+    }.items():
+        conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)", (key, value))
+
     conn.commit()
     conn.close()
 

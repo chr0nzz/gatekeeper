@@ -1,6 +1,6 @@
 ---
-title: TOTP security
-description: TOTP implementation details, clock skew handling, secret encryption, and recovery codes.
+title: Authenticator
+description: How authenticator codes are stored and checked.
 ---
 
 ## TOTP standard

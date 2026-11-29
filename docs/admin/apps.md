@@ -1,30 +1,46 @@
 ---
 title: Apps
-description: See every app, who can open it, and who opened it last.
+sub: and keys.
+description: Every app, who can open it, and who opened it last.
 ---
 
-`/apps` lists your OIDC clients and the apps behind ForwardAuth.
+`/apps` lists your OIDC apps and the apps behind forward-auth (your proxy asking GateKeeper before it opens an app).
 
 ## Where apps come from
 
-OIDC clients appear when you create them. A ForwardAuth app appears the first time a signed-in user opens it, if its domain is covered by your cookie domain or **Protected app domains** in Settings.
-
-## Rules
-
-Link an app to a policy to limit who can open it. **Open to everyone** means every signed-in user can.
-
-For ForwardAuth apps, GateKeeper finds the app from the `X-Forwarded-Host` header. If the proxy address also has `?policy=`, the user must be in both policies. The proxy must call GateKeeper directly, not through the GateKeeper domain, and must set that header itself.
+- **OIDC apps** appear when you [add them](/admin/managing-clients).
+- **Forward-auth apps** appear the first time someone opens them, if their domain is covered by your cookie domain or by **System**, **Allowed redirects**.
 
 ## Keys
 
-A key means the user is in the app's policy. Click a slot to give or take one. If the policy covers other apps too, GateKeeper asks whether to change all of them or give this app its own policy.
+Link an app to a [rule](/admin/policies), and only people in that rule have a key. An app without a rule is open to everyone who can sign in.
 
-Taking a key also ends the user's OIDC tokens for that app.
+Click a slot on the People page, on a person, or under **Who has a key** on the app, to give a key or take it back.
+
+- If the rule covers other apps too, GateKeeper asks whether to change all of them or give this app its own rule.
+- Taking a key from an OIDC app ends the person's tokens for it.
+
+## Forward-auth and rules
+
+GateKeeper finds the app from the `X-Forwarded-Host` header your proxy sends. If the address in your proxy also has `?policy=`, the person must be in both rules.
+
+::: warning
+The proxy must set `X-Forwarded-Host` itself and call GateKeeper directly, not through the GateKeeper domain. Keep `?policy=` on apps that matter most.
+:::
+
+Removing a forward-auth app from the list also removes its link to the rule. It comes back without a rule the next time someone opens it.
 
 ## Asking for a key
 
-Users see the apps they can open on their home page and can ask for the others. Requests appear at the top of `/apps`. Tick **Hidden** to keep an app off the home page. Turn asking off in Settings.
+People see the apps they can open on their home page and can ask for the others. Requests appear at the top of `/apps`.
+
+- Tick **Hide from users** to keep an app off the home page.
+- Turn asking off under **System**, **Sign-up**.
+
+## Icons
+
+Open an app and paste an image address, or upload a file of up to 512 KB. [selfh.st/icons](https://selfh.st/icons/) has most self-hosted apps. GateKeeper keeps its own copy. It does not download from private addresses, so upload those.
 
 ## Last opened
 
-ForwardAuth records the time at most once every 5 minutes for each user and app. OIDC records each sign-in.
+Forward-auth records the time at most once every 5 minutes for each person and app. OIDC records every sign-in.

@@ -1,9 +1,10 @@
 ---
-title: Password change
-description: How users change their password while logged in.
+title: Change your
+sub: password.
+description: What you need, and what happens.
 ---
 
-Logged-in users can change their password at `/profile/password`.
+Open **Security**, then **Change** next to Password.
 
 ## What's required
 
@@ -15,9 +16,9 @@ To change your password, you need:
 
 ## What happens after a successful change
 
-- All sessions except the current one are invalidated. This means any other device or browser where you were logged in will be signed out.
+- Every other device is signed out, trusted devices are forgotten, and app tokens end.
 - GateKeeper sends a notification email to your address confirming the change.
-- The event is recorded in the audit log.
+- It is written to the [log](/admin/audit-log).
 
 ## Forced password change
 
@@ -25,4 +26,4 @@ When an admin creates an account or directly sets a password, the user is requir
 
 ## Minimum password length
 
-The requirements come from your [password policy](/security/password-policy) and are enforced on the server. The `minlength` attribute on the form reflects the same configured minimum, but it is a convenience hint only and is not what enforces the rule.
+The server checks your [password rules](/security/password-policy).

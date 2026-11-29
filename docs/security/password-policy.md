@@ -1,6 +1,7 @@
 ---
-title: Password policy
-description: How passwords are hashed, minimum length, and forced reset on first login.
+title: Passwords
+sub: and their rules.
+description: How passwords are checked and stored.
 ---
 
 ## Hashing algorithm
@@ -23,9 +24,9 @@ A new random salt is generated for every hash, so two users with the same passwo
 
 Each stored hash records the parameters it was created with, so these values can be changed without invalidating existing passwords. Hashes written by versions before v0.9.7 did not record them, and are rewritten in the current format the next time that person signs in.
 
-## Policy settings
+## The rules
 
-The policy is configured under **Settings - Password policy** and applies immediately, with no restart.
+Set the rules under **System**, **Passwords**.
 
 | Setting | Default | Range |
 |---|---|---|

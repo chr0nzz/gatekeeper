@@ -1,6 +1,6 @@
 ---
-title: Session security
-description: How sessions work, cookie flags, TTL, and sliding renewal.
+title: Sessions
+description: How long people stay signed in, and how it is kept safe.
 ---
 
 ## Session model
@@ -34,10 +34,14 @@ Sessions also record a `last_seen` timestamp. The database cleanup job runs ever
 Sessions are revoked (deleted from the database) in these situations:
 
 - The user logs out.
-- An admin clicks **Revoke all sessions** for a user.
+- An admin signs them out on their page under People.
 - The user changes their password (all sessions except the current one are revoked).
 - The user completes a password reset via email link (all sessions are revoked).
 - The user's account is disabled.
+
+## Longest session
+
+Even someone who keeps using it signs in again after 30 days. Change it under [System](/admin/settings#sessions).
 
 ## Admin sessions
 

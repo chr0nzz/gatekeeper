@@ -2,7 +2,7 @@
 
 ## Documentation screenshots
 
-`screenshots.mjs` photographs every documented page at three widths in both
+`screenshots.mjs` photographs every documented page at two widths in both
 themes, and `seed-demo.py` fills a database with the demo data they show. The
 result lands in `docs/public/screenshots/`.
 
@@ -15,7 +15,7 @@ rather than `dev`. Pass the number without a leading `v`, since the interface
 adds one.
 
 ```bash
-docker build --build-arg VERSION=0.9.4 -t gk-shots .
+docker build --build-arg VERSION=1.0.0 -t gk-shots .
 mkdir -p /tmp/gk-shots/data && chmod 777 /tmp/gk-shots/data
 
 docker run -d --name gk-shots -p 18282:8282 -p 18283:8283 \
@@ -60,10 +60,7 @@ docker rm -f gk-shots && docker rmi gk-shots
 
 ### Naming
 
-Files are named `<page>[-tablet|-mobile]-<light|dark>.png`. The documentation
+Files are named `<page>[-mobile]-<light|dark>.png`. The documentation
 picks the variant matching the reader's theme, so both are always needed.
 
-Phone and tablet captures are limited to the pages where the layout genuinely
-changes, which is set by `mobilePages` and `tabletPages` in the script. Adding
-every page at every width produces near identical images and a heavier
-repository.
+The pages captured at phone width are set by `mobilePages` in the script.

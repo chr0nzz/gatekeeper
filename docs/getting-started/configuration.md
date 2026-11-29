@@ -1,14 +1,12 @@
 ---
-title: Configuration
-description: Environment variables and admin UI settings.
+title: Settings
+sub: file.
+description: What you set in the compose file, and what you set in the admin panel.
 ---
 
-GateKeeper uses a two-tier configuration model:
+Environment variables are read when GateKeeper starts, so a change needs a restart. Everything else is set in the admin panel.
 
-- **Env vars** - infrastructure settings that require a container restart to change. Keep these minimal.
-- **Admin UI** - everything else. Changes take effect immediately with no restart.
-
-## Required env vars
+## Required
 
 | Variable | Example | Description |
 |---|---|---|
@@ -21,7 +19,7 @@ Generate a secret key:
 openssl rand -hex 32
 ```
 
-## Optional env vars
+## Optional
 
 | Variable | Default | Description |
 |---|---|---|
@@ -34,9 +32,9 @@ openssl rand -hex 32
 | `COOKIE_DOMAIN` | - | Cookie domain for cross-subdomain session sharing, e.g. `.example.com` |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error` |
 
-## Env var fallbacks (overridden by admin UI)
+## Also in the admin panel
 
-These can be set as defaults via env vars, but any value saved in the admin UI takes precedence. If you set them here, they show up pre-filled in the settings form.
+These are starting values. What you save in the admin panel wins.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -49,15 +47,9 @@ These can be set as defaults via env vars, but any value saved in the admin UI t
 | `SESSION_TTL_HOURS` | `8` | Session lifetime in hours |
 | `ALLOWED_EMAIL_DOMAINS` | - | Comma-separated allowed domains, empty = all |
 
-## Settings managed in the admin UI
+## In the admin panel
 
-Go to `/settings` on your admin panel to configure:
-
-- **Allowed email domains** - restrict which email addresses can log in. Leave blank to allow all.
-- **Session timeout** - how many hours before an idle session expires.
-- **SMTP** - all mail server settings.
-
-Changes to these settings apply immediately to all new requests, with no restart needed.
+Everything else is under [System](/admin/settings). Changes work straight away.
 
 ## Minimal compose file
 

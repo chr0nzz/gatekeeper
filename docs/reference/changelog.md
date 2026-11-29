@@ -1,11 +1,12 @@
 ---
 title: Changelog
-description: Version history for GateKeeper.
+description: What changed in every version.
+search: false
 ---
 
 ## v0.9.13
 
-:::caution Security release
+::: danger Security release
 Upgrade from any earlier version.
 :::
 
@@ -69,7 +70,7 @@ Updated OpenTelemetry, a tracing library used by the OIDC provider, to v1.47.0 (
 
 ## v0.9.11
 
-:::caution Security release
+::: danger Security release
 Upgrade from any earlier version.
 :::
 
@@ -89,7 +90,7 @@ Updated go-jose to v4.1.6, which fixes three denial of service advisories (GHSA-
 
 ## v0.9.10
 
-:::caution Security release
+::: danger Security release
 Upgrade from any earlier version.
 :::
 
@@ -121,7 +122,7 @@ Updated chi to v5.5.0 to clear advisory GHSA-j6qf-3m9c-vwj3. GateKeeper does not
 
 ## v0.9.9
 
-:::caution Security release
+::: danger Security release
 Upgrade from any earlier version.
 :::
 

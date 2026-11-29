@@ -1,6 +1,7 @@
 ---
-title: Password recovery
-description: How the forgot-password flow works, including token security and rate limits.
+title: Forgot your
+sub: password?
+description: How a reset link works.
 ---
 
 Users who forget their password can request a reset link at `/forgot-password`. The link is sent to their email and expires after 30 minutes.
@@ -31,6 +32,6 @@ To prevent abuse:
 
 When a limit is hit, GateKeeper still shows the same generic confirmation message to the user. The actual email is simply not sent.
 
-## Audit log
+## In the log
 
-Every reset request, successful reset, and invalid token attempt is recorded in the audit log with the event type and IP address.
+Every request, reset and bad link is in the [log](/admin/audit-log).

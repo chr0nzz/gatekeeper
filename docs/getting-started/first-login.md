@@ -1,56 +1,47 @@
 ---
-title: First login
-description: Create your admin account and configure GateKeeper for the first time.
+title: First
+sub: sign-in.
+description: Make the admin account, add email, add people, connect an app.
 ---
 
-## Step 1 - visit the admin panel
+## 1. Make the admin account
 
-After starting GateKeeper for the first time, open your admin URL (the value of `ADMIN_URL`, e.g. `https://admin.auth.example.com`) in your browser. Since no admin account exists yet, GateKeeper redirects you to `/setup`.
+Open your admin address, the value of `ADMIN_URL`. GateKeeper asks for an email and a password of at least 12 characters. This page only appears once.
 
-The admin panel runs on its own port and domain, served at the root - there is no `/admin` path prefix. The admin paths below are relative to your admin URL.
+Paths on this site such as `/settings` are on the admin address.
 
-## Step 2 - create your admin account
+## 2. Add email
 
-Enter your email address and a password. The default minimum is 12 characters, which you can change later under Settings. Click **Create admin account**.
+Open **System**, then **Email**. Fill in your mail server, save, and send yourself a test. Without email, people cannot get sign-in codes or reset a password.
 
-This page only appears once. Once an admin account exists, the setup page redirects to the normal login and cannot be accessed again.
+## 3. Protect your account
 
-## Step 3 - configure SMTP
+Open **More**, then **My account**. Add a passkey, or set up an authenticator app.
 
-Without SMTP, GateKeeper cannot send one-time login codes or password reset emails.
+## 4. Add people
 
-Go to `/settings` and fill in your SMTP details, then click **Save changes**. The change takes effect immediately - no restart needed.
+Open **Add**, then **Person**, or make an [invite](/admin/invites) and send the link.
 
-## Step 4 - secure your admin account
+- **With a password**: you choose a first password, and they change it when they sign in.
+- **Email code only**: they sign in with a code sent by email.
 
-Go to `/profile` and:
+## 5. Connect an app
 
-- Enroll an **authenticator app** (TOTP) for a second factor on admin login
-- Register a **passkey** if your device supports it (Touch ID, Face ID, or a hardware key)
+- Apps that support OIDC (a standard way for apps to share one sign-in): see [OIDC apps](/admin/managing-clients).
+- Everything else goes behind your proxy with forward-auth: see [Traefik](/integrations/traefik-forwardauth), [Caddy](/integrations/caddy) or [Nginx](/integrations/nginx).
 
-## Step 5 - create users
+## 6. Try it
 
-Go to `/users` and click **New user**. Choose:
+Open your public address in a private window and sign in as the person you added.
 
-- **Email + Password** - standard account with a temporary password. The user is required to change it on first login.
-- **Email Only** - passwordless account. The user signs in with just their email and a one-time code sent to it.
+## Keyboard shortcuts
 
-## Step 6 - test the login flow
-
-Open a private browser window and go to `https://auth.example.com/login`. Sign in with the user credentials you created and verify the full flow works.
-
-## Step 7 - protect your apps
-
-- **ForwardAuth** - add the GateKeeper middleware to Traefik to protect any service. See [ForwardAuth setup](/integrations/traefik-forwardauth).
-- **OIDC** - register an OIDC client to let apps like Grafana, Jellyfin, or Traefik Manager use GateKeeper as an identity provider. See [Managing OIDC clients](/admin/managing-clients).
-
-## Navigation shortcuts
-
-| Shortcut | Action |
+| Keys | Opens |
 |---|---|
-| `⌘K` / `Ctrl+K` | Command palette - search users, clients, navigate |
-| `g d` | Dashboard |
-| `g u` | Users |
-| `g c` | OIDC Clients |
-| `g a` | Audit log |
-| `g s` | Settings |
+| `Ctrl K`, `⌘K` or `/` | Search |
+| `g d` | Today |
+| `g u` | People |
+| `g c` | Apps |
+| `g a` | Log |
+| `g s` | System |
+| `g p` | My account |

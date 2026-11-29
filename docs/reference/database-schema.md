@@ -1,149 +1,468 @@
 ---
-title: Database schema
-description: SQLite table definitions for all GateKeeper tables.
+title: Database
+description: Every table GateKeeper makes.
 ---
 
-GateKeeper uses a single SQLite database. The schema is managed by embedded SQL migration files that run automatically on startup.
+GateKeeper uses one SQLite file. It updates the tables by itself when it starts.
+
+Columns ending in `_at` are Unix times, in seconds.
+
+## schema_migrations
+
+Which updates of the database have run.
+
+| Column | Type |
+|---|---|
+| `name` | TEXT, key |
 
 ## users
 
-```sql
-CREATE TABLE users (
-    id          TEXT PRIMARY KEY,
-    email       TEXT NOT NULL UNIQUE,
-    password_hash TEXT,
-    passwordless_enabled INTEGER NOT NULL DEFAULT 0,
-    force_password_change INTEGER NOT NULL DEFAULT 0,
-    totp_secret TEXT,
-    totp_enabled INTEGER NOT NULL DEFAULT 0,
-    disabled    INTEGER NOT NULL DEFAULT 0,
-    created_at  INTEGER NOT NULL,
-    updated_at  INTEGER NOT NULL
-);
-```
+`totp_secret` is encrypted.
 
-`totp_secret` stores the XOR-encrypted secret. `password_hash` is null for users with no password set.
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `email` | TEXT |
+| `password_hash` | TEXT |
+| `passwordless_enabled` | INTEGER |
+| `force_password_change` | INTEGER |
+| `totp_secret` | TEXT |
+| `totp_enabled` | INTEGER |
+| `disabled` | INTEGER |
+| `created_at` | INTEGER |
+| `updated_at` | INTEGER |
+| `display_name` | TEXT |
+| `avatar_data` | BLOB |
+| `avatar_mime` | TEXT |
+| `pending_approval` | INTEGER |
+| `totp_last_step` | INTEGER |
+| `email_verified` | INTEGER |
+
+## admin_users
+
+Admins are separate from people.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `email` | TEXT |
+| `password_hash` | TEXT |
+| `created_at` | INTEGER |
+| `totp_secret` | TEXT |
+| `totp_enabled` | INTEGER |
+| `display_name` | TEXT |
+| `api_key` | TEXT |
+| `totp_last_step` | INTEGER |
 
 ## sessions
 
-```sql
-CREATE TABLE sessions (
-    id          TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL,
-    data        TEXT NOT NULL,
-    created_at  INTEGER NOT NULL,
-    expires_at  INTEGER NOT NULL,
-    last_seen   INTEGER NOT NULL
-);
-```
+Who is signed in, and where.
 
-`data` is a JSON object containing session state (user ID, pending OTP/TOTP flags, redirect URI).
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `data` | TEXT |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
+| `last_seen` | INTEGER |
+| `ip` | TEXT |
+| `user_agent` | TEXT |
+
+## admin_sessions
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `admin_id` | TEXT |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
 
 ## otps
 
-```sql
-CREATE TABLE otps (
-    id          TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL,
-    code        TEXT NOT NULL,
-    attempts    INTEGER NOT NULL DEFAULT 0,
-    created_at  INTEGER NOT NULL,
-    expires_at  INTEGER NOT NULL,
-    used        INTEGER NOT NULL DEFAULT 0
-);
-```
+Email codes, as a keyed hash.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `code` | TEXT |
+| `attempts` | INTEGER |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
+| `used` | INTEGER |
 
 ## totp_recovery_codes
 
-```sql
-CREATE TABLE totp_recovery_codes (
-    id          TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL,
-    code_hash   TEXT NOT NULL,
-    used        INTEGER NOT NULL DEFAULT 0,
-    used_at     INTEGER,
-    created_at  INTEGER NOT NULL
-);
-```
+Only a hash of each code.
 
-`code_hash` is an argon2id hash. The raw code is never stored.
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `code_hash` | TEXT |
+| `used` | INTEGER |
+| `used_at` | INTEGER |
+| `created_at` | INTEGER |
 
 ## passkeys
 
-```sql
-CREATE TABLE passkeys (
-    id              TEXT PRIMARY KEY,
-    user_id         TEXT NOT NULL,
-    name            TEXT NOT NULL,
-    credential_id   TEXT NOT NULL UNIQUE,
-    credential_data TEXT NOT NULL,
-    created_at      INTEGER NOT NULL,
-    last_used       INTEGER
-);
-```
+`user_id` starts with `admin:` for admins.
 
-`credential_data` is a JSON-serialized `webauthn.Credential` object.
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `name` | TEXT |
+| `credential_id` | TEXT |
+| `credential_data` | TEXT |
+| `created_at` | INTEGER |
+| `last_used` | INTEGER |
+
+## webauthn_sessions
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `data` | TEXT |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
 
 ## password_reset_tokens
 
-```sql
-CREATE TABLE password_reset_tokens (
-    id          TEXT PRIMARY KEY,
-    user_id     TEXT NOT NULL,
-    token_hash  TEXT NOT NULL,
-    created_at  INTEGER NOT NULL,
-    expires_at  INTEGER NOT NULL,
-    redeemed_at INTEGER
-);
-```
+Only a hash of each link.
 
-`redeemed_at` is only set on a successful POST reset, not on GET.
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `token_hash` | TEXT |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
+| `redeemed_at` | INTEGER |
 
 ## oidc_clients
 
-```sql
-CREATE TABLE oidc_clients (
-    id              TEXT PRIMARY KEY,
-    client_id       TEXT NOT NULL UNIQUE,
-    client_secret   TEXT NOT NULL,
-    redirect_uris   TEXT NOT NULL,
-    name            TEXT NOT NULL,
-    created_at      INTEGER NOT NULL
-);
-```
+OIDC apps. `redirect_uris` is a JSON list.
 
-`redirect_uris` is a JSON array of strings.
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `client_id` | TEXT |
+| `client_secret` | TEXT |
+| `redirect_uris` | TEXT |
+| `name` | TEXT |
+| `created_at` | INTEGER |
+| `icon_url` | TEXT |
+| `icon_data` | BLOB |
+| `icon_mime` | TEXT |
+| `policy_id` | TEXT |
+| `credentials_scopes` | TEXT |
+| `hidden` | INTEGER |
+
+## oidc_auth_requests
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `client_id` | TEXT |
+| `user_id` | TEXT |
+| `redirect_uri` | TEXT |
+| `state` | TEXT |
+| `nonce` | TEXT |
+| `scopes` | TEXT |
+| `code_challenge` | TEXT |
+| `code_challenge_method` | TEXT |
+| `response_type` | TEXT |
+| `done` | INTEGER |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
 
 ## oidc_signing_keys
 
-```sql
-CREATE TABLE oidc_signing_keys (
-    id          TEXT PRIMARY KEY,
-    private_key TEXT NOT NULL,
-    algorithm   TEXT NOT NULL,
-    created_at  INTEGER NOT NULL,
-    rotated_at  INTEGER
-);
-```
+`rotated_at` is empty for the key in use.
 
-`private_key` is a PEM-encoded RSA private key. `rotated_at` is null for the active key.
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `private_key` | TEXT |
+| `algorithm` | TEXT |
+| `created_at` | INTEGER |
+| `rotated_at` | INTEGER |
 
 ## audit_log
 
-```sql
-CREATE TABLE audit_log (
-    id          TEXT PRIMARY KEY,
-    event       TEXT NOT NULL,
-    user_id     TEXT,
-    actor_id    TEXT,
-    ip          TEXT,
-    detail      TEXT,
-    created_at  INTEGER NOT NULL
-);
-```
+The log. Rows older than you chose to keep are deleted.
 
-This table is append-only. GateKeeper does not delete or update rows here.
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `event` | TEXT |
+| `user_id` | TEXT |
+| `actor_id` | TEXT |
+| `ip` | TEXT |
+| `detail` | TEXT |
+| `created_at` | INTEGER |
 
-## All timestamps
+## otp_lockouts
 
-All `*_at` columns store Unix timestamps (integer seconds since epoch). Use `datetime(created_at, 'unixepoch')` in SQLite to convert to a human-readable form.
+| Column | Type |
+|---|---|
+| `user_id` | TEXT, key |
+| `lockout_type` | TEXT, key |
+| `attempts` | INTEGER |
+| `locked_until` | INTEGER |
+| `window_start` | INTEGER |
+
+## reset_rate_limits
+
+| Column | Type |
+|---|---|
+| `key` | TEXT, key |
+| `key_type` | TEXT, key |
+| `count` | INTEGER |
+| `window_start` | INTEGER |
+
+## settings
+
+Secrets in it are encrypted.
+
+| Column | Type |
+|---|---|
+| `key` | TEXT, key |
+| `value` | TEXT |
+
+## admin_passkeys
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `admin_id` | TEXT |
+| `name` | TEXT |
+| `credential_id` | TEXT |
+| `credential_data` | TEXT |
+| `created_at` | INTEGER |
+| `last_used` | INTEGER |
+
+## admin_pending_totp
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `admin_id` | TEXT |
+| `expires_at` | INTEGER |
+
+## trusted_devices
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `user_agent` | TEXT |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
+| `last_seen` | INTEGER |
+
+## policies
+
+Rules. `inject_password` is encrypted.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `name` | TEXT |
+| `description` | TEXT |
+| `created_at` | INTEGER |
+| `inject_username` | TEXT |
+| `inject_password` | TEXT |
+
+## policy_members
+
+People in a rule.
+
+| Column | Type |
+|---|---|
+| `policy_id` | TEXT, key |
+| `user_id` | TEXT, key |
+
+## webhooks
+
+Notifications.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `name` | TEXT |
+| `type` | TEXT |
+| `enabled` | INTEGER |
+| `url` | TEXT |
+| `token` | TEXT |
+| `chat_id` | TEXT |
+| `username` | TEXT |
+| `password` | TEXT |
+| `topic` | TEXT |
+| `events` | TEXT |
+| `created_at` | INTEGER |
+
+## notifications
+
+Notifications that were sent.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `webhook_id` | TEXT |
+| `webhook_name` | TEXT |
+| `event` | TEXT |
+| `status` | TEXT |
+| `detail` | TEXT |
+| `error` | TEXT |
+| `created_at` | INTEGER |
+| `user_id` | TEXT |
+| `ip` | TEXT |
+
+## groups
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `name` | TEXT |
+| `description` | TEXT |
+| `created_at` | INTEGER |
+
+## group_members
+
+| Column | Type |
+|---|---|
+| `group_id` | TEXT, key |
+| `user_id` | TEXT, key |
+
+## invites
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `token_hash` | TEXT |
+| `email` | TEXT |
+| `note` | TEXT |
+| `created_by` | TEXT |
+| `used_at` | INTEGER |
+| `expires_at` | INTEGER |
+| `created_at` | INTEGER |
+
+## client_claims
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `client_id` | TEXT |
+| `claim_key` | TEXT |
+| `value_source` | TEXT |
+| `created_at` | INTEGER |
+
+## social_accounts
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `provider` | TEXT |
+| `provider_user_id` | TEXT |
+| `provider_email` | TEXT |
+| `created_at` | INTEGER |
+
+## backups
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `name` | TEXT |
+| `size` | INTEGER |
+| `storage` | TEXT |
+| `created_at` | INTEGER |
+
+## qr_login_tokens
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `status` | TEXT |
+| `oidc_request` | TEXT |
+| `redirect_uri` | TEXT |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
+| `binding` | TEXT |
+
+## handoff_tokens
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `target_host` | TEXT |
+| `created_at` | INTEGER |
+| `expires_at` | INTEGER |
+| `used_at` | INTEGER |
+
+## oidc_tokens
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `auth_request_id` | TEXT |
+| `client_id` | TEXT |
+| `user_id` | TEXT |
+| `access_token` | TEXT |
+| `refresh_token` | TEXT |
+| `scopes` | TEXT |
+| `created_at` | INTEGER |
+| `access_expires` | INTEGER |
+| `refresh_expires` | INTEGER |
+
+## forward_apps
+
+Apps behind forward-auth.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `host` | TEXT |
+| `name` | TEXT |
+| `policy_id` | TEXT |
+| `hidden` | INTEGER |
+| `created_at` | INTEGER |
+| `icon_url` | TEXT |
+| `icon_data` | BLOB |
+| `icon_mime` | TEXT |
+
+## app_access
+
+When someone last opened an app.
+
+| Column | Type |
+|---|---|
+| `user_id` | TEXT, key |
+| `app_key` | TEXT, key |
+| `last_at` | INTEGER |
+
+## key_requests
+
+People who asked for a key.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `app_key` | TEXT |
+| `created_at` | INTEGER |
+
+## invite_policies
+
+Rules an invite gives.
+
+| Column | Type |
+|---|---|
+| `invite_id` | TEXT, key |
+| `policy_id` | TEXT, key |

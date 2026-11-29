@@ -1,17 +1,12 @@
 import { defineConfig } from 'vitepress'
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-
-const changelogPath = resolve(dirname(fileURLToPath(import.meta.url)), '../reference/changelog.md')
-const latestVersion = readFileSync(changelogPath, 'utf-8').match(/^## (v\d+\.\d+\.\d+)/m)?.[1] ?? 'Releases'
-
 export default defineConfig({
   title: 'GateKeeper',
-  description: 'Self-hosted authentication server with OIDC, passkeys, TOTP, and a full admin UI.',
+  description: 'One sign-in for everything you run at home.',
 
   head: [
     ['link', { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' }],
+    ['link', { rel: 'preload', href: '/fonts/schibsted-grotesk-latin-wght-normal.woff2', as: 'font', type: 'font/woff2', crossorigin: '' }],
+    ['meta', { name: 'theme-color', content: '#0a1a1c' }],
   ],
 
   vite: {
@@ -24,104 +19,82 @@ export default defineConfig({
     logo: '/favicon.svg',
     siteTitle: 'GateKeeper',
 
-    nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Screenshots', link: '/screenshots' },
-      { text: 'Installation', link: '/getting-started/installation' },
-      { text: 'Security', link: '/security/overview' },
-      { text: 'Reference', link: '/reference/env-vars' },
-      {
-        text: latestVersion,
-        items: [
-          { text: 'Changelog', link: '/reference/changelog' },
-          { text: 'GitHub', link: 'https://github.com/chr0nzz/gatekeeper' },
-        ],
-      },
-    ],
-
     sidebar: [
       {
-        text: 'Getting started',
+        text: 'Start',
         items: [
-          { text: 'Overview', link: '/' },
+          { text: 'Install', link: '/getting-started/installation' },
+          { text: 'First sign-in', link: '/getting-started/first-login' },
+          { text: 'Settings file', link: '/getting-started/configuration' },
+          { text: 'Phone app', link: '/getting-started/pwa' },
           { text: 'Screenshots', link: '/screenshots' },
-          { text: 'Installation', link: '/getting-started/installation' },
-          { text: 'Configuration', link: '/getting-started/configuration' },
-          { text: 'First login', link: '/getting-started/first-login' },
-          { text: 'Install as an app (PWA)', link: '/getting-started/pwa' },
         ],
       },
       {
-        text: 'Sign-in methods',
+        text: 'Signing in',
         items: [
-          { text: 'Password + email OTP', link: '/auth/password-otp' },
-          { text: 'Passwordless (email OTP)', link: '/auth/passwordless' },
-          { text: 'TOTP (authenticator app)', link: '/auth/totp' },
-          { text: 'TOTP recovery codes', link: '/auth/totp-recovery' },
           { text: 'Passkeys', link: '/auth/passkeys' },
-          { text: 'QR code sign-in', link: '/auth/qr-login' },
-          { text: 'Password recovery', link: '/auth/password-recovery' },
-          { text: 'Password change', link: '/auth/password-change' },
-          { text: 'Your profile', link: '/auth/profile' },
+          { text: 'Password and code', link: '/auth/password-otp' },
+          { text: 'Email code only', link: '/auth/passwordless' },
+          { text: 'Authenticator', link: '/auth/totp' },
+          { text: 'Recovery codes', link: '/auth/totp-recovery' },
+          { text: 'Phone QR', link: '/auth/qr-login' },
+          { text: 'Forgot password', link: '/auth/password-recovery' },
+          { text: 'Change password', link: '/auth/password-change' },
+          { text: 'Your pages', link: '/auth/profile' },
         ],
       },
       {
-        text: 'OIDC provider',
+        text: 'Connect apps',
         items: [
-          { text: 'Overview', link: '/oidc/provider' },
-          { text: 'Apps', link: '/admin/apps' },
-          { text: 'Managing clients', link: '/admin/managing-clients' },
-          { text: 'Custom claims', link: '/admin/custom-claims' },
+          { text: 'OIDC', link: '/oidc/provider' },
+          { text: 'OIDC apps', link: '/admin/managing-clients' },
+          { text: 'Extra claims', link: '/admin/custom-claims' },
+          { text: 'OIDC examples', link: '/integrations/oidc-client-examples' },
+          { text: 'Traefik', link: '/integrations/traefik-forwardauth' },
+          { text: 'Caddy', link: '/integrations/caddy' },
+          { text: 'Nginx', link: '/integrations/nginx' },
+          { text: 'Apps on another domain', link: '/integrations/cross-domain' },
+          { text: 'Immich', link: '/integrations/immich' },
+          { text: 'Sonarr and Radarr', link: '/integrations/servarr' },
+          { text: 'A full example', link: '/integrations/example-app' },
         ],
       },
       {
-        text: 'Admin guide',
+        text: 'Run it',
         items: [
-          { text: 'Managing users', link: '/admin/managing-users' },
-          { text: 'Audit log', link: '/admin/audit-log' },
-          { text: 'Settings', link: '/admin/settings' },
-          { text: 'Access policies', link: '/admin/policies' },
+          { text: 'People', link: '/admin/managing-users' },
           { text: 'Groups', link: '/admin/groups' },
-          { text: 'Invite links', link: '/admin/invites' },
-          { text: 'User registration', link: '/admin/registration' },
+          { text: 'Invites', link: '/admin/invites' },
+          { text: 'Sign-up', link: '/admin/registration' },
+          { text: 'Apps and keys', link: '/admin/apps' },
+          { text: 'Rules', link: '/admin/policies' },
+          { text: 'Log', link: '/admin/audit-log' },
+          { text: 'System', link: '/admin/settings' },
           { text: 'Social login', link: '/admin/social-login' },
-          { text: 'Webhooks', link: '/admin/webhooks' },
-          { text: 'Notification log', link: '/admin/notifications' },
+          { text: 'Notifications', link: '/admin/webhooks' },
           { text: 'Backups', link: '/admin/backups' },
           { text: 'API key', link: '/admin/api-key' },
         ],
       },
       {
-        text: 'Integrations',
-        items: [
-          { text: 'Traefik ForwardAuth', link: '/integrations/traefik-forwardauth' },
-          { text: 'Nginx auth_request', link: '/integrations/nginx' },
-          { text: 'Caddy forward_auth', link: '/integrations/caddy' },
-          { text: 'Cross-domain ForwardAuth', link: '/integrations/cross-domain' },
-          { text: 'Immich', link: '/integrations/immich' },
-          { text: 'Sonarr, Radarr, Lidarr, Prowlarr', link: '/integrations/servarr' },
-          { text: 'Protecting an app (example)', link: '/integrations/example-app' },
-          { text: 'OIDC client examples', link: '/integrations/oidc-client-examples' },
-        ],
-      },
-      {
         text: 'Security',
         items: [
-          { text: 'Security overview', link: '/security/overview' },
-          { text: 'Password policy', link: '/security/password-policy' },
-          { text: 'Session security', link: '/security/session-security' },
-          { text: 'OTP security', link: '/security/otp-security' },
-          { text: 'TOTP security', link: '/security/totp-security' },
-          { text: 'Rate limiting', link: '/security/rate-limiting' },
-          { text: 'OIDC security', link: '/security/oidc-security' },
+          { text: 'Overview', link: '/security/overview' },
+          { text: 'Passwords', link: '/security/password-policy' },
+          { text: 'Sessions', link: '/security/session-security' },
+          { text: 'Email codes', link: '/security/otp-security' },
+          { text: 'Authenticator', link: '/security/totp-security' },
+          { text: 'Rate limits', link: '/security/rate-limiting' },
+          { text: 'OIDC', link: '/security/oidc-security' },
         ],
       },
       {
         text: 'Reference',
         items: [
           { text: 'Environment variables', link: '/reference/env-vars' },
-          { text: 'Database schema', link: '/reference/database-schema' },
-          { text: 'API endpoints', link: '/reference/api' },
+          { text: 'Database', link: '/reference/database-schema' },
+          { text: 'API', link: '/reference/api' },
           { text: 'Changelog', link: '/reference/changelog' },
         ],
       },
@@ -131,8 +104,20 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/chr0nzz/gatekeeper' },
     ],
 
+    outline: { label: 'On this page' },
+
+    notFound: { title: 'Nothing here', quote: 'The page may have moved.', linkText: 'Go home' },
+
     search: {
       provider: 'local',
+      options: {
+        _render(src, env, md) {
+          const html = md.render(src, env)
+          const { title, sub, search } = env.frontmatter ?? {}
+          if (search === false) return ''
+          return title ? md.render('# ' + [title, sub].filter(Boolean).join(' '), {}) + html : html
+        },
+      },
     },
 
     editLink: {

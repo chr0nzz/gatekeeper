@@ -1,13 +1,14 @@
 ---
-title: TOTP recovery codes
-description: What recovery codes are, how to use them, and what to do if you lose them.
+title: Recovery
+sub: codes.
+description: Get in when you do not have your authenticator.
 ---
 
 When you enroll a TOTP authenticator app, GateKeeper generates 8 recovery codes. These are backup codes you can use to log in if you lose access to your authenticator app.
 
 ## Using a recovery code
 
-On the TOTP challenge page (`/login/totp`), click **Use a recovery code instead**. Enter one of your saved codes at `/login/totp/recovery`.
+When you are asked for an authenticator code, choose **Use a recovery code** and enter one you saved.
 
 Each code works exactly once. After you use it, it is permanently invalidated.
 
@@ -17,9 +18,9 @@ Recovery codes look like this: `aB-3x-Qz-7m-Kp`. They are case-sensitive. GateKe
 
 ## What to do if you run out of codes
 
-If you have used all your recovery codes and cannot log in, an admin can revoke your TOTP enrollment from `/users/:id`. After that, you can log in with email OTP and re-enroll TOTP if you want.
+If you have used all your recovery codes and cannot log in, an admin can remove your authenticator from your page under People. Then you sign in with an email code and can set it up again.
 
-Another admin can turn off two-factor login for an admin from `/admins` with **Reset 2FA**.
+Another admin can do the same for an admin under System, Admins, with **Remove authenticator**.
 
 If you are the only admin, run this command where GateKeeper runs:
 
@@ -31,9 +32,9 @@ Then sign in with your password and set up the authenticator again.
 
 ## What to do if you lose your codes
 
-If you still have your authenticator app, go to `/profile/totp/recovery-codes` and enter a code. You get 8 new recovery codes and the old ones stop working. Admins do this from **My account**.
+If you still have your authenticator app, open **Security**, then **New codes**, and enter a code. You get 8 new recovery codes and the old ones stop working. Admins do this from **My account**.
 
-If you have neither your authenticator app nor your recovery codes, contact your admin to revoke your TOTP enrollment.
+If you have neither your authenticator app nor your recovery codes, ask your admin to remove your authenticator.
 
 ## Keeping codes safe
 

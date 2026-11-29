@@ -1,6 +1,7 @@
 ---
-title: Protecting an app with ForwardAuth
-description: End-to-end example of protecting a self-hosted application with GateKeeper.
+title: A full
+sub: example.
+description: GateKeeper, Traefik and Grafana in one compose file.
 ---
 
 This example walks through protecting a self-hosted app (we'll use Grafana) with GateKeeper using Traefik's ForwardAuth middleware.
@@ -31,12 +32,12 @@ services:
       - letsencrypt:/letsencrypt
 
   gatekeeper:
-    image: ghcr.io/yourorg/gatekeeper:latest
+    image: ghcr.io/chr0nzz/gatekeeper:latest
     environment:
       BASE_URL: https://auth.example.com
-      SECRET_KEY: your-32-char-secret-here
-      ADMIN_EMAIL: admin@example.com
-      ADMIN_PASSWORD: change-me
+      ADMIN_URL: https://admin.auth.example.com
+      SECRET_KEY: your-64-char-hex-secret
+      COOKIE_DOMAIN: .example.com
       SMTP_HOST: smtp.example.com
       SMTP_FROM: noreply@example.com
       SMTP_TLS: starttls
@@ -78,7 +79,7 @@ volumes:
 4. Traefik forwards the request to Grafana with the `X-Auth-Email` header.
 5. Grafana uses proxy auth to log the user in automatically based on the header.
 
-If the user has no session, GateKeeper returns `401` and Traefik redirects the browser to `/login?redirect_uri=https://grafana.example.com/`.
+Someone who is not signed in is sent to `/login?redirect_uri=https://grafana.example.com/`.
 
 ## Reading identity headers in your own app
 

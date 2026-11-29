@@ -1,9 +1,7 @@
 ---
 title: Immich
-description: Sign in to Immich with GateKeeper, on the web and in the mobile app.
+description: Sign in to Immich on the web and in its phone app.
 ---
-
-# Immich
 
 [Immich](https://immich.app) supports OpenID Connect, so it can use GateKeeper as its identity provider for both the web interface and the iOS and Android apps.
 
@@ -13,9 +11,9 @@ The mobile app receives its authorization code on a custom address, `app.immich:
 Mobile sign-in needs GateKeeper v0.9.4 or newer. Earlier versions refuse custom schemes and reject the app with `redirect_uri is using a custom schema and is not allowed`. Web sign-in works on any version.
 :::
 
-## Step 1 - create the client in GateKeeper
+## Step 1 - create the app in GateKeeper
 
-In the admin panel go to **OIDC Clients** and click **New client**.
+In the admin panel open **Add**, then **App**.
 
 | Field | Value |
 |---|---|
@@ -39,7 +37,7 @@ All three are required:
 
 If you reach Immich over plain HTTP on a local network, use `http://` in the first two. GateKeeper allows that for a client that also registers a mobile address.
 
-Save the client, then open the **Test** dialog from the client row. **Application type** should read *Native*, which confirms the mobile address was recognised.
+Save, then open the app and run **Check the setup**. **Application type** should say *Native*, which means the phone address was recognised.
 
 ## Step 2 - configure Immich
 
@@ -104,13 +102,13 @@ Immich's **Role Claim** expects a single value of `user` or `admin`, and **Stora
 
 By default anyone with a GateKeeper account can sign in to Immich, and Auto Register creates an Immich account for them on first use.
 
-To limit it, create an access policy such as `photos`, add the users who should have access, and attach it to the Immich client. Everyone else is stopped at GateKeeper with an access denied page and never reaches Immich. See [Access policies](/admin/policies).
+To limit it, make a [rule](/admin/policies) such as `photos`, add people to it, and choose it on the Immich app. Everyone else sees a page that says they have no key.
 
 ## Troubleshooting
 
 **`redirect_uri is using a custom schema and is not allowed`**
 
-The mobile address is not registered on the client, or GateKeeper is older than v0.9.4. Add `app.immich:///oauth-callback` to the client and confirm the Test dialog reports the application type as *Native*.
+The mobile address is not registered on the client, or GateKeeper is older than v0.9.4. Add `app.immich:///oauth-callback` to the client and check that **Check the setup** says *Native*.
 
 **`The requested redirect_uri is missing in the client configuration`**
 

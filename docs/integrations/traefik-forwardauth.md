@@ -1,9 +1,10 @@
 ---
-title: ForwardAuth setup
-description: Configure Traefik to use GateKeeper as a ForwardAuth middleware.
+title: Traefik
+sub: forward-auth.
+description: Guard any app behind Traefik.
 ---
 
-Traefik's ForwardAuth feature sends every incoming request to an authentication service before forwarding it to the actual backend. If GateKeeper says the request is authenticated (HTTP 200), Traefik passes it through. If not (HTTP 401), Traefik redirects the browser to the login page.
+Traefik's ForwardAuth feature sends every incoming request to an authentication service before forwarding it to the actual backend. If GateKeeper answers 200, Traefik lets the request through. If not, Traefik passes on the answer, which sends the browser to the sign-in page.
 
 ## How it works
 
@@ -11,7 +12,7 @@ Traefik's ForwardAuth feature sends every incoming request to an authentication 
 2. Traefik intercepts it and sends a `GET /auth/verify` request to GateKeeper, including the session cookie.
 3. GateKeeper checks the session. If valid, it responds `200` with `X-Auth-User` and `X-Auth-Email` headers.
 4. Traefik forwards the original request to the app with those headers attached.
-5. If the session is invalid, Traefik returns a 401, the browser redirects to `/login?redirect_uri=<original_url>`, and after login the user is sent back.
+5. Someone who is not signed in is sent to `/login?redirect_uri=<original_url>`, and back to the app afterwards. Someone without a key sees a page that says so.
 
 ## Step 1 - define the middleware
 
@@ -32,7 +33,7 @@ http:
 
 Point `address` **directly at the GateKeeper container** on its public port (`8282`) - use the Docker service name (`gatekeeper:8282`), a private IP, or a Tailscale address. Do **not** point it at your public `BASE_URL` (`https://auth.example.com/auth/verify`).
 
-The reason: a ForwardAuth request routed back through the `auth.example.com` router gets its `X-Forwarded-Host` header rewritten to `auth.example.com`. GateKeeper then builds the post-login redirect back to itself, and users land on their profile page instead of the app they were trying to reach. Hitting the container directly preserves the real app host. GateKeeper still reads `X-Forwarded-Proto: https` (set by Traefik) to build correct `https://` redirects, so a plain `http://` address to the container is fine on a private network.
+The reason: a ForwardAuth request routed back through the `auth.example.com` router gets its `X-Forwarded-Host` header rewritten to `auth.example.com`. GateKeeper then builds the post-login redirect back to itself, and people land on their home page instead of the app they were trying to reach. Hitting the container directly preserves the real app host. GateKeeper still reads `X-Forwarded-Proto: https` (set by Traefik) to build correct `https://` redirects, so a plain `http://` address to the container is fine on a private network.
 
 Traefik hot-reloads the dynamic config directory, so no restart is needed after adding this file.
 
@@ -72,9 +73,9 @@ When authentication succeeds, GateKeeper sets headers that Traefik forwards to y
 
 Your app can read these to identify who is logged in and what roles they have, without any SDK or API call.
 
-## Credential injection
+## Sign in to the app for them
 
-For apps that require a username and password rather than header-based auth, you can store credentials on the policy and have GateKeeper inject them automatically. Add `Authorization` to `authResponseHeaders` and Traefik will forward the `Authorization: Basic` header to the upstream:
+For apps that ask for a username and password with HTTP Basic, a rule can hold them. Add `Authorization` to `authResponseHeaders`:
 
 ```yaml
 http:
@@ -89,7 +90,9 @@ http:
           - Authorization
 ```
 
-Set the app credentials on the policy detail page under **Credential injection**. See [Access policies](/admin/policies) for the full setup guide.
+See [Rules](/admin/policies#sign-in-to-the-app-for-them).
+
+## Read the headers in your own app
 
 ```python
 # Flask example
@@ -123,7 +126,7 @@ Do not apply the `gk-auth` middleware to GateKeeper's own route. Doing so create
 
 ## Troubleshooting: login redirects back to the auth domain
 
-If, after signing in, you land on the GateKeeper profile page instead of the app you were trying to reach, the ForwardAuth request is being routed through the `auth.example.com` router, which rewrites the `X-Forwarded-Host` header. GateKeeper then builds the post-login redirect back to itself.
+If, after signing in, you land on the GateKeeper home page instead of the app you were trying to reach, the ForwardAuth request is being routed through the `auth.example.com` router, which rewrites the `X-Forwarded-Host` header. GateKeeper then builds the post-login redirect back to itself.
 
 The fix is to point the middleware `address` directly at the GateKeeper container (`http://gatekeeper:8282/auth/verify`), never at the public `BASE_URL`.
 

@@ -1,9 +1,8 @@
 ---
-title: Sonarr, Radarr, Lidarr, Prowlarr
-description: Put GateKeeper in front of the *arr applications with ForwardAuth and no second login.
+title: Sonarr
+sub: and Radarr.
+description: Also Lidarr and Prowlarr. No second sign-in.
 ---
-
-# Sonarr, Radarr, Lidarr and Prowlarr
 
 These applications share a codebase, so they are configured the same way. Put GateKeeper in front with [ForwardAuth](/integrations/traefik-forwardauth), then tell the application that something else already handled authentication so it does not ask again.
 
@@ -131,9 +130,9 @@ With `External`, the application trusts that whatever is in front of it did the 
 - Keep the application and the proxy on the same private or Docker network.
 - If the network is a tailnet, restrict who can reach those ports with Tailscale ACLs.
 
-## Credential injection, and why it is not used here
+## Why not let GateKeeper sign in for them
 
-GateKeeper can store a username and password on an access policy and send them as an `Authorization: Basic` header, which signs users into applications that accept HTTP Basic. See [Access policies](/admin/policies).
+A rule can hold a username and password and send them as an `Authorization: Basic` header. See [Rules](/admin/policies#sign-in-to-the-app-for-them).
 
 That only works with HTTP Basic. Of these four applications only Sonarr still offers it, and it is marked obsolete there, so it will go the same way. Form based login cannot be filled in this way: it needs a form submission and the application's own session cookie, which a header cannot provide.
 

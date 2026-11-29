@@ -1,9 +1,10 @@
 ---
-title: Nginx auth_request
-description: Protect any site with GateKeeper using nginx's auth_request module.
+title: Nginx
+sub: auth_request.
+description: Guard any app behind Nginx.
 ---
 
-Nginx's `auth_request` module sends a subrequest to an authentication server before proxying each request. If GateKeeper responds with HTTP 200 the request proceeds. Any other status code blocks the request and nginx returns 401 to the browser.
+Nginx's `auth_request` module sends a subrequest to an authentication server before proxying each request. If GateKeeper answers 200 the request goes through.
 
 ## How it works
 
@@ -11,7 +12,7 @@ Nginx's `auth_request` module sends a subrequest to an authentication server bef
 2. Nginx sends a `GET /auth/verify` subrequest to GateKeeper, passing the session cookie.
 3. GateKeeper returns 200 with `X-Auth-User`, `X-Auth-Email`, and `X-Auth-Groups` headers.
 4. Nginx injects those headers into the upstream request and proxies it.
-5. If the session is missing or invalid, GateKeeper returns 401. Nginx catches this with `error_page 401` and redirects the browser to the GateKeeper login page.
+5. Someone who is not signed in gets a redirect from GateKeeper. `auth_request` only understands 401 and 403, so two lines turn the redirect into a 401, and `error_page 401` sends the browser to the sign-in page.
 
 ## Prerequisites
 
@@ -75,12 +76,18 @@ server {
 
     location = /gk-auth {
         internal;
-        proxy_pass              https://auth.example.com/auth/verify;
+        proxy_pass              http://127.0.0.1:8282/auth/verify;
         proxy_pass_request_body off;
         proxy_set_header        Content-Length     "";
         proxy_set_header        X-Forwarded-Proto  $scheme;
         proxy_set_header        X-Forwarded-Host   $host;
         proxy_set_header        X-Forwarded-Uri    $request_uri;
+        proxy_intercept_errors  on;
+        error_page              302 = @gk_unauthorized;
+    }
+
+    location @gk_unauthorized {
+        return 401;
     }
 
     error_page 401 = @login_redirect;
@@ -90,21 +97,19 @@ server {
 }
 ```
 
-Replace `auth.example.com` with your GateKeeper `BASE_URL` and `app.example.com` with the domain of the app you want to protect.
+Change `127.0.0.1:8282` to where GateKeeper runs. Replace `auth.example.com` with your GateKeeper `BASE_URL` and `app.example.com` with the domain of the app you want to protect.
 
-## Access policies
+## Rules
 
-Append a `policy` query parameter to the verify URL to enforce a named policy. Only users in that policy are allowed through; everyone else gets a 403.
+Link the app to a [rule](/admin/policies) in GateKeeper, or name the rule in the address:
 
 ```nginx
 location = /gk-auth {
     internal;
-    proxy_pass https://auth.example.com/auth/verify?policy=my-policy;
+    proxy_pass http://127.0.0.1:8282/auth/verify?policy=my-policy;
     ...
 }
 ```
-
-Create and manage policies from the [Access policies](/admin/policies) page in the admin UI.
 
 ## Identity headers
 

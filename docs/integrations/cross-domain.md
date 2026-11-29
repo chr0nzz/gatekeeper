@@ -1,6 +1,7 @@
 ---
-title: Cross-domain ForwardAuth
-description: How GateKeeper authenticates users across apps on different domains or TLDs.
+title: Apps on
+sub: another domain.
+description: One sign-in for apps on a different domain than GateKeeper.
 ---
 
 The standard Traefik ForwardAuth setup works seamlessly when all your apps share a common parent domain (for example `app.example.com` and `other.example.com` can both receive a cookie set on `.example.com`). When apps live on **completely different domains** (for example `app.example.com` and `app.otherdomain.io`), cookies set by GateKeeper cannot be shared across domains - this is a browser security constraint.
@@ -22,14 +23,7 @@ GateKeeper solves this with a single-use handoff token.
 
 Apps on a different domain than GateKeeper must be listed as allowed redirect destinations, otherwise sign-in returns the user to the GateKeeper home page instead of the app.
 
-Add them in the admin panel under **Settings - Access control - Protected app domains**. Changes apply immediately, with no restart:
-
-```
-jellyfin.otherdomain.io
-.third.net
-```
-
-Entries are one per line or comma-separated, and each one covers that domain and all of its subdomains. Listing `otherdomain.io` allows `jellyfin.otherdomain.io` and every other host under it. The forms `.otherdomain.io`, `*.otherdomain.io`, and a pasted URL are all equivalent.
+Add them in the admin panel under **System**, **Allowed redirects**, one in each field. Each one covers that domain and all of its subdomains. Listing `otherdomain.io` allows `jellyfin.otherdomain.io` and every other host under it. The forms `.otherdomain.io`, `*.otherdomain.io`, and a pasted URL are all equivalent.
 
 Two groups of hosts are always allowed and never need an entry: your `BASE_URL` and `ADMIN_URL` hosts, and anything under `COOKIE_DOMAIN`.
 

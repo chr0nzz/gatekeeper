@@ -1,6 +1,7 @@
 ---
-title: Caddy forward_auth
-description: Protect any site with GateKeeper using Caddy's forward_auth directive.
+title: Caddy
+sub: forward_auth.
+description: Guard any app behind Caddy.
 ---
 
 Caddy's `forward_auth` directive sends each incoming request to an authentication service before proxying it. If GateKeeper responds 200 the request proceeds. Any other status code causes Caddy to follow the redirect returned by GateKeeper, sending the browser to the login page.
@@ -11,11 +12,11 @@ Caddy's `forward_auth` directive sends each incoming request to an authenticatio
 2. Caddy sends a `GET /auth/verify` subrequest to GateKeeper, passing the session cookie.
 3. GateKeeper returns 200 with `X-Auth-User`, `X-Auth-Email`, and `X-Auth-Groups` headers.
 4. Caddy copies those headers into the upstream request and proxies it.
-5. If the session is invalid, GateKeeper returns 401 with a `Location` header. Caddy redirects the browser to the GateKeeper login page.
+5. Someone who is not signed in gets a redirect to the sign-in page, which Caddy passes on.
 
 ## Caddyfile
 
-```caddy
+```text
 # GateKeeper
 auth.example.com {
     reverse_proxy localhost:8282
@@ -34,11 +35,11 @@ app.example.com {
 
 Replace `auth.example.com` with your GateKeeper `BASE_URL` and `app.example.com` with the domain you want to protect. The `forward_auth` block targets GateKeeper directly by address; `uri` specifies the verify path.
 
-## Access policies
+## Rules
 
-Append a `policy` query parameter to enforce a named policy. Only users in that policy are allowed through; everyone else gets a 403.
+Link the app to a [rule](/admin/policies) in GateKeeper, or name the rule in the address:
 
-```caddy
+```text
 app.example.com {
     forward_auth localhost:8282 {
         uri /auth/verify?policy=my-policy
@@ -48,8 +49,6 @@ app.example.com {
     reverse_proxy localhost:8081
 }
 ```
-
-Create and manage policies from the [Access policies](/admin/policies) page in the admin UI.
 
 ## Identity headers
 

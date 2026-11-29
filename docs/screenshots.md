@@ -1,84 +1,97 @@
 ---
 title: Screenshots
-description: The GateKeeper sign-in page, user portal, and admin panel.
+description: Every page follows your theme. Switch it in the bar below to see the other one.
 ---
-
-# Screenshots
-
-GateKeeper ships light and dark themes, and remembers the choice per browser. **The screenshots below follow whichever theme you are reading this page in** - switch it with the toggle in the header to see the other one.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="/screenshots/showcase-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="/screenshots/showcase-light.gif">
-  <img class="screenshot" alt="A tour of the GateKeeper admin panel" src="/screenshots/showcase-dark.gif">
-</picture>
 
 ## Sign-in
 
-Password, email code, and QR code sign-in sit together in one control, with passkeys and any enabled social providers below. When an app starts the sign-in through OIDC, its name and icon replace the GateKeeper branding.
+One page for every way in. It shows the app people are going to.
 
-<img class="screenshot dark-only" src="/screenshots/login-dark.png" alt="GateKeeper sign-in page">
-<img class="screenshot light-only" src="/screenshots/login-light.png" alt="GateKeeper sign-in page">
+<img class="screenshot dark-only" src="/screenshots/login-dark.png" alt="Sign-in">
+<img class="screenshot light-only" src="/screenshots/login-light.png" alt="Sign-in">
 
-## User portal
+## Home
 
-Users manage their own account here: display name and avatar, sign-in methods, enrolled passkeys, and every active session with the option to sign the others out.
+The apps you can open, your devices and how you sign in.
 
-<img class="screenshot dark-only" src="/screenshots/user-home-dark.png" alt="User portal">
-<img class="screenshot light-only" src="/screenshots/user-home-light.png" alt="User portal">
+<img class="screenshot dark-only" src="/screenshots/home-dark.png" alt="Home">
+<img class="screenshot light-only" src="/screenshots/home-light.png" alt="Home">
 
-## Dashboard
+## Security
 
-Live sign-in activity, failed attempts, OIDC token counts, two-factor adoption, and a system health panel that surfaces anything needing attention.
+A ring with four sides. Each closes when it is set up.
 
-<img class="screenshot dark-only" src="/screenshots/admin-dashboard-dark.png" alt="Admin dashboard">
-<img class="screenshot light-only" src="/screenshots/admin-dashboard-light.png" alt="Admin dashboard">
+<img class="screenshot dark-only" src="/screenshots/security-dark.png" alt="Security">
+<img class="screenshot light-only" src="/screenshots/security-light.png" alt="Security">
 
-## Users
+## Devices
 
-Create and manage accounts, approve pending registrations, promote a user to admin, and see each person's sign-in methods at a glance.
+Where you are signed in, and your connected accounts.
 
-<img class="screenshot dark-only" src="/screenshots/admin-users-dark.png" alt="Users page">
-<img class="screenshot light-only" src="/screenshots/admin-users-light.png" alt="Users page">
+<img class="screenshot dark-only" src="/screenshots/devices-dark.png" alt="Devices">
+<img class="screenshot light-only" src="/screenshots/devices-light.png" alt="Devices">
 
-## OIDC clients
+## Today
 
-Register the apps that delegate login to GateKeeper. Each client holds its redirect URIs, icon, custom claims, and an optional access policy.
+Each dash is an hour. It lights up when someone signs in.
 
-<img class="screenshot dark-only" src="/screenshots/admin-clients-dark.png" alt="OIDC clients page">
-<img class="screenshot light-only" src="/screenshots/admin-clients-light.png" alt="OIDC clients page">
+<img class="screenshot dark-only" src="/screenshots/today-dark.png" alt="Today">
+<img class="screenshot light-only" src="/screenshots/today-light.png" alt="Today">
 
-## Access policies
+## People
 
-Policies decide who reaches which app. Attach one to an OIDC client or reference it from a ForwardAuth route, and optionally store credentials for apps that have no SSO of their own.
+Every person, every app, every key.
 
-<img class="screenshot dark-only" src="/screenshots/admin-policies-dark.png" alt="Access policies page">
-<img class="screenshot light-only" src="/screenshots/admin-policies-light.png" alt="Access policies page">
+<img class="screenshot dark-only" src="/screenshots/people-dark.png" alt="People">
+<img class="screenshot light-only" src="/screenshots/people-light.png" alt="People">
 
-## Groups
+One person: their keys, how they sign in, and where.
 
-Group membership is published as a `groups` claim in every OIDC token, which is what apps like Grafana and Jellyfin use for role mapping.
+<img class="screenshot dark-only" src="/screenshots/person-dark.png" alt="People">
+<img class="screenshot light-only" src="/screenshots/person-light.png" alt="People">
 
-<img class="screenshot dark-only" src="/screenshots/admin-groups-dark.png" alt="Groups page">
-<img class="screenshot light-only" src="/screenshots/admin-groups-light.png" alt="Groups page">
+## Apps
 
-## Audit log
+Every app, and who opened it last.
 
-An append-only record of every authentication and admin event, filterable by category, outcome, sign-in method, and date range, and exportable as CSV.
+<img class="screenshot dark-only" src="/screenshots/apps-dark.png" alt="Apps">
+<img class="screenshot light-only" src="/screenshots/apps-light.png" alt="Apps">
 
-<img class="screenshot dark-only" src="/screenshots/admin-audit-dark.png" alt="Audit log">
-<img class="screenshot light-only" src="/screenshots/admin-audit-light.png" alt="Audit log">
+One app: how it connects, who has a key, and its icon.
 
-## Settings
+<img class="screenshot dark-only" src="/screenshots/app-dark.png" alt="Apps">
+<img class="screenshot light-only" src="/screenshots/app-light.png" alt="Apps">
 
-SMTP, session lifetime, registration mode, password policy, protected app domains, and branding. Changes apply immediately with no restart.
+## Rules
 
-<img class="screenshot dark-only" src="/screenshots/admin-settings-dark.png" alt="Settings page">
-<img class="screenshot light-only" src="/screenshots/admin-settings-light.png" alt="Settings page">
+Who may open which apps.
 
-## Backups
+<img class="screenshot dark-only" src="/screenshots/rules-dark.png" alt="Rules">
+<img class="screenshot light-only" src="/screenshots/rules-light.png" alt="Rules">
 
-Encrypted snapshots on demand or on a schedule, stored locally or in any S3-compatible bucket, and restored or uploaded from the same page.
+## Log
 
-<img class="screenshot dark-only" src="/screenshots/admin-backups-dark.png" alt="Backups page">
-<img class="screenshot light-only" src="/screenshots/admin-backups-light.png" alt="Backups page">
+What happened, in plain words.
+
+<img class="screenshot dark-only" src="/screenshots/log-dark.png" alt="Log">
+<img class="screenshot light-only" src="/screenshots/log-light.png" alt="Log">
+
+## System
+
+Solid is set up, dashed is still on its default, red needs you.
+
+<img class="screenshot dark-only" src="/screenshots/system-dark.png" alt="System">
+<img class="screenshot light-only" src="/screenshots/system-light.png" alt="System">
+
+## On your phone
+
+<div class="phones">
+<img class="screenshot dark-only" src="/screenshots/login-mobile-dark.png" alt="Login on a phone">
+<img class="screenshot light-only" src="/screenshots/login-mobile-light.png" alt="Login on a phone">
+<img class="screenshot dark-only" src="/screenshots/home-mobile-dark.png" alt="Home on a phone">
+<img class="screenshot light-only" src="/screenshots/home-mobile-light.png" alt="Home on a phone">
+<img class="screenshot dark-only" src="/screenshots/today-mobile-dark.png" alt="Today on a phone">
+<img class="screenshot light-only" src="/screenshots/today-mobile-light.png" alt="Today on a phone">
+<img class="screenshot dark-only" src="/screenshots/people-mobile-dark.png" alt="People on a phone">
+<img class="screenshot light-only" src="/screenshots/people-mobile-light.png" alt="People on a phone">
+</div>

@@ -1,7 +1,7 @@
 // Captures the documentation screenshots.
 //
 // Runs a real GateKeeper against a seeded database and photographs every page at
-// three widths in both themes. See scripts/README.md for how to drive it.
+// two widths in both themes. See scripts/README.md for how to drive it.
 //
 //   node scripts/screenshots.mjs
 //
@@ -22,35 +22,30 @@ const COOKIES = process.env.COOKIES || 'cookies.json'
 
 const cookies = JSON.parse(fs.readFileSync(COOKIES, 'utf8'))
 
-// Widths worth documenting. The admin panel switches to a bottom navigation bar
-// under 760px, so the phone size shows a genuinely different layout.
 const viewports = [
   { name: '', width: 1440, height: 900, scale: 2 },
-  { name: '-tablet', width: 820, height: 1180, scale: 2 },
-  { name: '-mobile', width: 390, height: 844, scale: 3 },
+  { name: '-mobile', width: 390, height: 844, scale: 2 },
 ]
 
 const pages = [
   { name: 'login', url: PUBLIC + '/login', auth: null },
-  { name: 'user-home', url: PUBLIC + '/', auth: 'user' },
-  { name: 'admin-dashboard', url: ADMIN + '/', auth: 'admin' },
-  { name: 'admin-users', url: ADMIN + '/users', auth: 'admin' },
-  { name: 'admin-clients', url: ADMIN + '/clients', auth: 'admin' },
-  { name: 'admin-policies', url: ADMIN + '/policies', auth: 'admin' },
-  { name: 'admin-groups', url: ADMIN + '/groups', auth: 'admin' },
-  { name: 'admin-audit', url: ADMIN + '/audit', auth: 'admin' },
-  { name: 'admin-settings', url: ADMIN + '/settings', auth: 'admin' },
-  { name: 'admin-backups', url: ADMIN + '/backups', auth: 'admin' },
+  { name: 'home', url: PUBLIC + '/', auth: 'user' },
+  { name: 'security', url: PUBLIC + '/security', auth: 'user' },
+  { name: 'devices', url: PUBLIC + '/devices', auth: 'user' },
+  { name: 'today', url: ADMIN + '/', auth: 'admin' },
+  { name: 'people', url: ADMIN + '/users', auth: 'admin' },
+  { name: 'person', url: ADMIN + '/users', auth: 'admin', click: 'th[scope=row] a' },
+  { name: 'apps', url: ADMIN + '/apps', auth: 'admin' },
+  { name: 'app', url: ADMIN + '/apps/view?key=oidc%3Aimmich', auth: 'admin' },
+  { name: 'rules', url: ADMIN + '/policies', auth: 'admin' },
+  { name: 'log', url: ADMIN + '/audit', auth: 'admin' },
+  { name: 'system', url: ADMIN + '/settings', auth: 'admin' },
 ]
 
-// Only the widths that add something. Repeating every admin page on a phone
-// produces near identical images and a heavier repository.
-const mobilePages = new Set(['login', 'user-home', 'admin-dashboard', 'admin-users', 'admin-audit'])
-const tabletPages = new Set(['login', 'user-home', 'admin-dashboard', 'admin-clients'])
+const mobilePages = new Set(['login', 'home', 'today', 'people'])
 
 function wanted(page, viewport) {
   if (viewport.name === '-mobile') return mobilePages.has(page.name)
-  if (viewport.name === '-tablet') return tabletPages.has(page.name)
   return true
 }
 
@@ -107,6 +102,9 @@ async function main() {
           console.log(`skip ${page.name}${viewport.name} ${theme}: ${err.message}`)
           await closeQuietly(ctx)
           continue
+        }
+        if (page.click) {
+          await Promise.all([tab.waitForNavigation({ waitUntil: 'networkidle2' }), tab.click(page.click)])
         }
         await wait(900)
 

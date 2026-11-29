@@ -1,6 +1,7 @@
 ---
-title: Environment variables
-description: Complete reference for all GateKeeper environment variables.
+title: Environment
+sub: variables.
+description: Everything you can set in the compose file.
 ---
 
 ## Required
@@ -24,14 +25,14 @@ openssl rand -hex 32
 | `ADMIN_PORT` | `8283` | Admin-only HTTP port. Never expose this publicly - route it only through a private reverse proxy. |
 | `ADMIN_URL` | _(empty)_ | Full public URL of the admin panel, e.g. `https://admin.auth.example.com`. Set this when the admin runs on its own subdomain so that admin passkeys work - GateKeeper adds this origin to the WebAuthn allowed origins list. The admin subdomain must be under the same registrable domain as `BASE_URL`. |
 | `ADMIN_BASE_PATH` | _(empty)_ | Serve the admin panel under a path prefix instead of the root. Leave empty (default) when the admin has its own domain - the panel is then served at `/`. Set to `/admin` only if you route the admin port under a `/admin` subpath without stripping the prefix. |
-| `REDIRECT_ALLOWED_HOSTS` | _(empty)_ | Comma-separated hosts a user may be redirected to after signing in, for ForwardAuth apps outside `COOKIE_DOMAIN`. Each entry covers that domain and its subdomains, so `example.com` allows `app.example.com`. The `BASE_URL` host, `ADMIN_URL` host, and `COOKIE_DOMAIN` are always allowed. Usually set in the admin UI instead, under Settings - Access control - Protected app domains; entries from both sources are combined. |
+| `REDIRECT_ALLOWED_HOSTS` | _(empty)_ | Comma-separated hosts a user may be redirected to after signing in, for ForwardAuth apps outside `COOKIE_DOMAIN`. Each entry covers that domain and its subdomains, so `example.com` allows `app.example.com`. The `BASE_URL` host, `ADMIN_URL` host, and `COOKIE_DOMAIN` are always allowed. Usually set in the admin panel instead, under System, Allowed redirects. Both are used. |
 | `DB_PATH` | `/data/gatekeeper.db` | SQLite database path. Mount a volume at `/data`. |
 | `COOKIE_DOMAIN` | _(empty)_ | Cookie domain for cross-subdomain session sharing, e.g. `.example.com`. Leave empty if all apps share the same domain. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |
 
-## SMTP defaults (overridden by admin UI)
+## SMTP defaults (the admin panel wins)
 
-These pre-seed the SMTP settings form. If you save values in the admin settings, those take precedence.
+These pre-seed the SMTP settings form. If you save values in the admin panel, those win.
 
 | Variable | Default | Description |
 |---|---|---|
@@ -42,7 +43,7 @@ These pre-seed the SMTP settings form. If you save values in the admin settings,
 | `SMTP_FROM` | _(empty)_ | From address on outgoing emails |
 | `SMTP_TLS` | `starttls` | `starttls`, `tls`, or `none` |
 
-## Other defaults (overridden by admin UI)
+## Other defaults (the admin panel wins)
 
 | Variable | Default | Description |
 |---|---|---|
@@ -50,12 +51,12 @@ These pre-seed the SMTP settings form. If you save values in the admin settings,
 | `ALLOWED_EMAIL_DOMAINS` | _(empty)_ | Comma-separated allowed domains. Empty = all. |
 | `REGISTRATION_MODE` | `disabled` | Initial registration mode: `disabled`, `invite_only`, `open`, or `approval`. |
 | `REGISTRATION_ALLOWED_DOMAINS` | _(empty)_ | Comma-separated domains allowed to self-register. Empty = any. |
-| `GITHUB_CLIENT_ID` | _(empty)_ | GitHub OAuth App client ID. Seeded into Settings on first startup. |
-| `GITHUB_CLIENT_SECRET` | _(empty)_ | GitHub OAuth App client secret. Seeded into Settings on first startup. |
-| `GOOGLE_CLIENT_ID` | _(empty)_ | Google OAuth2 client ID. Seeded into Settings on first startup. |
-| `GOOGLE_CLIENT_SECRET` | _(empty)_ | Google OAuth2 client secret. Seeded into Settings on first startup. |
-| `DISCORD_CLIENT_ID` | _(empty)_ | Discord application client ID. Seeded into Settings on first startup. |
-| `DISCORD_CLIENT_SECRET` | _(empty)_ | Discord application client secret. Seeded into Settings on first startup. |
+| `GITHUB_CLIENT_ID` | _(empty)_ | GitHub OAuth App client ID. Read once, on the first start. |
+| `GITHUB_CLIENT_SECRET` | _(empty)_ | GitHub OAuth App client secret. Read once, on the first start. |
+| `GOOGLE_CLIENT_ID` | _(empty)_ | Google OAuth2 client ID. Read once, on the first start. |
+| `GOOGLE_CLIENT_SECRET` | _(empty)_ | Google OAuth2 client secret. Read once, on the first start. |
+| `DISCORD_CLIENT_ID` | _(empty)_ | Discord application client ID. Read once, on the first start. |
+| `DISCORD_CLIENT_SECRET` | _(empty)_ | Discord application client secret. Read once, on the first start. |
 
 ## Minimal compose file
 

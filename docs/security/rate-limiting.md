@@ -1,6 +1,7 @@
 ---
-title: Rate limiting
-description: How GateKeeper limits login attempts, OTP requests, and password resets.
+title: Rate
+sub: limits.
+description: What slows down someone who guesses.
 ---
 
 GateKeeper applies rate limits at several points in the authentication flow to slow down automated attacks.

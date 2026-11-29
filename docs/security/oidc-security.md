@@ -1,6 +1,7 @@
 ---
-title: OIDC security
-description: PKCE enforcement, key rotation, and token lifetimes.
+title: OIDC
+sub: security.
+description: How tokens are signed and ended.
 ---
 
 ## PKCE required
@@ -21,9 +22,9 @@ A key is retired 30 days after it was created and replaced with a freshly genera
 
 A retired key keeps being published for another 48 hours so that tokens it signed still verify. Access and ID tokens live 15 minutes, so this is far longer than any token can outlast its key. Once that window passes the retired key is deleted.
 
-Public keys are published at `/oauth/jwks` in JSON Web Key Set (JWKS) format, including retired keys still inside their window. Any client can fetch this to verify token signatures without contacting GateKeeper for each request.
+Public keys are published at `/keys` in JSON Web Key Set (JWKS) format, including retired keys still inside their window. Any client can fetch this to verify token signatures without contacting GateKeeper for each request.
 
-The admin dashboard shows when the current key was created and when it is next due to rotate, under System health.
+**System**, **Signing key** shows when the key was made and when it changes.
 
 ## Token lifetimes
 

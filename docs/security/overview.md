@@ -1,13 +1,14 @@
 ---
-title: Security overview
-description: A summary of GateKeeper's security model and the threats it addresses.
+title: Security
+sub: in short.
+description: What GateKeeper protects against, and what it does not.
 ---
 
 GateKeeper is designed to be a trustworthy front door for self-hosted services. This page explains the security model and the threats it is designed to address.
 
 ## What GateKeeper protects against
 
-**Stolen passwords.** Passwords alone are not enough. GateKeeper requires a second factor (email OTP, TOTP, or passkey) for every login. Even if a user's password is leaked, an attacker cannot log in without also compromising their email, phone, or device.
+**Stolen passwords.** Passwords alone are not enough. A password is always followed by a code from email or an authenticator, unless the device is trusted. A leaked password alone does not get anyone in.
 
 **Brute-force attacks on login.** After 20 failed login attempts from the same IP address within 15 minutes, all further attempts from that IP are rejected until the window resets. This applies before the password check, so it slows automated credential-stuffing regardless of whether the email is valid.
 

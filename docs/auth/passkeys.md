@@ -1,28 +1,28 @@
 ---
 title: Passkeys
-description: Set up and use passkeys (WebAuthn) for passwordless, phishing-resistant login.
+sub: instead of passwords.
+description: Sign in with your fingerprint, face, device PIN or a security key.
 ---
 
 A passkey is a cryptographic key stored on your device - your laptop, phone, or a hardware security key. Instead of typing a password and waiting for a code, you authenticate using your device's built-in method: fingerprint, face recognition, or PIN.
 
 Passkeys implement the WebAuthn standard (also called FIDO2). They are phishing-resistant because the key is bound to the specific website it was created for. A passkey created for `auth.example.com` will never work on `auth-example.com`.
 
-## Registering a passkey
+## Add a passkey
 
-You must be logged in to register a passkey (use password + OTP for your first login).
+Sign in another way first.
 
-1. Go to `/register/passkey`.
-2. Give the passkey a name so you can identify it later (for example, "MacBook" or "iPhone").
-3. Click **Register passkey**. Your browser will ask you to use your fingerprint, face, or device PIN.
-4. Done.
+1. Open **Security**, then **Add a passkey**.
+2. Give it a name, such as "MacBook".
+3. Use your fingerprint, face, device PIN or security key when the browser asks.
 
-You can register multiple passkeys - one per device is typical.
+An admin can also email someone a link to add one.
 
-## Logging in with a passkey
+## Sign in
 
-Go to `/login/passkey` and click **Use passkey**. Your browser will prompt you to choose a passkey and authenticate with your device.
+Choose **Use a passkey** on the sign-in page.
 
-Passkey login counts as both factors - you do not need to complete OTP or TOTP after a successful passkey authentication.
+Passkey login counts as both factors - there is no code to enter after it.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ Your browser must support WebAuthn. All modern browsers (Chrome, Firefox, Safari
 
 You can register as many passkeys as you want. This is encouraged - register one on each device you regularly use. If one device is lost, the others still work.
 
-Admins can see which passkeys are registered for a user at `/users/:id`. Individual passkeys can also be revoked from there.
+Admins can see and remove someone's passkeys on their page under People.
 
 ## Admin on a subdomain
 

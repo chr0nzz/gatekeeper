@@ -1,17 +1,16 @@
 ---
-title: Installation
-description: Run GateKeeper with Docker Compose.
+title: Install
+sub: with Docker.
+description: GateKeeper is one container. It makes its own database the first time it starts.
 ---
 
-GateKeeper runs as a single Docker container. It creates its own SQLite database on first run and manages all schema migrations automatically.
-
-## Prerequisites
+## What you need
 
 - Docker and Docker Compose
-- A domain with TLS (or a local setup for testing)
-- An SMTP server - you can configure this later through the admin UI
+- A domain with HTTPS
+- A mail server, for sign-in codes and password resets. You can add it later.
 
-## 1. Create a compose file
+## 1. Make a compose file
 
 ```yaml
 services:
@@ -32,30 +31,26 @@ volumes:
   gatekeeper_data:
 ```
 
-GateKeeper listens on two ports:
-
-- **`8282`** - the public side: login, OIDC, and ForwardAuth. Route your public domain (`auth.example.com`) here.
-- **`8283`** - the admin panel, served at the root. Route a private domain (`admin.example.com`) here and keep it off the public internet. Set `ADMIN_URL` to that domain so admin passkeys work.
-
-Generate a `SECRET_KEY`:
+Make the secret key with this command, and keep a copy somewhere safe. You need it to restore a backup.
 
 ```bash
 openssl rand -hex 32
 ```
 
-## 2. Start the container
+## 2. Point your domains at it
+
+| Port | What it is | Where to send it |
+|---|---|---|
+| `8282` | Sign-in, OIDC and forward-auth | Your public domain, such as `auth.example.com` |
+| `8283` | The admin panel | A private domain, such as `admin.auth.example.com`. Keep it off the public internet. |
+
+## 3. Start it
 
 ```bash
 docker compose up -d
 ```
 
-## 3. Create your admin account
-
-Visit your admin URL (the value of `ADMIN_URL`, e.g. `https://admin.auth.example.com`). The admin panel runs on its own port (`ADMIN_PORT`, default `8283`) and is served at the root - there is no `/admin` path prefix. GateKeeper redirects to `/setup` on first run - enter your email and a password to create the admin account. This page only appears once.
-
-## 4. Configure SMTP
-
-Go to `/settings` on your admin panel and fill in your mail server details. GateKeeper needs this to send one-time login codes and password reset emails.
+Open your admin address and make the first admin account. See [First sign-in](/getting-started/first-login).
 
 ## Updating
 
@@ -64,10 +59,4 @@ docker compose pull
 docker compose up -d
 ```
 
-Schema migrations run automatically on startup.
-
-## Next steps
-
-- **Protect apps** - use [Traefik ForwardAuth](/integrations/traefik-forwardauth) to require login for any service, or connect apps via [OIDC](/oidc/provider)
-- **Add users** - go to `/users` → New user
-- **Connect apps** - register OIDC clients at `/clients`
+The database is updated by itself when GateKeeper starts. Make a [backup](/admin/backups) first.

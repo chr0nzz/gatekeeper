@@ -1,97 +1,69 @@
 ---
-title: API endpoints
-description: All HTTP endpoints, methods, and their behavior.
+title: API
+sub: addresses.
+description: Every address GateKeeper answers on.
 ---
 
-## Authentication endpoints
+## Sign-in
 
-| Method | Path | Description |
+| Method | Path | What it is |
 |---|---|---|
-| `GET` | `/login` | Login form |
-| `POST` | `/login` | Submit email + password |
-| `GET` | `/login/otp` | OTP entry form |
-| `POST` | `/login/otp` | Submit OTP code |
-| `GET` | `/login/totp` | TOTP challenge form |
-| `POST` | `/login/totp` | Submit TOTP code |
-| `GET` | `/login/totp/recovery` | Recovery code entry form |
-| `POST` | `/login/totp/recovery` | Submit recovery code |
-| `GET` | `/login/passkey` | Passkey login page |
-| `POST` | `/login/passkey/begin` | Begin WebAuthn assertion |
-| `POST` | `/login/passkey/finish` | Finish WebAuthn assertion |
-| `POST` | `/logout` | Destroy session |
-| `GET` | `/forgot-password` | Forgot password form |
-| `POST` | `/forgot-password` | Request reset email |
-| `GET` | `/reset-password` | Reset password form (requires `?token=`) |
-| `POST` | `/reset-password` | Submit new password |
+| `GET` `POST` | `/login` | Sign in |
+| `GET` `POST` | `/login/otp` | Email code |
+| `GET` `POST` | `/login/totp` | Authenticator code |
+| `GET` `POST` | `/login/totp/recovery` | Recovery code |
+| `POST` | `/login/passkey/begin` | Start a passkey sign-in |
+| `POST` | `/login/passkey/finish` | Finish a passkey sign-in |
+| `POST` | `/login/qr/begin` | Make a QR code |
+| `GET` | `/login/qr/poll` | Check whether the QR code was approved |
+| `GET` `POST` | `/login/qr/approve` | Approve it on the phone |
+| `GET` | `/auth/social/:provider/begin` | Start a social sign-in |
+| `GET` `POST` | `/register` | Make an account |
+| `GET` `POST` | `/forgot-password` | Ask for a reset email |
+| `GET` `POST` | `/reset-password` | Set a new password |
+| `POST` | `/logout` | Sign out |
 
-## Profile endpoints (require session)
+## Your pages
 
-| Method | Path | Description |
+| Method | Path | What it is |
 |---|---|---|
-| `GET` | `/profile/password` | Change password form |
-| `POST` | `/profile/password` | Submit password change |
-| `GET` | `/profile/totp/enroll` | TOTP enrollment page |
-| `POST` | `/profile/totp/enroll` | Confirm TOTP enrollment |
-| `GET` | `/profile/totp/recovery-codes` | Recovery codes display |
-| `GET` | `/profile/totp/disable` | TOTP disable form |
-| `POST` | `/profile/totp/disable` | Confirm TOTP disable |
-| `GET` | `/register/passkey` | Passkey registration page |
-| `POST` | `/register/passkey/begin` | Begin WebAuthn registration |
-| `POST` | `/register/passkey/finish` | Finish WebAuthn registration |
+| `GET` | `/` | Home |
+| `GET` | `/security` | Security |
+| `GET` | `/devices` | Devices and accounts |
+| `GET` | `/profile` | Name and picture |
+| `GET` `POST` | `/apps/ask` | Ask for a key |
+| `GET` `POST` | `/profile/password` | Change the password |
+| `GET` `POST` | `/profile/totp/enroll` | Set up the authenticator |
+| `GET` `POST` | `/profile/totp/recovery-codes` | New recovery codes |
+| `GET` `POST` | `/profile/totp/disable` | Remove the authenticator |
+| `GET` | `/register/passkey` | Add a passkey |
 
-## Reverse proxy integration
+## Forward-auth
 
-| Method | Path | Description |
+| Method | Path | What it is |
 |---|---|---|
-| `GET` | `/auth/verify` | Forward auth verification endpoint. Returns `200` with identity headers on success, or `401` when the session is missing or invalid. Append `?policy=<name>` to enforce an access policy (returns `403` on denial). |
-
-**Response headers on 200:**
+| `GET` | `/auth/verify` | `200` with the headers below, a redirect to the sign-in page without a session, `403` without a key. `?policy=` names a [rule](/admin/policies). |
 
 | Header | Value |
 |---|---|
-| `X-Auth-User` | The authenticated user's internal UUID |
-| `X-Auth-Email` | The authenticated user's email address |
-| `X-Auth-Groups` | Comma-separated group names (omitted when the user has no groups) |
+| `X-Auth-User` | The person's ID |
+| `X-Auth-Email` | Their email address |
+| `X-Auth-Groups` | Their groups, separated by commas. Left out if there are none. |
+| `Authorization` | Only when the rule signs in to the app for them |
 
-## OIDC provider
+## OIDC
 
-| Method | Path | Description |
+| Method | Path | What it is |
 |---|---|---|
-| `GET` | `/.well-known/openid-configuration` | OIDC discovery document |
-| `GET` | `/oauth/jwks` | JSON Web Key Set for token verification |
-| `GET` | `/oauth/authorize` | Authorization endpoint |
-| `POST` | `/oauth/token` | Token endpoint |
-| `GET/POST` | `/oauth/userinfo` | UserInfo endpoint |
+| `GET` | `/.well-known/openid-configuration` | Discovery |
+| `GET` `POST` | `/authorize` | Authorization |
+| `POST` | `/oauth/token` | Tokens |
+| `POST` | `/oauth/introspect` | Check a token |
+| `POST` | `/revoke` | End a token |
+| `GET` `POST` | `/userinfo` | User info |
+| `GET` | `/keys` | Public keys |
+| `GET` `POST` | `/end_session` | Sign out |
 
-## Admin endpoints (require admin session)
+## Admin
 
-These are served on the admin port (`ADMIN_PORT`, default `8283`) at the root - not on the public port. The paths below are relative to the admin domain. If you set `ADMIN_BASE_PATH`, prefix them with that value.
-
-| Method | Path | Description |
-|---|---|---|
-| `GET` | `/login` | Admin login form |
-| `POST` | `/login` | Submit admin credentials |
-| `POST` | `/logout` | Destroy admin session |
-| `GET` | `/users` | User list |
-| `POST` | `/users` | Create user |
-| `GET` | `/users/:id` | User detail |
-| `POST` | `/users/:id/password` | Set user password |
-| `POST` | `/users/:id/reset-email` | Send reset email |
-| `POST` | `/users/:id/disable` | Disable account |
-| `POST` | `/users/:id/enable` | Enable account |
-| `POST` | `/users/:id/delete` | Delete account |
-| `POST` | `/users/:id/revoke-sessions` | Revoke all sessions |
-| `POST` | `/users/:id/revoke-totp` | Revoke TOTP enrollment |
-| `POST` | `/users/:id/passwordless` | Toggle passwordless mode |
-| `GET` | `/clients` | OIDC client list |
-| `POST` | `/clients` | Create OIDC client |
-| `POST` | `/clients/:id/delete` | Delete OIDC client |
-| `GET` | `/audit` | Audit log |
-| `GET` | `/settings` | Settings page |
-
-## Static assets
-
-| Path | Description |
-|---|---|
-| `/static/css/main.css` | Main stylesheet |
-| `/static/js/passkey.js` | WebAuthn JavaScript |
+The admin panel is on its own port (`ADMIN_PORT`, normally `8283`). Its pages need an admin session. The addresses an [API key](/admin/api-key) can read start with `/api`.
