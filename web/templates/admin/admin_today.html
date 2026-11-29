@@ -77,16 +77,23 @@
 <script src="/static/js/today.js"></script>
 {{if .IsToday}}
 <script nonce="__CSP_NONCE__">
-setInterval(function () {
-  if (document.hidden || document.querySelector('.dial-wrap.active')) return;
-  fetch(location.pathname).then(function (res) {
-    if (res.redirected) { location.reload(); return ''; }
-    return res.text();
-  }).then(function (html) {
-    var next = html && new DOMParser().parseFromString(html, 'text/html').getElementById('today');
-    if (next) document.getElementById('today').replaceWith(next);
-  }).catch(function () {});
-}, 60000);
+(function () {
+  var shown = '';
+  function refresh() {
+    if (document.hidden || document.querySelector('.dial-wrap.active, dialog[open], #today :focus-visible')) return;
+    fetch(location.pathname).then(function (res) {
+      if (res.redirected) { location.reload(); return ''; }
+      return res.ok ? res.text() : '';
+    }).then(function (html) {
+      var next = html && new DOMParser().parseFromString(html, 'text/html').getElementById('today');
+      if (!next || next.outerHTML === shown || document.querySelector('.dial-wrap.active, dialog[open]')) return;
+      shown = next.outerHTML;
+      document.getElementById('today').replaceWith(next);
+    }).catch(function () {});
+  }
+  setInterval(refresh, 15000);
+  document.addEventListener('visibilitychange', refresh);
+})();
 </script>
 {{end}}
 {{end}}

@@ -15,6 +15,7 @@ search: false
 - The sign-in page no longer shows the GateKeeper icon behind an app icon that is see-through.
 - QR codes have the colors of the theme.
 - The red dots on Today no longer touch the hours next to them.
+- Today refreshes itself every 15 seconds, like the Log.
 
 ## v1.0.1
 
