@@ -190,6 +190,7 @@ body:has(> .gate) { background: radial-gradient(circle at 50% 45%, var(--glow) 0
 .way:hover { border-color: var(--ac); }
 .way svg { width: 18px; height: 18px; }
 .gate-logo { display: block; width: 72px; height: 72px; border-radius: 17px; background: url(/static/icon.svg) center / contain no-repeat; object-fit: cover; }
+img.gate-logo { background: var(--bg-3); }
 .gate-logo.wide { width: auto; max-width: 220px; border-radius: 0; background: none; object-fit: contain; }
 .gate-lock { width: 72px; height: 72px; color: var(--danger); }
 .gate-back { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-left: -4px; font-weight: 600; color: var(--tx-2); }
