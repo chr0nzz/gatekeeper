@@ -40,16 +40,12 @@ Single Docker container, SQLite database, configured entirely through the admin 
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/today-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/public/screenshots/today-light.png">
-  <img alt="GateKeeper: a ring of 24 dashes, one for each hour, lit when someone signed in" src="docs/public/screenshots/today-dark.png" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/showcase-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="docs/public/screenshots/showcase-light.gif">
+  <img alt="GateKeeper: Today, People, Apps, Rules, Log, System, the user home, security and sign-in" src="docs/public/screenshots/showcase-dark.gif" width="100%">
 </picture>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/people-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="docs/public/screenshots/people-light.png">
-  <img alt="The People page: every person, every app, every key" src="docs/public/screenshots/people-dark.png" width="100%">
-</picture>
+<sub>Today · People · Apps · Rules · Log · System · Home · Security · Sign-in</sub>
 
 </div>
 
