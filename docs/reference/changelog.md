@@ -9,6 +9,7 @@ search: false
 - Making the first admin signs you in.
 - The first Today page also asks you to add a passkey to your account.
 - The Version page no longer shows a dot after the number.
+- The installed admin app opens the admin panel instead of a 404.
 
 ## v1.0.1
 

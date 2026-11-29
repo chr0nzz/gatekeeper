@@ -3,7 +3,7 @@
   "name": "GateKeeper Admin",
   "short_name": "GK Admin",
   "description": "GateKeeper administration panel",
-  "start_url": "/admin",
+  "start_url": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0a1a1c",

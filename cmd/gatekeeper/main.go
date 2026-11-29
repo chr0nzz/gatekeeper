@@ -261,7 +261,7 @@ func main() {
 		w.Header().Set("Service-Worker-Allowed", "/")
 		w.Write([]byte(strings.ReplaceAll(string(data), "__GK_VERSION__", version)))
 	})
-	serveManifest := func(file string) http.HandlerFunc {
+	serveManifest := func(file, base string) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			data, err := gatekeeper.Assets.ReadFile("web/static/" + file)
 			if err != nil {
@@ -270,7 +270,7 @@ func main() {
 			}
 			w.Header().Set("Content-Type", "application/manifest+json")
 			w.Header().Set("Cache-Control", "public, max-age=86400")
-			w.Write(data)
+			w.Write([]byte(strings.Replace(string(data), `"start_url": "/"`, `"start_url": "`+base+`/"`, 1)))
 		}
 	}
 	attachBase := func(r chi.Router, ownURL string, bypass ...string) {
@@ -286,7 +286,7 @@ func main() {
 
 	pub := chi.NewRouter()
 	attachBase(pub, cfg.BaseURL, "/authorize", "/oauth/", "/userinfo", "/revoke", "/device_authorization", "/keys", "/end_session")
-	pub.Get("/manifest.json", serveManifest("manifest.json"))
+	pub.Get("/manifest.json", serveManifest("manifest.json", ""))
 	pub.Get("/auth/verify", fwAuth.Verify)
 	appStore := queries.NewAppStore(database)
 	serveAppIcon := func(w http.ResponseWriter, r *http.Request) {
@@ -325,7 +325,7 @@ func main() {
 
 	adm := chi.NewRouter()
 	attachBase(adm, cfg.AdminURL)
-	adm.Get("/manifest-admin.json", serveManifest("manifest-admin.json"))
+	adm.Get("/manifest-admin.json", serveManifest("manifest-admin.json", cfg.AdminBasePath))
 	adm.Get("/app-icon/{key}", serveAppIcon)
 	adm.Get("/oidc/icon/{id}", func(w http.ResponseWriter, r *http.Request) {
 		oidcStorage.ServeIcon(w, r, chi.URLParam(r, "id"))
@@ -348,6 +348,9 @@ func main() {
 			adminHandlers.Mount(r)
 		})
 	} else {
+		toPanel := http.RedirectHandler("/", http.StatusFound)
+		adm.Handle("/admin", toPanel)
+		adm.Handle("/admin/*", toPanel)
 		adminHandlers.Mount(adm)
 	}
 
