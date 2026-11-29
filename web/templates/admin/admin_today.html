@@ -28,7 +28,7 @@
     {{else}}
     {{if and (eq .In 0) (eq .Refused 0)}}<h1>All quiet.<br><span>{{if .IsToday}}Nobody yet today.{{else}}Nobody came in.{{end}}</span></h1>
     {{else}}<h1>{{.InText}}.<br><span>{{if eq .Refused 0}}Nobody turned away.{{else}}{{.Refused}} turned away.{{end}}</span></h1>{{end}}
-    <p class="lede">Each dash is an hour. It lights up when someone signs in.</p>
+    <p class="lede">Each dash is an hour. It lights up when someone signs in. Point at one, or tap it, to see who.</p>
     {{if .IsToday}}
     {{if .Todo}}
     <div class="todo">
@@ -44,17 +44,28 @@
   </section>
 
   <section class="stage">
+    <div class="dial-wrap">
     <svg class="dial" viewBox="-320 -300 640 600" role="img" aria-label="{{.InText}}, {{.Refused}} turned away">
-      {{range .Dial}}<path class="ring {{.Class}}" d="M0-230H80A150 150 0 0 1 230-80V80A150 150 0 0 1 80 230H-80A150 150 0 0 1-230 80V-80A150 150 0 0 1-80-230Z" stroke-dasharray="{{$.DialLength}} {{$.DialGap}}" stroke-dashoffset="{{.Offset}}"><title>{{.Title}}</title></path>
+      {{range $i, $h := .Dial}}<path class="ring {{.Class}}" data-ring="{{$i}}" d="M0-230H80A150 150 0 0 1 230-80V80A150 150 0 0 1 80 230H-80A150 150 0 0 1-230 80V-80A150 150 0 0 1-80-230Z" stroke-dasharray="{{$.DialLength}} {{$.DialGap}}" stroke-dashoffset="{{.Offset}}"/>
       {{if .DotX}}<circle class="dot" cx="{{.DotX}}" cy="{{.DotY}}" r="7"/>{{end}}{{end}}
       <text x="0" y="-272">Midnight</text><text x="282" y="5">6:00</text><text x="0" y="288">Noon</text><text x="-284" y="5">18:00</text>
+      <g class="centre">
       <path class="lock {{if .Alarm}}bad{{else if not .Last}}off{{end}}" d="M-64-146H64A40 40 0 0 1 104-106V22A40 40 0 0 1 64 62H-64A40 40 0 0 1-104 22V-106A40 40 0 0 1-64-146Z"/>
       <g class="hole" transform="translate(0 -40) scale(8.4)"><circle cy="-3.4" r="4.2"/><path d="M-2-1h4l1.7 9.5h-7.4z"/></g>
       {{if .Alarm}}<text class="big" x="0" y="112">Refusing sign-ins</text>
       {{else if .Last}}<text class="big" x="0" y="112">{{.Last.Name}} {{if .Last.App}}opened {{.Last.App}}{{else}}signed in{{end}}</text><text x="0" y="138">{{.Last.At.Format "15:04"}} {{.Last.Method}}</text>
       {{else}}<text class="big" x="0" y="112">Nobody yet</text>{{end}}
       {{if .LastRefused}}<text class="red" x="0" y="168">{{.LastRefused.At.Format "15:04"}} {{.LastRefused.Name}} refused{{if .LastRefused.App}} at {{.LastRefused.App}}{{end}}</text>{{end}}
+      </g>
+      {{range $i, $h := .Dial}}<path class="hit" data-hour="{{$i}}" pathLength="24" d="M0-230H80A150 150 0 0 1 230-80V80A150 150 0 0 1 80 230H-80A150 150 0 0 1-230 80V-80A150 150 0 0 1-80-230Z" stroke-dasharray="1 23" stroke-dashoffset="{{.Hit}}" role="button" aria-label="{{.Title}}" {{if .Rows}}tabindex="0"{{end}}/>{{end}}
     </svg>
+    {{range $i, $h := .Dial}}<div class="hour" data-info="{{$i}}" hidden>
+      <b>{{.Label}}</b>
+      <span class="dim">{{if .Rows}}{{if .In}}{{.In}} {{if eq .In 1}}sign-in{{else}}sign-ins{{end}}{{end}}{{if and .In .Out}}, {{end}}{{if .Out}}<span class="bad">{{.Out}} refused</span>{{end}}{{else if .Later}}Not yet{{else}}Nobody{{end}}</span>
+      {{range .Rows}}{{if .UserID}}<a class="hour-row" href="{{$.AdminBase}}/users/{{.UserID}}">{{else}}<div class="hour-row">{{end}}{{if .Icon}}{{template "app-icon" .Icon}}{{else}}<span class="app-tile hour-lock" aria-hidden="true"></span>{{end}}<span><b {{if .Refused}}class="bad"{{end}}>{{.Name}}</b><small>{{if .Refused}}refused{{if .App}} at {{.App}}{{end}}{{else}}{{.App}}{{if and .App (eq .Method "already signed in")}},{{end}} {{.Method}}{{end}}</small></span><time>{{.At.Format "15:04"}}</time>{{if .UserID}}</a>{{else}}</div>{{end}}{{end}}
+      {{if .More}}<span class="dim">and {{.More}} more</span>{{end}}
+    </div>{{end}}
+    </div>
     {{if .Opened}}
     <div class="opened">
       {{range .Opened}}<a href="{{$.AdminBase}}/apps/view?key={{.Key}}" title="{{.Name}}, {{.LastUser}}">{{template "app-icon" .}}{{clock .LastAt}}</a>{{end}}
@@ -62,10 +73,11 @@
     {{end}}
   </section>
 </div>
+<script src="/static/js/today.js"></script>
 {{if .IsToday}}
 <script nonce="__CSP_NONCE__">
 setInterval(function () {
-  if (document.hidden) return;
+  if (document.hidden || document.querySelector('.dial-wrap.active')) return;
   fetch(location.pathname).then(function (res) {
     if (res.redirected) { location.reload(); return ''; }
     return res.text();

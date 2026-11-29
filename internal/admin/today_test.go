@@ -41,6 +41,12 @@ func TestBuildDial(t *testing.T) {
 	if dial[10].Title != "10:00 to 11:00, 2 sign-ins, 1 refused" {
 		t.Errorf("title = %q", dial[10].Title)
 	}
+	if h := dial[10]; h.Label != "10:00 to 11:00" || h.In != 2 || h.Out != 1 || len(h.Rows) != 3 || !h.Rows[0].Refused || h.More != 0 {
+		t.Errorf("hour = %+v", h)
+	}
+	if h := buildDial([]dayEntry{{At: at(3)}, {At: at(3)}, {At: at(3)}, {At: at(3)}, {At: at(3)}, {At: at(3)}}, -1)[3]; len(h.Rows) != 4 || h.More != 2 {
+		t.Errorf("busy hour shows %d rows and %d more", len(h.Rows), h.More)
+	}
 	if off, _ := strconv.ParseFloat(dial[0].Offset, 64); off <= 0 {
 		t.Error("the midnight dash is not centred on the top")
 	}
@@ -74,7 +80,7 @@ func TestTodayPage(t *testing.T) {
 	a.h.apps.Touch(ctx, id, key)
 
 	b := body("/")
-	for _, want := range []string{"1 sign-in.", "1 turned away.", "Sarah opened Immich", "with a passkey", "Sarah refused", "Sarah signs in with email codes only", `class="app-tile letter"`} {
+	for _, want := range []string{"1 sign-in.", "1 turned away.", "Sarah opened Immich", "with a passkey", "Sarah refused", `class="hour-row" href="/users/` + id + `"`, "<small>Immich with a passkey</small>", "Sarah signs in with email codes only", `class="app-tile letter"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("today is missing %q", want)
 		}

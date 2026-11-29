@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -19,6 +20,7 @@ const (
 	dialCorner = 150.0
 	dialDash   = 0.7
 	dialDot    = 34.0
+	dialRows   = 4
 	dayFormat  = "2006-01-02"
 )
 
@@ -28,6 +30,13 @@ type dialHour struct {
 	Title  string
 	DotX   string
 	DotY   string
+	Hit    string
+	Label  string
+	Later  bool
+	Rows   []dayEntry
+	More   int
+	In     int
+	Out    int
 }
 
 type todoItem struct {
@@ -38,8 +47,10 @@ type todoItem struct {
 }
 
 type dayEntry struct {
+	UserID  string
 	Name    string
 	App     string
+	Icon    *queries.App
 	Method  string
 	At      time.Time
 	Refused bool
@@ -74,7 +85,9 @@ func dialPoint(distance, out float64) (x, y float64) {
 
 func buildDial(entries []dayEntry, alarmHour int) []dialHour {
 	var in, refused [24]int
-	for _, e := range entries {
+	var rows [24][]dayEntry
+	for _, e := range slices.Backward(entries) {
+		rows[e.At.Hour()] = append(rows[e.At.Hour()], e)
 		if e.Refused {
 			refused[e.At.Hour()]++
 		} else {
@@ -87,6 +100,12 @@ func buildDial(entries []dayEntry, alarmHour int) []dialHour {
 		h := dialHour{
 			Offset: fmt.Sprintf("%.2f", unit*dialDash/2-float64(i)*unit),
 			Title:  fmt.Sprintf("%02d:00 to %02d:00, %s, %d refused", i, (i+1)%24, plural(in[i], "sign-in"), refused[i]),
+			Hit:    fmt.Sprintf("%.1f", 0.5-float64(i)),
+			Label:  fmt.Sprintf("%02d:00 to %02d:00", i, (i+1)%24),
+			Rows:   rows[i][:min(dialRows, len(rows[i]))],
+			More:   max(0, len(rows[i])-dialRows),
+			In:     in[i],
+			Out:    refused[i],
 		}
 		switch {
 		case i == alarmHour:
@@ -148,14 +167,16 @@ func signInPhrase(event, detail, actor string) string {
 
 func (h *Handlers) dayEntries(ctx context.Context, start, end time.Time, apps []queries.App) ([]dayEntry, error) {
 	names := map[string]string{}
-	for _, a := range apps {
+	icons := map[string]*queries.App{}
+	for i, a := range apps {
 		names[a.Name] = a.Name
+		icons[a.Name] = &apps[i]
 		if a.Host != "" {
 			names[a.Host] = a.Name
 		}
 	}
 	rows, err := h.db.QueryContext(ctx,
-		`SELECT a.event, COALESCE(NULLIF(u.display_name,''), u.email, NULLIF(au.display_name,''), au.email, ''), COALESCE(a.actor_id,''), COALESCE(a.detail,''), a.created_at
+		`SELECT a.event, COALESCE(u.id,''), COALESCE(NULLIF(u.display_name,''), u.email, NULLIF(au.display_name,''), au.email, ''), COALESCE(a.actor_id,''), COALESCE(a.detail,''), a.created_at
 		 FROM audit_log a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN admin_users au ON au.id=a.user_id
 		 WHERE a.created_at>=? AND a.created_at<?
 		   AND a.event IN ('login.success','login.passkey','login.social','login.qr','login.failure','otp.failed','totp.failed','forwardauth.denied','admin.login_failed')
@@ -166,12 +187,12 @@ func (h *Handlers) dayEntries(ctx context.Context, start, end time.Time, apps []
 	defer rows.Close()
 	var out []dayEntry
 	for rows.Next() {
-		var event, name, actor, detail string
+		var event, userID, name, actor, detail string
 		var at int64
-		if err := rows.Scan(&event, &name, &actor, &detail, &at); err != nil {
+		if err := rows.Scan(&event, &userID, &name, &actor, &detail, &at); err != nil {
 			return nil, err
 		}
-		e := dayEntry{Name: firstName(name), At: time.Unix(at, 0), Method: signInPhrase(event, detail, actor)}
+		e := dayEntry{UserID: userID, Name: firstName(name), At: time.Unix(at, 0), Method: signInPhrase(event, detail, actor)}
 		switch event {
 		case audit.EventLoginFailure, audit.EventOTPFailed, audit.EventTOTPFailed, audit.EventAdminLoginFailed, "forwardauth.denied":
 			e.Refused = true
@@ -181,6 +202,7 @@ func (h *Handlers) dayEntries(ctx context.Context, start, end time.Time, apps []
 			if known, ok := names[actor]; ok {
 				e.App = known
 			}
+			e.Icon = icons[e.App]
 		}
 		if e.Name == "" {
 			e.Name = "Someone"
@@ -338,6 +360,10 @@ func (h *Handlers) GetDashboard(w http.ResponseWriter, r *http.Request) {
 		data["HasApps"] = len(apps) > 0
 		data["HasEmail"] = h.settings.Get(ctx, "smtp_host", h.envSMTP.Host) != ""
 	}
-	data["Dial"] = buildDial(entries, alarmHour)
+	dial := buildDial(entries, alarmHour)
+	for i := range dial {
+		dial[i].Later = isToday && i > now.Hour()
+	}
+	data["Dial"] = dial
 	h.render(w, r, "admin_today.html", data)
 }

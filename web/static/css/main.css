@@ -1081,3 +1081,23 @@ a.slot-box:hover { border-color: var(--ac); }
 .host-btn:hover { border-color: var(--ac); }
 .host-btn[data-remove-host] { color: var(--danger); }
 .host-btn[data-remove-host]:hover { border-color: var(--danger); }
+.dial-wrap { position: relative; width: 100%; max-width: 640px; margin: 0 auto; }
+.dial .hit { fill: none; stroke: transparent; stroke-width: 74; pointer-events: stroke; cursor: pointer; outline: none; }
+.dial .ring { transition: opacity 0.15s, stroke-width 0.15s; }
+.dial .centre { transition: opacity 0.15s; }
+.dial-wrap.active .ring { opacity: 0.35; }
+.dial-wrap.active .ring.now { opacity: 1; stroke-width: 40; }
+.dial-wrap.active .centre { opacity: 0; }
+.hour { position: absolute; top: 50%; left: 50%; width: 56%; max-height: 62%; transform: translate(-50%, -50%); display: grid; gap: 8px; justify-items: center; text-align: center; font-size: 15px; overflow: hidden; }
+.hour > b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.hour .bad { color: var(--danger); }
+.hour-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 12px 6px 6px; border: 2px solid var(--slot-bd); border-radius: 16px; background: var(--slot); text-align: left; }
+a.hour-row:hover { border-color: var(--ac); }
+.hour-row .app-tile { flex-shrink: 0; width: 36px; height: 36px; border-radius: 11px; font-size: 16px; }
+.hour-lock { background: url(/static/icon.svg) center / contain no-repeat; }
+.hour-row > span:not(.app-tile) { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.hour-row b, .hour-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hour-row small { font-size: 13px; color: var(--tx-2); }
+.hour-row time { font-size: 13px; color: var(--tx-2); font-variant-numeric: tabular-nums; }
+@media (max-width: 980px) { .dial-wrap { max-width: 460px; } }
+@media (max-width: 560px) { .hour { width: 58%; max-height: 72%; gap: 4px; font-size: 12.5px; line-height: 1.25; } .hour > b { font-size: 17px; } .hour-row { gap: 7px; padding: 1px 8px 1px 2px; border-width: 1.5px; border-radius: 11px; } .hour-row .app-tile { width: 25px; height: 25px; border-radius: 8px; font-size: 12px; } .hour-row > span:not(.app-tile) { line-height: 1.15; } .hour-row b { font-size: 12.5px; } .hour-row small, .hour-row time { font-size: 10.5px; } }
