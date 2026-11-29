@@ -26,6 +26,7 @@
   --shadow-pop: 0 20px 56px rgba(10, 31, 28, 0.18), 0 0 0 1px var(--bd-1);
   --shadow-toast: 0 20px 50px rgba(10, 31, 28, 0.16);
   --scrim: rgba(10, 31, 28, 0.45);
+  --qr: #d5f0e6;
   --r-sm: 9px; --r: 12px; --r-lg: 20px; --r-xl: 26px;
   --font-sans: 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-display: var(--font-sans);
@@ -35,6 +36,7 @@
 }
 
 :root[data-theme="dark"] {
+  --qr: #5ee6c4;
   --bg-0: #0a1a1c; --bg-1: #10282a; --bg-2: #132f31; --bg-3: #1b4143; --bg-elev: #163537; --glow: #0f3231;
   --bd-0: #1f4244; --bd-1: #33565a; --bd-2: #4a7274;
   --tx-0: #eafaf6; --tx-1: #c4dcd7; --tx-2: #93b3af; --tx-3: #7a9c98;
@@ -200,7 +202,7 @@ img.gate-logo { background: var(--bg-3); }
 .gate-foot a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .trust { display: flex; align-items: center; gap: 10px; font-size: 15.5px; color: var(--tx-2); cursor: pointer; }
 .trust input { width: 20px; height: 20px; accent-color: var(--ac); }
-.qr { display: inline-block; padding: 14px; border-radius: 22px; background: #fff; margin-bottom: 14px; }
+.qr { display: inline-block; padding: 14px; border-radius: 22px; background: var(--qr); margin-bottom: 14px; }
 .qr img { display: block; }
 .code-input { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 9px; }
 .code-input input { width: 100%; grid-column: 1 / -1; height: 74px; padding: 0 16px; border: 2px dashed var(--bd-1); border-radius: 20px; background: none; font-size: 28px; font-weight: 800; letter-spacing: 0.3em; }
@@ -689,10 +691,6 @@ dialog::backdrop {
 /* ============================================================
    QR / passkey
    ============================================================ */
-.qr-card {
-  background: #fff; padding: 14px; border-radius: var(--r);
-  display: inline-block; border: 1px solid var(--bd-0);
-}
 .recovery-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
   font-family: var(--font-mono); font-size: 12px;
@@ -1057,7 +1055,7 @@ dialog .modal-foot .btn-ghost { order: 2; }
 .codes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .codes code { padding: 13px; border: 2px solid var(--slot-bd); border-radius: 14px; background: var(--slot); font-family: var(--font-mono); font-size: 15px; text-align: center; }
 .enroll { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; }
-.enroll img { padding: 12px; border-radius: 20px; background: #fff; }
+.enroll img { padding: 12px; border-radius: 20px; background: var(--qr); }
 .enroll .form { flex: 1; min-width: 220px; }
 @media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; gap: 11px; } .tile { min-height: 108px; padding: 14px 16px; border-radius: 22px; } .slot-box.tile b { font-size: 17px; } .pair, .pair.wide-first { grid-template-columns: 1fr; gap: 0; } }
 

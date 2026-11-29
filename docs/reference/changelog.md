@@ -13,6 +13,7 @@ search: false
 - The admin app and browser tab have their own icon.
 - Installing either app no longer shows an old icon first. Remove the app and add it again to see it.
 - The sign-in page no longer shows the GateKeeper icon behind an app icon that is see-through.
+- QR codes have the colors of the theme.
 
 ## v1.0.1
 

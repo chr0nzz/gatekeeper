@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/auth"
-	qrcode "github.com/skip2/go-qrcode"
 )
 
 const qrBindingCookie = "gk_qr"
@@ -42,7 +41,7 @@ func (h *Handlers) PostQRBegin(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 	})
 	approveURL := h.baseURL + "/login/qr/approve?token=" + id
-	png, err := qrcode.Encode(approveURL, qrcode.Medium, 240)
+	png, err := auth.QRPNG(approveURL, 240)
 	if err != nil {
 		http.Error(w, "failed to generate qr", http.StatusInternalServerError)
 		return

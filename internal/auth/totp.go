@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"image/color"
 	"io"
 	"math/big"
 	"strings"
@@ -72,7 +73,18 @@ func KeyFromSecret(issuer, email, secret string) (*otp.Key, error) {
 
 // QRCodePNG renders the TOTP key as a PNG QR code and returns the bytes.
 func QRCodePNG(key *otp.Key) ([]byte, error) {
-	return qrcode.Encode(key.URL(), qrcode.Medium, 256)
+	return QRPNG(key.URL(), 256)
+}
+
+// QRPNG draws a dark code on a see-through background, so the page gives it its color.
+func QRPNG(text string, size int) ([]byte, error) {
+	q, err := qrcode.New(text, qrcode.Medium)
+	if err != nil {
+		return nil, err
+	}
+	q.ForegroundColor = color.RGBA{R: 0x0a, G: 0x1a, B: 0x1c, A: 0xff}
+	q.BackgroundColor = color.Transparent
+	return q.PNG(size)
 }
 
 func totpOwner(id string) (table, rowID string) {
