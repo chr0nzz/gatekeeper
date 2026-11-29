@@ -405,8 +405,8 @@ func TestPolicyCreateIgnoresBlankName(t *testing.T) {
 	ctx := context.Background()
 
 	rec := a.postForm("/policies", url.Values{"name": {"   "}}, cookie)
-	if got := adminLocation(rec); got != "/policies" {
-		t.Fatalf("redirect: got %q want /policies", got)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("blank name: got %d want the page with an error", rec.Code)
 	}
 	policies, _ := a.h.policies.List(ctx)
 	if len(policies) != 0 {

@@ -1,117 +1,47 @@
 {{template "admin_base" .}}
-{{define "title"}}Policies - GateKeeper Admin{{end}}
-{{define "crumbs"}}<span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <b>Policies</b>{{end}}
+{{define "title"}}Rules - GateKeeper Admin{{end}}
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>Policies</h1>
-    <p class="sub">Control which users can access each application.</p>
-  </div>
-  <div class="head-actions">
-    <button class="btn btn-primary btn-sm" data-open-dialog="new-policy-dialog">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-      New policy
-    </button>
-  </div>
-</div>
-
-{{if .InUse}}<div class="alert alert-err" style="margin-bottom:14px"><b>An app still uses this policy. Change the app first.</b></div>{{end}}
-
-<div class="card">
-  <table class="table">
-    <thead>
-      <tr>
-        <th>Name</th>
-        <th>Description</th>
-        <th style="width:90px">Members</th>
-        <th>Used by</th>
-        <th>ForwardAuth URL</th>
-        <th style="width:80px"></th>
-      </tr>
-    </thead>
-    <tbody>
-    {{range .Policies}}
-    <tr>
-      <td>
-        <div style="display:flex;align-items:center;gap:8px">
-          <div style="width:26px;height:26px;border-radius:6px;background:var(--ac-bg);border:1px solid var(--ac-bd);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="var(--ac)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v7c0 5 3.5 9 8 10 4.5-1 8-5 8-10V5z"/></svg>
-          </div>
-          <span style="font-weight:500">{{.Name}}</span>
-        </div>
-      </td>
-      <td style="color:var(--tx-2)">{{if .Description}}{{.Description}}{{else}}<span style="color:var(--tx-3)">-</span>{{end}}</td>
-      <td>{{.MemberCount}}</td>
-      <td>
-        {{if .Clients}}
-        <div style="display:flex;flex-direction:column;gap:2px">
-          {{range .Clients}}<span style="font-size:11px;color:var(--tx-2)">{{.}}</span>{{end}}
-        </div>
-        {{else}}<span style="color:var(--tx-3)">-</span>{{end}}
-      </td>
-      <td>
-        <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-2)">?policy={{.Name}}</span>
-          <button class="btn btn-ghost btn-xs" data-copy="{{$.BaseURL}}/auth/verify?policy={{.Name}}" title="Copy full URL">
-            <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM5 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg>
-          </button>
-        </div>
-      </td>
-      <td>
-        <div class="row-actions">
-          <a href="{{$.AdminBase}}/policies/{{.ID}}" class="btn btn-ghost btn-xs">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </a>
-          <form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/delete" style="display:inline">
-            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-            <button type="submit" class="btn btn-quiet btn-xs" style="color:var(--danger)" data-confirm="Delete policy {{.Name}}?">
-              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></svg>
-            </button>
-          </form>
-        </div>
-      </td>
-    </tr>
-    {{else}}
-    <tr>
-      <td colspan="6">
-        <div class="empty">
-          <div class="ic-bg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v7c0 5 3.5 9 8 10 4.5-1 8-5 8-10V5z"/></svg></div>
-          <h4>No policies yet</h4>
-          <p>Create a policy to restrict which users can access specific apps.</p>
-          <button class="btn btn-primary btn-sm" data-open-dialog="new-policy-dialog">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg>
-            New policy
-          </button>
-        </div>
-      </td>
-    </tr>
+<div class="split people">
+  <section class="hero">
+    {{with .Current}}
+    <div class="kicker">Rule</div>
+    <h1>{{.Name}}<br><span>{{$.Opens}}</span></h1>
+    {{if .Description}}<p class="lede">{{.Description}}</p>{{end}}<p class="lede">Everyone below has a key to the apps in this rule.</p>
+    {{template "flash" $}}
+    <div class="chips">
+      {{range $.Members}}<form method="POST" action="{{$.AdminBase}}/policies/{{$.Current.ID}}/members/{{.ID}}/remove"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><a href="{{$.AdminBase}}/users/{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</a><button type="submit" aria-label="Remove {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}" data-confirm="Take the keys in this rule from {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}?"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+      {{else}}<span class="dim">Nobody yet</span>{{end}}
+    </div>
+    {{if $.Others}}
+    <form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/members" class="inline-form"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><select class="input select" name="user_id" required aria-label="Person to add"><option value="">Choose a person</option>{{range $.Others}}<option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}} ({{.Email}}){{else}}{{.Email}}{{end}}</option>{{end}}</select><button type="submit" class="btn btn-primary btn-lg">Add</button></form>
     {{end}}
-    </tbody>
-  </table>
+    <div class="todo">
+      <div><span>Address for your proxy</span><button type="button" data-copy="{{$.Address}}">Copy</button></div>
+      <div><span>Sign in to the app for them{{if .SignIn}} <span class="dim">as {{.SignIn}}</span>{{end}}</span><button type="button" data-open-dialog="inject-dialog">{{if .SignIn}}Change{{else}}Set up{{end}}</button></div>
+      <form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>Delete this rule</span><button type="submit" class="bad" data-confirm="Delete the rule {{.Name}}?">Delete</button></form>
+    </div>
+    {{else}}
+    <div class="kicker">Rules</div>
+    <h1>No rules.<br><span>Everyone gets in.</span></h1>
+    <p class="lede">A rule says who may open an app. Make one, then choose it on the app.</p>
+    {{template "flash" $}}
+    {{end}}
+    <div class="btns"><button type="button" class="btn {{if .Current}}btn-ghost{{else}}btn-primary{{end}} btn-lg" data-open-dialog="new-policy-dialog">New rule</button></div>
+  </section>
+
+  <section class="stage stack">
+    {{range .Rules}}
+    <a class="slot-box wide rule {{if eq .ID $.Current.ID}}on{{else if .MemberCount}}on-soft{{end}}" href="{{$.AdminBase}}/policies/{{.ID}}" {{if eq .ID $.Current.ID}}aria-current="true"{{end}}>
+      <span><b>{{.Name}}</b><span>{{if eq .MemberCount 0}}Nobody yet{{else if eq .MemberCount 1}}1 person{{else}}{{.MemberCount}} people{{end}}{{if .SignIn}}. Signs in to the app as {{.SignIn}}{{end}}</span></span>
+      <span class="rule-apps">{{range $i, $a := .Apps}}{{if lt $i 5}}{{template "app-icon" $a}}{{end}}{{end}}{{if gt (len .Apps) 5}}<span class="app-tile more">{{len .Apps}}</span>{{end}}</span>
+    </a>
+    {{else}}<div class="slot-box empty-box"><b>No rules yet</b><span>Apps without a rule are open to everyone who can sign in.</span></div>{{end}}
+  </section>
 </div>
 
-<dialog id="new-policy-dialog" class="panel">
-  <div class="modal-head">
-    <h2>New policy</h2>
-    <p>A policy is a named list of users. Attach it to an OIDC client or ForwardAuth route to restrict access.</p>
-  </div>
-  <form method="POST" action="{{$.AdminBase}}/policies">
-    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    <div class="modal-body">
-      <label class="field">
-        <span class="field-label">Name</span>
-        <input class="input" type="text" name="name" required autofocus placeholder="e.g. internal-team">
-        <span class="field-hint">Lowercase letters, digits, dashes. Used in the ?policy= URL parameter.</span>
-      </label>
-      <label class="field">
-        <span class="field-label">Description <span style="color:var(--tx-3);font-weight:400">(optional)</span></span>
-        <input class="input" type="text" name="description" placeholder="What this policy restricts">
-      </label>
-    </div>
-    <div class="modal-foot">
-      <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
-      <button type="submit" class="btn btn-primary">Create policy</button>
-    </div>
-  </form>
-</dialog>
+<dialog id="new-policy-dialog"><div class="modal-head"><h2>New rule</h2></div><form method="POST" action="{{$.AdminBase}}/policies"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Name</span><input class="input" name="name" required autocomplete="off" placeholder="family"><span class="field-hint">It cannot be changed later.</span></label><label class="field"><span class="field-label">Description, optional</span><input class="input" name="description" autocomplete="off"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Make rule</button></div></form></dialog>
+
+{{with .Current}}
+<dialog id="inject-dialog"><div class="modal-head"><h2>Sign in for them</h2><p>For forward-auth apps that ask for a username and password with HTTP Basic. Your proxy must pass on the Authorization header.</p></div><form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/inject"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Username</span><input class="input" name="inject_username" value="{{.SignIn}}" autocomplete="off"></label><label class="field"><span class="field-label">Password{{if .SignIn}}, leave empty to keep it{{end}}</span><input class="input" type="password" name="inject_password" autocomplete="new-password"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save</button>{{if .SignIn}}<button type="submit" class="btn btn-ghost" formaction="{{$.AdminBase}}/policies/{{.ID}}/inject/clear">Turn off</button>{{end}}</div></form></dialog>
+{{end}}
 {{end}}

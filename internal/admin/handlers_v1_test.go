@@ -112,7 +112,7 @@ func TestRuleInUseCannotBeDeleted(t *testing.T) {
 	a.db.Exec(`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, created_at, policy_id) VALUES ('c','app','x','[]','App',0,?)`, pol.ID)
 
 	rec := a.postForm("/policies/"+pol.ID+"/delete", nil, cookie)
-	if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "An app still uses this policy") {
+	if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "An app still uses this rule") {
 		t.Error("no explanation")
 	}
 	if again, _ := a.h.policies.GetByName(context.Background(), "family"); again == nil {

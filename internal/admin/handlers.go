@@ -233,7 +233,7 @@ func activePageFor(name string) string {
 		return "users"
 	case "admin_apps.html", "admin_app.html", "admin_app_new.html":
 		return "apps"
-	case "admin_policies.html", "admin_policy_detail.html":
+	case "admin_policies.html":
 		return "policies"
 	case "admin_groups.html", "admin_group_detail.html":
 		return "groups"
@@ -1401,59 +1401,6 @@ func (h *Handlers) auditQuery(ctx context.Context, days int, eventFilter, userFi
 	return entries, nil
 }
 
-func (h *Handlers) GetAudit(w http.ResponseWriter, r *http.Request) {
-	days := 30
-	if d := r.URL.Query().Get("days"); d != "" {
-		if n, err := strconv.Atoi(d); err == nil && n >= 0 {
-			days = n
-		}
-	}
-	eventFilter := r.URL.Query().Get("event")
-
-	entries, err := h.auditQuery(r.Context(), days, eventFilter, "", 2000)
-	if err != nil {
-		http.Error(w, "DB error", http.StatusInternalServerError)
-		return
-	}
-
-	type AuditGroup struct {
-		Date    string
-		Entries []AuditEntry
-	}
-
-	var groups []AuditGroup
-	groupIdx := map[string]int{}
-	today := time.Now().Format("2006-01-02")
-	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-
-	for _, e := range entries {
-		var label string
-		switch e.Date {
-		case today:
-			label = "Today"
-		case yesterday:
-			label = "Yesterday"
-		default:
-			t, _ := time.Parse("2006-01-02", e.Date)
-			label = t.Format("Jan 2, 2006")
-		}
-		e.Date = label
-		if idx, ok := groupIdx[label]; ok {
-			groups[idx].Entries = append(groups[idx].Entries, e)
-		} else {
-			groupIdx[label] = len(groups)
-			groups = append(groups, AuditGroup{Date: label, Entries: []AuditEntry{e}})
-		}
-	}
-
-	h.render(w, r, "admin_audit.html", map[string]interface{}{
-		"Groups":      groups,
-		"TotalEvents": len(entries),
-		"ActiveDays":  days,
-		"EventFilter": eventFilter,
-	})
-}
-
 func (h *Handlers) GetAuditExport(w http.ResponseWriter, r *http.Request) {
 	days := 30
 	if d := r.URL.Query().Get("days"); d != "" {
@@ -2086,117 +2033,6 @@ func (h *Handlers) PostProfilePasskeyDelete(w http.ResponseWriter, r *http.Reque
 	h.passkeys.DeleteCredential(r.Context(), "admin:"+adminID, id)
 	h.auditLog.Log(r.Context(), audit.EventPasskeyRevoked, adminID, "", r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/profile", http.StatusFound)
-}
-
-func (h *Handlers) GetPolicies(w http.ResponseWriter, r *http.Request) {
-	policies, err := h.policies.List(r.Context())
-	if err != nil {
-		http.Error(w, "DB error", http.StatusInternalServerError)
-		return
-	}
-	type PolicyWithClients struct {
-		queries.Policy
-		Clients []string
-	}
-	var enriched []PolicyWithClients
-	for _, p := range policies {
-		rows, _ := h.db.QueryContext(r.Context(), `SELECT name FROM oidc_clients WHERE policy_id=?`, p.ID)
-		var clients []string
-		if rows != nil {
-			for rows.Next() {
-				var name string
-				rows.Scan(&name)
-				clients = append(clients, name)
-			}
-			rows.Close()
-		}
-		enriched = append(enriched, PolicyWithClients{Policy: p, Clients: clients})
-	}
-	h.render(w, r, "admin_policies.html", map[string]interface{}{"Policies": enriched, "BaseURL": h.baseURL, "InUse": r.URL.Query().Get("err") == "in_use"})
-}
-
-func (h *Handlers) PostCreatePolicy(w http.ResponseWriter, r *http.Request) {
-	if !h.checkCSRF(r) {
-		http.Error(w, "CSRF check failed", http.StatusForbidden)
-		return
-	}
-	name := strings.TrimSpace(r.FormValue("name"))
-	description := strings.TrimSpace(r.FormValue("description"))
-	if name == "" {
-		http.Redirect(w, r, h.adminBase+"/policies", http.StatusFound)
-		return
-	}
-	if err := h.policies.Create(r.Context(), name, description); err != nil {
-		http.Error(w, "Could not create policy: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	h.auditLog.Log(r.Context(), "policy.created", "", h.adminIDFromRequest(r), r.RemoteAddr, name)
-	pol, _ := h.policies.GetByName(r.Context(), name)
-	if pol != nil {
-		http.Redirect(w, r, h.adminBase+"/policies/"+pol.ID, http.StatusFound)
-		return
-	}
-	http.Redirect(w, r, h.adminBase+"/policies", http.StatusFound)
-}
-
-func (h *Handlers) GetPolicy(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	pol, err := h.policies.GetByID(r.Context(), id)
-	if err != nil || pol == nil {
-		http.NotFound(w, r)
-		return
-	}
-	members, _ := h.policies.GetMembers(r.Context(), id)
-	allUsers, _ := h.users.List(r.Context())
-	memberSet := map[string]bool{}
-	for _, m := range members {
-		memberSet[m.ID] = true
-	}
-	var nonMembers []queries.User
-	for _, u := range allUsers {
-		if !memberSet[u.ID] {
-			nonMembers = append(nonMembers, u)
-		}
-	}
-	clientRows, _ := h.db.QueryContext(r.Context(), `SELECT name FROM oidc_clients WHERE policy_id=?`, id)
-	var clientNames []string
-	if clientRows != nil {
-		for clientRows.Next() {
-			var name string
-			clientRows.Scan(&name)
-			clientNames = append(clientNames, name)
-		}
-		clientRows.Close()
-	}
-	var injectUsername string
-	h.db.QueryRowContext(r.Context(), `SELECT inject_username FROM policies WHERE id=?`, id).Scan(&injectUsername)
-	h.render(w, r, "admin_policy_detail.html", map[string]interface{}{
-		"Policy":         pol,
-		"Members":        members,
-		"NonMembers":     nonMembers,
-		"Clients":        clientNames,
-		"BaseURL":        h.baseURL,
-		"InjectUsername": injectUsername,
-	})
-}
-
-func (h *Handlers) PostDeletePolicy(w http.ResponseWriter, r *http.Request) {
-	if !h.checkCSRF(r) {
-		http.Error(w, "CSRF check failed", http.StatusForbidden)
-		return
-	}
-	id := chi.URLParam(r, "id")
-	err := h.policies.Delete(r.Context(), id)
-	if errors.Is(err, queries.ErrPolicyInUse) {
-		http.Redirect(w, r, h.adminBase+"/policies?err=in_use", http.StatusSeeOther)
-		return
-	}
-	if err != nil {
-		http.Error(w, "DB error", http.StatusInternalServerError)
-		return
-	}
-	h.auditLog.Log(r.Context(), "policy.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
-	http.Redirect(w, r, h.adminBase+"/policies", http.StatusFound)
 }
 
 func (h *Handlers) PostAddPolicyMember(w http.ResponseWriter, r *http.Request) {

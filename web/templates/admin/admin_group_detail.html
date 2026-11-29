@@ -5,7 +5,7 @@
   <section class="hero">
     <div class="kicker"><a href="{{$.AdminBase}}/groups" aria-label="Back to groups"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>Group</div>
     <h1>{{.Group.Name}}<br><span>{{if eq (len .Members) 1}}1 person.{{else}}{{len .Members}} people.{{end}}</span></h1>
-    <p class="lede">{{if .Group.Description}}{{.Group.Description}} {{end}}OIDC apps get this name in the groups claim, and forward-auth apps in the X-Auth-Groups header.</p>
+    {{if .Group.Description}}<p class="lede">{{.Group.Description}}</p>{{end}}<p class="lede">OIDC apps get this name in the groups claim, and forward-auth apps in the X-Auth-Groups header.</p>
     {{if .NonMembers}}
     <form method="POST" action="{{$.AdminBase}}/groups/{{.Group.ID}}/members" class="inline-form">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">

@@ -1,113 +1,25 @@
 {{template "admin_base" .}}
-{{define "title"}}Audit Log - GateKeeper Admin{{end}}
-{{define "crumbs"}}<span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <b>Audit Log</b>{{end}}
+{{define "title"}}Log - GateKeeper Admin{{end}}
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>Audit log</h1>
-    <p class="sub">Read-only record of every authentication and admin event.</p>
-  </div>
-  <div class="head-actions">
-    <a id="audit-export-btn" href="{{$.AdminBase}}/audit/export.csv?days={{.ActiveDays}}{{if .EventFilter}}&event={{.EventFilter}}{{end}}" class="btn btn-ghost btn-sm">
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0 4-4m-4 4-4-4M4 20h16"/></svg>
-      Export CSV
-    </a>
-  </div>
-</div>
-
-<div class="card">
-  <div class="table-toolbar" style="border-bottom:0;padding-bottom:8px">
-    <div style="position:relative;flex:1;min-width:0">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" style="width:13px;height:13px;position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--tx-3);pointer-events:none" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 1 0 4.2 12.6l4.1 4.1 1.4-1.4-4.1-4.1A7 7 0 0 0 11 4zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>
-      <input id="gk-audit-search" class="input" style="padding-left:28px;padding-right:28px;width:100%;max-width:none" placeholder="Search event, user, IP, detail…">
-      <button id="audit-search-clear" style="display:none;position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;padding:2px;cursor:pointer;color:var(--tx-3);line-height:1" title="Clear">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
-    </div>
-    <div id="audit-count" style="white-space:nowrap;font-size:11px;color:var(--tx-3);align-self:center">{{.TotalEvents}} events</div>
-  </div>
-  <div class="audit-filters" style="display:flex;align-items:center;gap:12px;padding:0 16px 10px;border-bottom:1px solid var(--bd-0);background:var(--bg-2);flex-wrap:wrap">
-    <div class="filter-chips" style="margin:0">
-      <button class="fchip on" data-kind="all">All</button>
-      <button class="fchip" data-kind="ok"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--ok);display:inline-block;margin-right:3px"></span>Success</button>
-      <button class="fchip" data-kind="warn"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--warn);display:inline-block;margin-right:3px"></span>Warn</button>
-      <button class="fchip" data-kind="err"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--danger);display:inline-block;margin-right:3px"></span>Fail</button>
-      <button class="fchip" data-kind="info"><span class="dot" style="width:6px;height:6px;border-radius:50%;background:var(--info);display:inline-block;margin-right:3px"></span>Info</button>
-    </div>
-    <div class="audit-filter-sep" style="width:1px;height:16px;background:var(--bd-1);flex-shrink:0"></div>
-    <div class="filter-chips" style="margin:0">
-      <button class="fchip on" data-method="all">All</button>
-      <button class="fchip" data-method="method-password"><span class="method-badge method-password">Password</span></button>
-      <button class="fchip" data-method="method-totp"><span class="method-badge method-totp">TOTP</span></button>
-      <button class="fchip" data-method="method-passkey"><span class="method-badge method-passkey">Passkey</span></button>
-      <button class="fchip" data-method="method-emailotp"><span class="method-badge method-emailotp">Email OTP</span></button>
-      <button class="fchip" data-method="method-social"><span class="method-badge method-social">Social</span></button>
-      <button class="fchip" data-method="method-sso"><span class="method-badge method-sso">SSO</span></button>
-      <button class="fchip" data-method="method-trusted"><span class="method-badge method-trusted">Trusted device</span></button>
-    </div>
-    <div class="audit-filter-sep" style="width:1px;height:16px;background:var(--bd-1);flex-shrink:0"></div>
-    <div class="filter-chips" style="margin:0">
-      <a class="fchip{{if eq .ActiveDays 0}} on{{end}}" href="{{$.AdminBase}}/audit?days=0{{if .EventFilter}}&event={{.EventFilter}}{{end}}">All time</a>
-      <a class="fchip{{if eq .ActiveDays 1}} on{{end}}" href="{{$.AdminBase}}/audit?days=1{{if .EventFilter}}&event={{.EventFilter}}{{end}}">Today</a>
-      <a class="fchip{{if eq .ActiveDays 7}} on{{end}}" href="{{$.AdminBase}}/audit?days=7{{if .EventFilter}}&event={{.EventFilter}}{{end}}">7 days</a>
-      <a class="fchip{{if eq .ActiveDays 30}} on{{end}}" href="{{$.AdminBase}}/audit?days=30{{if .EventFilter}}&event={{.EventFilter}}{{end}}">30 days</a>
-      <a class="fchip{{if eq .ActiveDays 90}} on{{end}}" href="{{$.AdminBase}}/audit?days=90{{if .EventFilter}}&event={{.EventFilter}}{{end}}">90 days</a>
-    </div>
-    <div class="audit-filter-sep" style="width:1px;height:16px;background:var(--bd-1);flex-shrink:0"></div>
-    <div class="filter-chips" style="margin:0">
-      <a class="fchip{{if eq .EventFilter ""}} on{{end}}" href="{{$.AdminBase}}/audit?days={{.ActiveDays}}">All events</a>
-      <a class="fchip{{if eq .EventFilter "login"}} on{{end}}" href="{{$.AdminBase}}/audit?days={{.ActiveDays}}&event=login">Login</a>
-      <a class="fchip{{if eq .EventFilter "user"}} on{{end}}" href="{{$.AdminBase}}/audit?days={{.ActiveDays}}&event=user">User</a>
-      <a class="fchip{{if eq .EventFilter "admin"}} on{{end}}" href="{{$.AdminBase}}/audit?days={{.ActiveDays}}&event=admin">Admin</a>
-      <a class="fchip{{if eq .EventFilter "invite"}} on{{end}}" href="{{$.AdminBase}}/audit?days={{.ActiveDays}}&event=invite">Invites</a>
-    </div>
-  </div>
-
-  <div class="audit-row audit-row-head" style="background:var(--bg-2);color:var(--tx-3);text-transform:uppercase;font-size:10px;letter-spacing:0.05em;font-weight:500;border-bottom:1px solid var(--bd-0)">
-    <span>Time</span><span>Event</span><span>User</span><span>App / Site</span><span>Detail</span><span>IP</span><span></span>
-  </div>
-
-  {{range .Groups}}
-  <div data-day-header="{{.Date}}" style="padding:6px 16px;font-size:10.5px;color:var(--tx-3);text-transform:uppercase;letter-spacing:0.08em;background:var(--bg-1);border-bottom:1px solid var(--bd-0)">
-    {{.Date}} <span style="text-transform:none;letter-spacing:0;color:var(--tx-3)">· {{len .Entries}} events</span>
-  </div>
-  {{range .Entries}}
-  <div class="audit-row" data-audit-row="{{.Event}} {{.User}} {{.UserName}} {{.Actor}} {{.IP}} {{.Detail}} {{.Method}}" data-kind="{{.Kind}}" data-day="{{.Date}}" data-event-prefix="{{.EventPrefix}}" data-method="{{.MethodClass}}">
-    <span class="ts">{{.Time}}</span>
-    <span class="ev"><span class="pill pill-{{.Kind}}{{if .Method}} hover-swap{{end}}" style="font-size:10px;font-family:var(--font-mono)"><span class="dot"></span>{{if .Method}}<span class="hs-main">{{.Event}}</span><span class="hs-alt">{{.Method}}</span>{{else}}{{.Event}}{{end}}</span></span>
-    <span style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0">
-      {{if .UserID}}
-      <span style="width:28px;height:28px;border-radius:50%;overflow:hidden;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;background:var(--bg-3);border:1px solid var(--bd-0);font-size:10px;font-weight:600;color:var(--tx-2)">
-        {{if .HasAvatar}}<img src="/avatar/{{.UserID}}" width="28" height="28" style="object-fit:cover;display:block">
-        {{else if .User}}{{slice .User 0 1}}{{end}}
-      </span>
-      {{end}}
-      <span {{if and .User .UserName}}class="hover-swap" {{end}}style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx-0);font-weight:500;font-size:12.5px">
-        {{if .User}}{{if .UserName}}<span class="hs-main">{{.UserName}}</span><span class="hs-alt">{{.User}}</span>{{else}}{{.User}}{{end}}{{else}}<span style="color:var(--tx-3)">-</span>{{end}}
-      </span>
-    </span>
-    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx-1);font-size:11.5px">
-      {{if .Actor}}{{.Actor}}{{else}}<span style="color:var(--tx-3)">-</span>{{end}}
-    </span>
-    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx-2);font-size:11.5px">
-      {{if .Detail}}{{.Detail}}{{else}}<span style="color:var(--tx-3)">-</span>{{end}}
-    </span>
-    <span class="ip">{{.IP}}</span>
-    <span style="text-align:right">
-      <button class="btn btn-quiet btn-xs audit-filter-btn" data-event="{{.Event}}" title="Filter to this event" style="opacity:0;color:var(--tx-3)">
-        <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>
-      </button>
-    </span>
-  </div>
-  {{end}}
-  {{else}}
-  <div class="empty">
-    <div class="ic-bg">
-      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h9l4 4v12a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm8 0v5h5M9 13h7M9 17h5"/></svg>
-    </div>
-    <h4>No events recorded yet</h4>
-    <p>Authentication and admin events will appear here.</p>
-  </div>
-  {{end}}
+<div class="split guides log-page">
+  <section class="hero">
+    <div class="kicker">Log</div>
+    <h1>{{.Title}}<br><span>in order.</span></h1>
+    <p class="lede">Solid came in. Red was refused. Dashed is a change an admin made.</p>
+    <nav class="subnav flat" aria-label="Show">{{range .Views}}<a class="{{if .On}}on{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</nav>
+    <form method="GET" action="{{$.AdminBase}}/audit" class="inline-form"><input type="hidden" name="days" value="{{.Range}}">{{if .Show}}<input type="hidden" name="show" value="{{.Show}}">{{end}}<input class="input" type="search" name="find" value="{{.Find}}" placeholder="Person, app or address" aria-label="Find in the log"></form>
+    <nav class="subnav flat" aria-label="Days">{{range .Ranges}}<a class="{{if .On}}on{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</nav>
+    <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/audit/export.csv?days={{.Range}}">Download as CSV</a></div>
+  </section>
+  <section class="stage">
+    {{if .Later}}<p><a class="link" href="{{.First}}">Back to the newest</a></p>{{end}}
+    {{range .Days}}
+    <h2 class="stage-title log-day">{{.Label}}</h2>
+    <ol class="log">
+      {{range .Rows}}<li class="{{.Kind}}" title="{{.Full}}"><i></i><time>{{.Time}}</time><span>{{if .Name}}{{if .UserURL}}<a href="{{.UserURL}}">{{.Name}}</a>{{else}}<b>{{.Name}}</b>{{end}} {{end}}{{.Text}}</span><span class="addr">{{.Address}}</span></li>{{end}}
+    </ol>
+    {{else}}<div class="slot-box empty-box"><b>Nothing here</b><span>Try more days or another filter.</span></div>{{end}}
+    {{if .Older}}<p><a class="btn btn-ghost btn-lg" href="{{.Older}}">Older</a></p>{{end}}
+  </section>
 </div>
 {{end}}
