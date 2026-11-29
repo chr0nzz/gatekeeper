@@ -238,10 +238,16 @@ func TestSettingsRedirectAllowedHostsPersists(t *testing.T) {
 	cookie := a.signIn(t)
 	ctx := context.Background()
 
-	const hosts = "app.example.com,files.example.com"
-	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {"  " + hosts + "  "}}, cookie)
-	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != hosts {
-		t.Fatalf("redirect_allowed_hosts: got %q want %q", got, hosts)
+	a.set(t, "redirect_allowed_hosts", ".one.example, .two.example")
+	body := a.get("/settings/redirects", cookie).Body.String()
+	for _, want := range []string{`value=".one.example"`, `value=".two.example"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("no field with %s", want)
+		}
+	}
+	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {" app.example.com ", "", "files.example.com,third.example"}}, cookie)
+	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != "app.example.com\nfiles.example.com\nthird.example" {
+		t.Fatalf("redirect_allowed_hosts: got %q", got)
 	}
 
 	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {""}}, cookie)

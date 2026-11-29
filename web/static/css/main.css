@@ -1074,3 +1074,10 @@ a.slot-box:hover { border-color: var(--ac); }
 @media (max-width: 560px) { .launch { grid-template-columns: repeat(3, 1fr); gap: 11px; } .launch-app { min-height: 120px; padding: 12px 6px; border-radius: 22px; gap: 9px; } .launch-app .app-tile { width: 54px; height: 54px; border-radius: 15px; font-size: 24px; } .launch-app b, .launch-app.ask { font-size: 14px; } .user-dock .dock-link { flex: 1; justify-content: center; } .slot-box.device { flex-direction: row; align-items: center; } }
 @media (max-width: 860px) { .user-menu { right: 12px; } }
 @media (max-width: 980px) { .dial.lock-ring text { font-size: 19px; } .dial.lock-ring text.big { font-size: 22px; } }
+.host-list { display: grid; gap: 10px; margin: 6px 0 10px; }
+.host { display: flex; gap: 10px; }
+.host .input { flex: 1; min-width: 0; }
+.host-btn { display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; padding: 0; border: 2px dashed var(--bd-1); border-radius: 13px; background: none; color: var(--ac); font-size: 24px; font-weight: 600; line-height: 1; cursor: pointer; }
+.host-btn:hover { border-color: var(--ac); }
+.host-btn[data-remove-host] { color: var(--danger); }
+.host-btn[data-remove-host]:hover { border-color: var(--danger); }

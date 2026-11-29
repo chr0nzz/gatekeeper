@@ -89,10 +89,45 @@
       <label class="field"><span class="field-label">Line under the heading</span><input class="input" name="login_tagline" value="{{$v.login_tagline}}" placeholder="Sign in to open your apps."></label>
       <label class="field"><span class="field-label">Logo address</span><input class="input" type="url" name="login_logo_url" value="{{$v.login_logo_url}}" placeholder="https://example.com/logo.png"></label>
       {{else}}
-      <label class="field"><span class="field-label">Domains, one per line</span><textarea class="input mono" name="redirect_allowed_hosts" rows="6" placeholder="example.net&#10;app.example.org">{{$v.redirect_allowed_hosts}}</textarea><span class="field-hint">A domain also allows everything under it. Your own domain is always allowed.</span></label>
+      <div class="field-label">Domains</div>
+      <div class="host-list" id="hosts">
+        {{range .Hosts}}<div class="host"><input class="input mono" name="redirect_allowed_hosts" value="{{.}}" aria-label="Domain" autocomplete="off" spellcheck="false"><button type="button" class="host-btn" data-remove-host aria-label="Remove {{.}}">-</button></div>
+        {{else}}<div class="host"><input class="input mono" name="redirect_allowed_hosts" aria-label="Domain" placeholder="example.net" autocomplete="off" spellcheck="false"><button type="button" class="host-btn" data-remove-host aria-label="Remove">-</button></div>{{end}}
+      </div>
+      <div><button type="button" class="host-btn" id="add-host" aria-label="Add a domain">+</button></div>
+      <span class="field-hint">A domain also allows everything under it. Your own domain is always allowed.</span>
       {{end}}
     </form>
     {{end}}
   </section>
 </div>
+{{if eq .Section "redirects"}}
+<script nonce="__CSP_NONCE__">
+(function () {
+  var list = document.getElementById('hosts');
+  function add() {
+    var row = list.lastElementChild.cloneNode(true);
+    var input = row.querySelector('input');
+    input.value = '';
+    input.placeholder = 'example.net';
+    row.querySelector('button').setAttribute('aria-label', 'Remove');
+    list.append(row);
+    input.focus();
+  }
+  document.getElementById('add-host').addEventListener('click', add);
+  list.addEventListener('click', function (e) {
+    var button = e.target.closest('[data-remove-host]');
+    if (!button) return;
+    if (list.children.length > 1) {
+      button.closest('.host').remove();
+    } else {
+      list.querySelector('input').value = '';
+    }
+  });
+  list.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); add(); }
+  });
+})();
+</script>
+{{end}}
 {{end}}

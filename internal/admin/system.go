@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +22,7 @@ type settingNumber struct {
 type settingSection struct {
 	Title   string
 	Text    []string
+	Lists   []string
 	Checks  []string
 	Numbers map[string]settingNumber
 }
@@ -44,7 +46,7 @@ var settingSections = map[string]settingSection{
 			"audit_retention_days": {"The log", 0, 3650},
 		}},
 	"look":      {Title: "Look", Text: []string{"login_app_name", "login_tagline", "login_logo_url"}},
-	"redirects": {Title: "Allowed redirects", Text: []string{"redirect_allowed_hosts"}},
+	"redirects": {Title: "Allowed redirects", Lists: []string{"redirect_allowed_hosts"}},
 	"key":       {Title: "Signing key"},
 }
 
@@ -72,7 +74,7 @@ func (h *Handlers) settingValues(ctx context.Context) map[string]string {
 	}
 	out := map[string]string{"password_min_length": strconv.Itoa(h.passwordPolicy(ctx).MinLength)}
 	for _, section := range settingSections {
-		for _, key := range append(append([]string{}, section.Text...), section.Checks...) {
+		for _, key := range slices.Concat(section.Text, section.Lists, section.Checks) {
 			out[key] = h.settings.Get(ctx, key, defaults[key])
 		}
 		for key := range section.Numbers {
@@ -250,6 +252,9 @@ func (h *Handlers) GetSetting(w http.ResponseWriter, r *http.Request) {
 		"Success": r.URL.Query().Get("ok"),
 		"BaseURL": h.baseURL,
 	}
+	if id == "redirects" {
+		data["Hosts"] = auth.ParseHostList(h.settings.Get(ctx, "redirect_allowed_hosts", ""))
+	}
 	if id == "key" {
 		if status, err := h.oidcStorage.SigningKeyStatus(ctx); err == nil {
 			data["Key"] = status
@@ -290,6 +295,11 @@ func (h *Handlers) PostSetting(w http.ResponseWriter, r *http.Request) {
 	for _, key := range section.Text {
 		if r.Form.Has(key) {
 			h.settings.Set(ctx, key, strings.TrimSpace(r.FormValue(key)))
+		}
+	}
+	for _, key := range section.Lists {
+		if r.Form.Has(key) {
+			h.settings.Set(ctx, key, strings.Join(auth.ParseHostList(strings.Join(r.Form[key], "\n")), "\n"))
 		}
 	}
 	for _, key := range section.Checks {
