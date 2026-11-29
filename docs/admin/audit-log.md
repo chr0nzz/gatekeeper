@@ -75,6 +75,13 @@ Set a retention period in **Settings - Audit log**. Events older than the config
 | `admin.password_set` | warn | Admin set a user's password directly |
 | `admin.setup` | info | First admin created |
 | `admin.profile_updated` | info | Admin changed their display name |
+| `key.requested` | info | User asked for a key |
+| `key.given` | info | User can open an app |
+| `key.taken` | info | User can no longer open an app |
+| `key.request_declined` | info | Request for a key declined |
+| `app.updated` | info | App renamed, hidden, or linked to a policy |
+| `app.deleted` | warn | ForwardAuth app removed from the list |
+| `passkey.asked` | info | User was emailed and asked to add a passkey |
 | `client.created` | ok | App added |
 | `client.updated` | info | App changed |
 | `client.deleted` | warn | App deleted |

@@ -36,6 +36,9 @@ var funcMap = template.FuncMap{
 			return fmt.Sprintf("%dd ago", days)
 		}
 	},
+	"unixtime": func(ts int64) time.Time {
+		return time.Unix(ts, 0)
+	},
 	"unixdate": func(ts int64) string {
 		return time.Unix(ts, 0).Format("2006-01-02")
 	},

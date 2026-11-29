@@ -94,6 +94,22 @@
       </div>
     </div>
 
+    {{if or .Apps .OtherApps}}
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-head"><h3>Your apps</h3></div>
+      <div class="card-body" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
+        {{range .Apps}}{{if .LaunchURL}}<a href="{{.LaunchURL}}" class="btn btn-ghost" style="height:48px;justify-content:flex-start;gap:10px">{{if .HasIcon}}<img src="/oidc/icon/{{.ID}}" width="22" height="22" style="border-radius:6px">{{end}}{{.Name}}</a>{{end}}{{end}}
+        {{range .OtherApps}}
+        <form method="POST" action="/apps/ask">
+          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+          <input type="hidden" name="key" value="{{.Key}}">
+          <button type="submit" class="btn btn-quiet" style="width:100%;height:48px;border:1.5px dashed var(--bd-1);color:var(--tx-2)" {{if index $.Requested .Key}}disabled{{end}}>{{.Name}}: {{if index $.Requested .Key}}asked{{else}}ask{{end}}</button>
+        </form>
+        {{end}}
+      </div>
+    </div>
+    {{end}}
+
     <div class="stats">
       <div class="stat">
         <div class="label">

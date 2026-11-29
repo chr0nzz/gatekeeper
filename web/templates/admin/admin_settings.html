@@ -57,6 +57,7 @@
           <input class="input" type="number" name="session_ttl_hours" value="{{.SessionTTL}}" min="1" max="720" placeholder="8" style="max-width:120px">
           <span class="field-hint">Default 8. Maximum 720 (30 days).</span>
         </label>
+        <label class="field" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="key_requests_enabled" value="1" {{if .KeyRequestsEnabled}}checked{{end}}> Users can ask for a key to apps they cannot open</label>
         <label class="field">
           <span class="field-label">Longest session (days)</span>
           <input class="input" type="number" name="session_max_days" value="{{.SessionMaxDays}}" min="0" max="3650" style="max-width:120px">

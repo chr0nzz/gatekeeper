@@ -3,15 +3,23 @@ package middleware
 import (
 	"database/sql"
 	"encoding/base64"
+	"fmt"
+	"html"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/audit"
 	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/chr0nzz/gatekeeper/internal/db/queries"
 )
+
+const touchInterval = 5 * time.Minute
 
 // ForwardAuth is the Traefik ForwardAuth middleware handler.
 type ForwardAuth struct {
@@ -24,6 +32,9 @@ type ForwardAuth struct {
 	policies     *queries.PolicyStore
 	groups       *queries.GroupStore
 	auditLog     *audit.Logger
+	apps         *queries.AppStore
+	appHost      func(host string) bool
+	touched      touchLimiter
 }
 
 // NewForwardAuth creates a ForwardAuth handler.
@@ -38,7 +49,94 @@ func NewForwardAuth(sessions *auth.SessionStore, handoff *auth.HandoffStore, db 
 		policies:     policies,
 		groups:       groups,
 		auditLog:     auditLog,
+		apps:         queries.NewAppStore(db),
 	}
+}
+
+// SetAppHosts installs the check for hosts that are recorded as apps when someone opens them.
+func (f *ForwardAuth) SetAppHosts(fn func(host string) bool) {
+	f.appHost = fn
+}
+
+type touchLimiter struct {
+	mu   sync.Mutex
+	seen map[string]time.Time
+}
+
+func (t *touchLimiter) due(key string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	now := time.Now()
+	if now.Sub(t.seen[key]) < touchInterval {
+		return false
+	}
+	if t.seen == nil || len(t.seen) > 10000 {
+		t.seen = map[string]time.Time{}
+	}
+	t.seen[key] = now
+	return true
+}
+
+var appHostPattern = regexp.MustCompile(`^[a-z0-9_]([a-z0-9._-]*[a-z0-9_])?$`)
+
+// forwardedHost returns the host an app is known by. It reports false for a header that cannot be one.
+func forwardedHost(raw string) (string, bool) {
+	host := strings.ToLower(strings.TrimSpace(raw))
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.Trim(host, "[]"), ".")
+	if net.ParseIP(host) != nil {
+		return host, true
+	}
+	return host, host == "" || appHostPattern.MatchString(host)
+}
+
+// openApp finds the app being opened and reports whether its linked rule lets the user in.
+func (f *ForwardAuth) openApp(r *http.Request, userID string) (key, policyID string, allowed bool) {
+	host, ok := forwardedHost(r.Header.Get("X-Forwarded-Host"))
+	if !ok {
+		return "", "", false
+	}
+	if host == "" || host == f.ownHost() {
+		return "", "", true
+	}
+	key, policyID, err := f.apps.ForwardHost(r.Context(), host)
+	if err != nil {
+		slog.Error("find forward-auth app failed", "host", host, "err", err)
+		return "", "", false
+	}
+	if policyID != "" {
+		if ok, err := f.policies.IsUserInPolicyByID(r.Context(), policyID, userID); err != nil || !ok {
+			return key, policyID, false
+		}
+	}
+	if key == "" && f.appHost != nil && f.appHost(host) {
+		if key, err = f.apps.Discover(r.Context(), host); err != nil {
+			slog.Error("record forward-auth app failed", "host", host, "err", err)
+		}
+	}
+	return key, policyID, true
+}
+
+func (f *ForwardAuth) ownHost() string {
+	u, err := url.Parse(f.baseURL)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
+
+func (f *ForwardAuth) deny(w http.ResponseWriter, r *http.Request, userID, key, detail string) {
+	f.auditLog.Log(r.Context(), "forwardauth.denied", userID, r.Header.Get("X-Forwarded-Host"), r.RemoteAddr, detail)
+	if key == "" {
+		http.Error(w, "Access denied", http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(http.StatusForbidden)
+	fmt.Fprintf(w, `<!DOCTYPE html><title>Access denied</title><p>Access denied. <a href="%s">Ask for a key</a></p>`,
+		html.EscapeString(f.baseURL+"/apps/ask?key="+url.QueryEscape(key)))
 }
 
 // Verify handles GET /auth/verify for Traefik ForwardAuth.
@@ -80,13 +178,19 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 	if policyName := r.URL.Query().Get("policy"); policyName != "" {
 		ok, err := f.policies.IsUserInPolicy(r.Context(), policyName, data.UserID)
 		if err != nil || !ok {
-			f.auditLog.Log(r.Context(), "forwardauth.denied", data.UserID, r.Header.Get("X-Forwarded-Host"), r.RemoteAddr, "policy: "+policyName)
-			http.Error(w, "Access denied", http.StatusForbidden)
+			f.deny(w, r, data.UserID, "", "policy: "+policyName)
 			return
 		}
+	}
+	key, linkedPolicy, allowed := f.openApp(r, data.UserID)
+	if !allowed {
+		f.deny(w, r, data.UserID, key, "linked policy: "+linkedPolicy)
+		return
+	}
+	if policyName, linked := r.URL.Query().Get("policy"), linkedPolicy; policyName != "" || linked != "" {
 		var injectUser, injectPass string
 		f.db.QueryRowContext(r.Context(),
-			`SELECT inject_username, inject_password FROM policies WHERE name=?`, policyName,
+			`SELECT inject_username, inject_password FROM policies WHERE (?!='' AND name=?) OR (?='' AND id=?)`, policyName, policyName, policyName, linked,
 		).Scan(&injectUser, &injectPass)
 		if injectUser != "" && injectPass != "" {
 			if plain, err := auth.DecryptSecret(injectPass, []byte(f.secretKey)); err == nil {
@@ -96,6 +200,9 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if key != "" && f.touched.due(data.UserID+" "+key) {
+		f.apps.Touch(r.Context(), data.UserID, key)
+	}
 	w.Header().Set("X-Auth-User", data.UserID)
 	w.Header().Set("X-Auth-Email", email)
 	if names, err := f.groups.GetUserGroups(r.Context(), data.UserID); err == nil && len(names) > 0 {

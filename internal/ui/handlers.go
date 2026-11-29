@@ -113,6 +113,7 @@ type Handlers struct {
 	handoff        *auth.HandoffStore
 	redirects      *auth.RedirectPolicy
 	limiter        *loginLimiter
+	apps           *queries.AppStore
 	baseURL        string
 	issuer         string
 	secretKey      string
@@ -150,6 +151,7 @@ func New(
 		policies: policies, invites: invites, socialAccounts: socialAccounts,
 		qrTokens: qrTokens, handoff: handoff, redirects: redirects,
 		limiter: newLoginLimiter(),
+		apps:    queries.NewAppStore(db),
 		baseURL: baseURL, issuer: issuer,
 		secretKey: secretKey, cookieDomain: cookieDomain,
 	}
@@ -287,6 +289,8 @@ func (h *Handlers) Mount(r chi.Router) {
 
 	r.Group(func(r chi.Router) {
 		r.Use(h.requireSession)
+		r.Get("/apps/ask", h.GetAskForKey)
+		r.Post("/apps/ask", h.PostAskForKey)
 		r.Post("/profile/name", h.PostProfileName)
 		r.Post("/profile/avatar", h.PostProfileAvatar)
 		r.Get("/profile/password", h.GetChangePassword)
@@ -310,6 +314,7 @@ func (h *Handlers) Mount(r chi.Router) {
 var homeSuccessMsgs = map[string]string{
 	"password": "Password changed. All other sessions have been signed out.",
 	"passkey":  "Passkey added.",
+	"asked":    "Request sent. An admin will look at it.",
 }
 
 func (h *Handlers) GetHome(w http.ResponseWriter, r *http.Request) {
@@ -332,7 +337,14 @@ func (h *Handlers) GetHome(w http.ResponseWriter, r *http.Request) {
 	linkedSocial, _ := h.socialAccounts.ListByUser(r.Context(), user.ID)
 	avatarErr := r.URL.Query().Get("avatar_err")
 	socialErr := r.URL.Query().Get("social_err")
+	openApps, closedApps, _ := h.apps.UserApps(r.Context(), user.ID)
+	if !h.keyRequestsEnabled(r.Context()) {
+		closedApps = nil
+	}
 	h.render(w, "home.html", map[string]interface{}{
+		"Apps":            openApps,
+		"OtherApps":       closedApps,
+		"Requested":       h.apps.Requested(r.Context(), user.ID),
 		"User":            user,
 		"Passkeys":        passkeys,
 		"Sessions":        sessions,
@@ -650,7 +662,7 @@ func (h *Handlers) completeFactorLogin(w http.ResponseWriter, r *http.Request, s
 func (h *Handlers) completeLogin(w http.ResponseWriter, r *http.Request, sessID string, data *auth.SessionData, method string) {
 	target, deniedApp := h.finishLogin(w, r, sessID, data, method)
 	if deniedApp != "" {
-		h.render(w, "access_denied.html", map[string]interface{}{"AppName": deniedApp})
+		h.renderDenied(w, r, deniedApp)
 		return
 	}
 	http.Redirect(w, r, target, http.StatusFound)
@@ -702,6 +714,9 @@ func (h *Handlers) finishLogin(w http.ResponseWriter, r *http.Request, sessID st
 		if err := h.oidcStorage.AuthRequestDone(r.Context(), data.OIDCRequestID, data.UserID); err != nil {
 			slog.Error("oidc auth request done failed", "id", data.OIDCRequestID, "err", err)
 		} else {
+			if req != nil {
+				h.apps.Touch(r.Context(), data.UserID, "oidc:"+req.GetClientID())
+			}
 			return "/authorize/callback?id=" + url.QueryEscape(data.OIDCRequestID), ""
 		}
 	}
@@ -716,7 +731,7 @@ func (h *Handlers) GetLoginDenied(w http.ResponseWriter, r *http.Request) {
 			app = req.GetClientID()
 		}
 	}
-	h.render(w, "access_denied.html", map[string]interface{}{"AppName": app})
+	h.renderDenied(w, r, app)
 }
 
 const socialLinkCookie = "__Host-gk_social_link"
@@ -1558,6 +1573,11 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.renderCSRF(w, r, "register.html", errData("Could not create account. Please try again."))
 		return
+	}
+	if invID != "" {
+		if err := h.invites.ApplyPolicies(r.Context(), invID, userID); err != nil {
+			slog.Error("apply invite rules failed", "user_id", userID, "err", err)
+		}
 	}
 	h.auditLog.Log(r.Context(), "user.registered", userID, "", r.RemoteAddr, email)
 	h.sessions.Create(w, r, auth.SessionData{UserID: userID})

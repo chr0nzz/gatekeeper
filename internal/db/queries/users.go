@@ -193,6 +193,7 @@ var userOwnedTables = []string{
 	"sessions", "otps", "otp_lockouts", "totp_recovery_codes", "passkeys",
 	"password_reset_tokens", "trusted_devices", "policy_members", "group_members",
 	"social_accounts", "qr_login_tokens", "handoff_tokens", "oidc_tokens",
+	"app_access", "key_requests",
 }
 
 // Delete removes a user and every credential, session and membership tied to them.

@@ -743,8 +743,16 @@ func fetchIcon(iconURL string) ([]byte, string) {
 
 // DeleteClient removes an OIDC client.
 func (s *Storage) DeleteClient(ctx context.Context, clientID string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM oidc_clients WHERE client_id=?`, clientID)
-	return err
+	for _, q := range []string{
+		`DELETE FROM app_access WHERE app_key='oidc:'||?`,
+		`DELETE FROM key_requests WHERE app_key='oidc:'||?`,
+		`DELETE FROM oidc_clients WHERE client_id=?`,
+	} {
+		if _, err := s.db.ExecContext(ctx, q, clientID); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // UpdateClient updates a client's name, icon, redirect URIs, credentials scopes, and optionally its secret.

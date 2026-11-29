@@ -113,13 +113,13 @@ func (p *PolicyStore) Delete(ctx context.Context, id string) error {
 	}
 	defer tx.Rollback()
 	var used int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM oidc_clients WHERE policy_id=?`, id).Scan(&used); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM oidc_clients WHERE policy_id=?) + (SELECT COUNT(*) FROM forward_apps WHERE policy_id=?)`, id, id).Scan(&used); err != nil {
 		return err
 	}
 	if used > 0 {
 		return ErrPolicyInUse
 	}
-	for _, q := range []string{`DELETE FROM policy_members WHERE policy_id=?`, `DELETE FROM policies WHERE id=?`} {
+	for _, q := range []string{`DELETE FROM policy_members WHERE policy_id=?`, `DELETE FROM invite_policies WHERE policy_id=?`, `DELETE FROM policies WHERE id=?`} {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {
 			return err
 		}

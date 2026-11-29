@@ -211,6 +211,30 @@ var duplicateTmpl = template.Must(template.New("duplicate").Parse(`<!DOCTYPE htm
 </table>
 </body></html>`))
 
+var passkeyTmpl = template.Must(template.New("passkey").Parse(`<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Add a passkey</title></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px">
+  <tr><td align="center">
+    <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">
+      <tr><td style="background:{{.AccentColor}};padding:24px 32px;text-align:center">
+        {{if .LogoURL}}<img src="{{.LogoURL}}" alt="{{.SenderName}}" height="36" style="display:block;margin:0 auto">
+        {{else}}<span style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-.3px">{{.SenderName}}</span>{{end}}
+      </td></tr>
+      <tr><td style="padding:36px 32px">
+        <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#111827">Add a passkey</h1>
+        <p style="margin:0 0 24px;font-size:15px;color:#6b7280">Your admin asked you to add a passkey to your {{.SenderName}} account. You sign in with your fingerprint, face or device PIN, and it is safer than a code sent by email.</p>
+        <a href="{{.URL}}" style="display:inline-block;background:{{.AccentColor}};color:#ffffff;text-decoration:none;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:600">Add a passkey</a>
+      </td></tr>
+      <tr><td style="padding:20px 32px;border-top:1px solid #f0f0f0;text-align:center">
+        <p style="margin:0;font-size:12px;color:#9ca3af">Sent by {{.SenderName}}</p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`))
+
 // SendOTP sends a one-time password to the given address.
 func (m *Mailer) SendOTP(ctx context.Context, to, code string) error {
 	b := m.loadBranding(ctx)
@@ -267,6 +291,21 @@ func (m *Mailer) SendPasswordChanged(ctx context.Context, to string) error {
 		return err
 	}
 	return m.send(ctx, to, "Your password was changed", buf.String())
+}
+
+// SendPasskeyReminder asks a user to add a passkey.
+func (m *Mailer) SendPasskeyReminder(ctx context.Context, to, link string) error {
+	b := m.loadBranding(ctx)
+	var buf bytes.Buffer
+	if err := passkeyTmpl.Execute(&buf, map[string]string{
+		"URL":         link,
+		"LogoURL":     b.LogoURL,
+		"SenderName":  b.senderName(),
+		"AccentColor": b.accentColor(),
+	}); err != nil {
+		return err
+	}
+	return m.send(ctx, to, "Add a passkey", buf.String())
 }
 
 // SendRaw sends a plain-text email with the given subject and body.

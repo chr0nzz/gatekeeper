@@ -59,6 +59,25 @@ func (s *InviteStore) Create(ctx context.Context, email, note, createdBy string,
 	return token, nil
 }
 
+// SetPolicies sets the rules a new account joins when it uses this invite.
+func (s *InviteStore) SetPolicies(ctx context.Context, token string, policyIDs []string) error {
+	for _, id := range policyIDs {
+		if _, err := s.db.ExecContext(ctx,
+			`INSERT OR IGNORE INTO invite_policies (invite_id, policy_id)
+			 SELECT i.id, p.id FROM invites i, policies p WHERE i.token_hash=? AND p.id=?`, hashToken(token), id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ApplyPolicies adds a new account to the rules on its invite.
+func (s *InviteStore) ApplyPolicies(ctx context.Context, inviteID, userID string) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT OR IGNORE INTO policy_members (policy_id, user_id) SELECT policy_id, ? FROM invite_policies WHERE invite_id=?`, userID, inviteID)
+	return err
+}
+
 // GetByToken retrieves an invite by its raw token.
 func (s *InviteStore) GetByToken(ctx context.Context, token string) (*Invite, error) {
 	var inv Invite
@@ -120,6 +139,9 @@ func (s *InviteStore) List(ctx context.Context) ([]Invite, error) {
 
 // Revoke deletes an invite.
 func (s *InviteStore) Revoke(ctx context.Context, id string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM invite_policies WHERE invite_id=?`, id); err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM invites WHERE id=?`, id)
 	return err
 }

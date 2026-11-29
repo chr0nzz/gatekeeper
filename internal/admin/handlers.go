@@ -68,6 +68,7 @@ type Handlers struct {
 	envSMTP        mailer.Settings
 	envDefaults    EnvDefaults
 	updateCache    updateCache
+	apps           *queries.AppStore
 }
 
 type updateCache struct {
@@ -134,6 +135,7 @@ func New(
 		policies: policies, groups: groups, invites: invites, webhooks: webhooks, claims: claims, notifier: notifier,
 		backups: backups,
 		limiter: auth.NewLimiter(10, 15*time.Minute),
+		apps:    queries.NewAppStore(db),
 		baseURL: baseURL, adminBase: adminBase, version: version, dbPath: dbPath, secretKey: secretKey,
 		envSMTP: envSMTP, envDefaults: envDefaults,
 	}
@@ -231,6 +233,8 @@ func activePageFor(name string) string {
 		return "users"
 	case "admin_clients.html", "admin_client_claims.html":
 		return "clients"
+	case "admin_apps.html":
+		return "apps"
 	case "admin_policies.html", "admin_policy_detail.html":
 		return "policies"
 	case "admin_groups.html", "admin_group_detail.html":
@@ -303,6 +307,13 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/users/{id}/make-admin", h.PostMakeUserAdmin)
 		r.Post("/users/{id}/groups/{groupID}/add", h.PostAddUserToGroup)
 		r.Post("/users/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
+		r.Post("/users/{id}/ask-passkey", h.PostAskForPasskey)
+		r.Get("/apps", h.GetApps)
+		r.Post("/apps/edit", h.PostAppEdit)
+		r.Post("/apps/delete", h.PostAppDelete)
+		r.Post("/apps/key", h.PostAppKey)
+		r.Post("/requests/{id}/approve", h.PostRequestApprove)
+		r.Post("/requests/{id}/decline", h.PostRequestDecline)
 		r.Get("/clients", h.GetClients)
 		r.Post("/clients", h.PostCreateClient)
 		r.Post("/clients/{id}/delete", h.PostDeleteClient)
@@ -750,12 +761,18 @@ func (h *Handlers) GetDashboard(w http.ResponseWriter, r *http.Request) {
 		return (n * 100) / totalUsers
 	}
 
+	backupDays, backupStale := h.backupAge(ctx)
+	keyRequests, _ := h.apps.Requests(ctx)
 	h.render(w, r, "admin_dashboard.html", map[string]interface{}{
 		"TotalUsers":        totalUsers,
 		"ActiveUsers":       activeUsers,
 		"DisabledUsers":     disabledUsers,
 		"LockedUsers":       lockedUsers,
 		"No2FAUsers":        no2faUsers,
+		"Alarm":             h.activeAlarm(ctx),
+		"BackupDays":        backupDays,
+		"BackupStale":       backupStale,
+		"KeyRequests":       len(keyRequests),
 		"OIDCClientCount":   oidcClientCount,
 		"SignIns24h":        signIns24h,
 		"Failed24h":         failed24h,
@@ -1252,11 +1269,13 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 		"admin_mismatch": "Passwords do not match.",
 		"admin_exists":   "An admin account with this email already exists.",
 		"admin_server":   "Server error. Please try again.",
+		"passkey_failed": "The email could not be sent. Check the email settings.",
 		"reset_failed":   "The password reset email could not be sent. Check the email settings.",
 		"weak_password":  fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(r.Context()).MinLength),
 	}
 	successMessages := map[string]string{
 		"reset_sent":     "Password reset email sent.",
+		"passkey_asked":  "Email sent asking for a passkey.",
 		"admin_promoted": "Admin account created. The user can now sign in to the admin panel.",
 	}
 	errMsg := errMessages[r.URL.Query().Get("err")]
@@ -1906,6 +1925,7 @@ func (h *Handlers) GetSettings(w http.ResponseWriter, r *http.Request) {
 	data := map[string]interface{}{
 		"AllowedDomains":             get("allowed_email_domains", h.envDefaults.AllowedDomains),
 		"SessionTTL":                 get("session_ttl_hours", intStr(h.envDefaults.SessionTTLHours)),
+		"KeyRequestsEnabled":         get("key_requests_enabled", "1") == "1",
 		"SessionMaxDays":             get("session_max_days", "30"),
 		"SMTPHost":                   get("smtp_host", h.envSMTP.Host),
 		"SMTPPort":                   get("smtp_port", intStr(h.envSMTP.Port)),
@@ -1949,6 +1969,11 @@ func (h *Handlers) PostSettings(w http.ResponseWriter, r *http.Request) {
 	set("registration_mode", r.FormValue("registration_mode"))
 	set("registration_allowed_domains", r.FormValue("registration_allowed_domains"))
 	set("redirect_allowed_hosts", r.FormValue("redirect_allowed_hosts"))
+	if r.FormValue("key_requests_enabled") == "1" {
+		set("key_requests_enabled", "1")
+	} else {
+		set("key_requests_enabled", "0")
+	}
 	if ml := strings.TrimSpace(r.FormValue("password_min_length")); ml != "" {
 		if n, err := strconv.Atoi(ml); err == nil && n >= 8 && n <= 128 {
 			h.settings.Set(r.Context(), "password_min_length", ml)
@@ -2673,9 +2698,11 @@ func (h *Handlers) PostPolicyInjectClear(w http.ResponseWriter, r *http.Request)
 
 func (h *Handlers) GetInvites(w http.ResponseWriter, r *http.Request) {
 	invites, _ := h.invites.List(r.Context())
+	policies, _ := h.policies.List(r.Context())
 	h.render(w, r, "admin_invites.html", map[string]interface{}{
-		"Invites": invites,
-		"BaseURL": h.baseURL,
+		"Policies": policies,
+		"Invites":  invites,
+		"BaseURL":  h.baseURL,
 	})
 }
 
@@ -2699,11 +2726,16 @@ func (h *Handlers) PostCreateInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), "invite.created", "", adminID, r.RemoteAddr, email)
+	if err := h.invites.SetPolicies(r.Context(), token, r.Form["policy_ids"]); err != nil {
+		slog.Error("set invite rules failed", "err", err)
+	}
+	policies, _ := h.policies.List(r.Context())
 	inviteURL := h.baseURL + "/register?invite=" + token
 	h.render(w, r, "admin_invites.html", map[string]interface{}{
-		"Invites": func() []queries.Invite { inv, _ := h.invites.List(r.Context()); return inv }(),
-		"NewLink": inviteURL,
-		"BaseURL": h.baseURL,
+		"Invites":  func() []queries.Invite { inv, _ := h.invites.List(r.Context()); return inv }(),
+		"NewLink":  inviteURL,
+		"Policies": policies,
+		"BaseURL":  h.baseURL,
 	})
 }
 

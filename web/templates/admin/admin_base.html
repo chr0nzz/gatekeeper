@@ -41,6 +41,10 @@
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
         <span>Invites</span>
       </a>
+      <a class="side-link {{if eq .ActivePage "apps"}}active{{end}}" href="{{$.AdminBase}}/apps" data-tooltip="Apps">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+        <span>Apps</span>
+      </a>
       <a class="side-link {{if eq .ActivePage "clients"}}active{{end}}" href="{{$.AdminBase}}/clients" data-tooltip="OIDC Clients">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v10H4zM4 7l8 6 8-6M4 4h16"/></svg>
         <span>OIDC Clients</span>
@@ -202,7 +206,11 @@
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
       <span>Invites</span>
     </a>
-    <a class="side-link {{if eq .ActivePage "clients"}}active{{end}}" href="{{$.AdminBase}}/clients">
+    <a class="side-link {{if eq .ActivePage "apps"}}active{{end}}" href="{{$.AdminBase}}/apps">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+        <span>Apps</span>
+      </a>
+      <a class="side-link {{if eq .ActivePage "clients"}}active{{end}}" href="{{$.AdminBase}}/clients">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v10H4zM4 7l8 6 8-6M4 4h16"/></svg>
       <span>OIDC Clients</span>
       {{if .SidebarClientCount}}<span class="count">{{.SidebarClientCount}}</span>{{end}}

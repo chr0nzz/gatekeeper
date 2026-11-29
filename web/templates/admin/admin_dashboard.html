@@ -27,6 +27,16 @@
   </div>
 </div>
 
+{{if .Alarm}}
+<div class="alert alert-err" style="margin-bottom:14px"><div><b>{{.Alarm.Count}} refused sign-ins in 20 minutes.</b><p>Most tries from {{.Alarm.Address}}: {{.Alarm.Tries}}.{{range .Alarm.Users}} <a href="{{$.AdminBase}}/users/{{.ID}}">{{.Name}}</a> ({{.Tries}}){{end}} <a href="{{$.AdminBase}}/audit">See the log</a></p></div></div>
+{{end}}
+{{if .KeyRequests}}
+<div class="alert alert-info" style="margin-bottom:14px"><div><b>{{.KeyRequests}} asking for a key.</b> <a href="{{.AdminBase}}/apps">Review</a></div></div>
+{{end}}
+{{if .BackupStale}}
+<div class="alert alert-warn" style="margin-bottom:14px"><div><b>{{if lt .BackupDays 0}}No backup yet.{{else}}Last backup was {{.BackupDays}} days ago.{{end}}</b> <a href="{{.AdminBase}}/backups">Backups</a></div></div>
+{{end}}
+
 <div class="stats">
   <div class="stat">
     <div class="label">

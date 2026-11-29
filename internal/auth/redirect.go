@@ -89,6 +89,11 @@ func (p *RedirectPolicy) Sanitize(target string) string {
 	return "/"
 }
 
+// HostAllowed reports whether a host is one users may be returned to.
+func (p *RedirectPolicy) HostAllowed(host string) bool {
+	return p.hostAllowed(host)
+}
+
 func (p *RedirectPolicy) hostAllowed(host string) bool {
 	host = strings.ToLower(host)
 	if host == "" {

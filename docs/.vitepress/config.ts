@@ -69,6 +69,7 @@ export default defineConfig({
         text: 'OIDC provider',
         items: [
           { text: 'Overview', link: '/oidc/provider' },
+          { text: 'Apps', link: '/admin/apps' },
           { text: 'Managing clients', link: '/admin/managing-clients' },
           { text: 'Custom claims', link: '/admin/custom-claims' },
         ],

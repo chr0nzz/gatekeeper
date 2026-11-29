@@ -123,6 +123,12 @@
           <option value="30">30 days</option>
         </select>
       </label>
+      {{if .Policies}}
+      <div class="field">
+        <span class="field-label">Give them keys from</span>
+        {{range .Policies}}<label style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><input type="checkbox" name="policy_ids" value="{{.ID}}"> {{.Name}}</label>{{end}}
+      </div>
+      {{end}}
     </div>
     <div class="modal-foot">
       <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
