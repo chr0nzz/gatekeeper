@@ -12,8 +12,10 @@ import (
 
 type keySlot struct {
 	AppKey string
+	App    queries.App
 	State  string
 	LastAt int64
+	Used   bool
 }
 
 type keyRow struct {
@@ -39,16 +41,7 @@ func (h *Handlers) GetApps(w http.ResponseWriter, r *http.Request) {
 		if u.PendingApproval {
 			continue
 		}
-		row := keyRow{User: u}
-		for _, a := range apps {
-			slot := keySlot{AppKey: a.Key, State: "none", LastAt: last[u.ID][a.Key]}
-			if a.PolicyID == "" {
-				slot.State = "open"
-			} else if members[a.PolicyID][u.ID] {
-				slot.State = "key"
-			}
-			row.Slots = append(row.Slots, slot)
-		}
+		row := keyRow{User: u, Slots: userSlots(u.ID, apps, members, last)}
 		rows = append(rows, row)
 	}
 	messages := map[string]string{

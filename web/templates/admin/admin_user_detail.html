@@ -1,290 +1,75 @@
 {{template "admin_base" .}}
-{{define "title"}}{{.User.Email}} - GateKeeper Admin{{end}}
-{{define "crumbs"}}<span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <a href="{{$.AdminBase}}/users">Users</a> <span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <b>{{.User.Email}}</b>{{end}}
+{{define "title"}}{{.Name}} - GateKeeper Admin{{end}}
 {{define "content"}}
-<div class="page-head">
-  <div style="display:flex;align-items:center;gap:14px">
-    <div style="width:44px;height:44px;border-radius:10px;overflow:hidden;flex-shrink:0">
-      {{if .User.HasAvatar}}<img src="/avatar/{{.User.ID}}" width="44" height="44" style="object-fit:cover;display:block">
-      {{else}}<div style="width:44px;height:44px;background:var(--bg-2);border:1px solid var(--bd-1);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:var(--tx-1)">{{.User.Initials}}</div>{{end}}
-    </div>
-    <div>
-      <h1 style="font-size:18px;margin:0">{{if .User.DisplayName}}{{.User.DisplayName}}{{else}}{{.User.Email}}{{end}}</h1>
-      {{if .User.DisplayName}}<div style="font-size:12px;color:var(--tx-3);margin-top:2px">{{.User.Email}}</div>{{end}}
-      <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
-        <span class="tag" style="font-family:var(--font-mono)">{{.User.ID}}</span>
-        <button class="btn btn-ghost btn-xs" data-copy="{{.User.ID}}">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM5 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg>
-        </button>
-        <span style="color:var(--tx-3)">·</span>
-        <span style="font-size:12px;color:var(--tx-2)">Last seen {{.User.LastSeen}}</span>
-      </div>
-    </div>
-  </div>
-  <div class="head-actions">
-    {{if .User.Disabled}}<span class="pill pill-off"><span class="dot"></span>Disabled</span>
-    {{else if .User.Locked}}<span class="pill pill-warn"><span class="dot"></span>Locked</span>
-    {{else}}<span class="pill pill-ok"><span class="dot"></span>Active</span>{{end}}
-  </div>
-</div>
-
-{{if .User.Locked}}
-<div class="alert alert-warn" style="margin-bottom:14px">
-  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L1 21h22zM12 9v5M12 18v.5"/></svg>
-  <div><b>Locked out</b><p>Too many OTP failures. Auto-unlocks after the lockout period, or unlock now.</p></div>
-  <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/unlock" style="margin-left:auto">
-    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    <button type="submit" class="btn btn-warning btn-sm">Unlock now</button>
-  </form>
-</div>
-{{end}}
-
-{{if .Error}}<div class="alert alert-err" style="margin-bottom:14px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-4 6 8 8m0-8-8 8"/></svg><div><b>{{.Error}}</b></div></div>{{end}}
-{{if .Success}}<div class="alert alert-ok" style="margin-bottom:14px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 14l-4-4 1.5-1.5L11 13l5-5L17.5 9.5z"/></svg><div><b>{{.Success}}</b></div></div>{{end}}
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-
-  <div class="card">
-    <div class="card-head">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9c0-4 4-6 8-6s8 2 8 6v1H4z"/></svg>
-      <h3>Account</h3>
-    </div>
-    <div class="card-body">
-      <dl class="dlist">
-        <dt>Status</dt>
-        <dd>{{if .User.Disabled}}<span class="pill pill-off"><span class="dot"></span>Disabled</span>
-        {{else if .User.Locked}}<span class="pill pill-warn"><span class="dot"></span>Locked</span>
-        {{else}}<span class="pill pill-ok"><span class="dot"></span>Active</span>{{end}}</dd>
-        <dt>TOTP</dt>
-        <dd>{{if .User.TOTPEnabled}}<span class="pill pill-ok"><span class="dot"></span>Enrolled</span>
-        {{else}}<span class="pill pill-off">Not enrolled</span>{{end}}</dd>
-        <dt>Passwordless</dt>
-        <dd>{{if .User.PasswordlessEnabled}}<span class="pill pill-info"><span class="dot"></span>Enabled</span>{{else}}<span class="pill pill-off">Disabled</span>{{end}}</dd>
-        <dt>Active sessions</dt>
-        <dd>{{if gt .User.Sessions 0}}{{.User.Sessions}}{{else}}<span style="color:var(--tx-3)">none</span>{{end}}</dd>
-      </dl>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-head">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>
-      <h3>Account actions</h3>
-    </div>
-    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;font-weight:600">Set password</div>
-          <div style="font-size:11.5px;color:var(--tx-2)">Replace this user's password. Signs them out everywhere.</div>
-        </div>
-        <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/password" style="display:flex;gap:6px;align-items:center">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <input class="input" type="password" name="password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password" placeholder="{{.PasswordMinLength}}+ chars" style="height:28px;max-width:160px;font-size:12px">
-          <button type="submit" class="btn btn-ghost btn-sm">Set</button>
-        </form>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;font-weight:600">Send password reset email</div>
-          <div style="font-size:11.5px;color:var(--tx-2)">Link expires in 30 minutes. Single-use.</div>
-        </div>
-        {{if not .Passkeys}}<form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/ask-passkey" style="margin-right:6px">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn btn-ghost btn-sm">Ask for a passkey</button>
-        </form>{{end}}
-        <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/reset-email">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn btn-ghost btn-sm">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3zM3 6l9 7 9-7"/></svg>
-            Send
-          </button>
-        </form>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;font-weight:600">Revoke all sessions</div>
-          <div style="font-size:11.5px;color:var(--tx-2)">Ends all {{.User.Sessions}} active sessions immediately.</div>
-        </div>
-        <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/revoke-sessions">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn btn-warning btn-sm">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM5 5l14 14"/></svg>
-            Revoke
-          </button>
-        </form>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;font-weight:600">Toggle passwordless</div>
-          <div style="font-size:11.5px;color:var(--tx-2)">{{if .User.PasswordlessEnabled}}Currently can sign in with email code only.{{else}}Allow sign-in with email code, no password.{{end}}</div>
-        </div>
-        <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/passwordless">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <input type="hidden" name="enabled" value="{{if .User.PasswordlessEnabled}}0{{else}}1{{end}}">
-          <button type="submit" class="btn btn-ghost btn-sm">{{if .User.PasswordlessEnabled}}Disable{{else}}Enable{{end}}</button>
-        </form>
-      </div>
-      {{if .User.TOTPEnabled}}
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;font-weight:600">Reset TOTP</div>
-          <div style="font-size:11.5px;color:var(--tx-2)">Removes their authenticator enrollment and recovery codes.</div>
-        </div>
-        <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/revoke-totp">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn btn-warning btn-sm">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.6-6.1L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.6 6.1L3 16M3 21v-5h5"/></svg>
-            Reset
-          </button>
-        </form>
-      </div>
+{{$base := printf "%s/users/%s" $.AdminBase .User.ID}}
+<div class="split">
+  <section class="hero">
+    <div class="kicker {{if .Weak}}warn{{end}}"><a href="{{$.AdminBase}}/users" aria-label="Back to people"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>{{.Strength}}</div>
+    <div class="person-head">{{if .User.HasAvatar}}<img src="/avatar/{{.User.ID}}" alt="" width="72" height="72">{{end}}<h1>{{.Name}}</h1></div>
+    <p class="lede">{{if .User.DisplayName}}{{.User.Email}}, added{{else}}Added{{end}} {{unixdate .User.CreatedAt}}.{{if .Newest}} Last opened {{.Newest.Name}}, {{timeago (unixtime .NewestAt)}}.{{end}}</p>
+    {{template "flash" .}}
+    <div class="btns">
+      {{if .User.PendingApproval}}
+      <form method="POST" action="{{$base}}/approve"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-primary btn-lg">Approve</button></form>
+      <form method="POST" action="{{$base}}/reject"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-ghost btn-lg" data-confirm="Decline {{.User.Email}}? The request is deleted.">Decline</button></form>
+      {{else if .Off}}
+      <form method="POST" action="{{$base}}/enable"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-primary btn-lg">Enable account</button></form>
+      {{else if .Locked}}
+      <form method="POST" action="{{$base}}/unlock"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-primary btn-lg">Unlock</button></form>
+      {{else if not .Passkeys}}
+      <form method="POST" action="{{$base}}/ask-passkey"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-primary btn-lg">Ask for a passkey</button></form>
       {{end}}
+      <button type="button" class="btn btn-ghost btn-lg" data-open-dialog="name-dialog">Edit name</button>
     </div>
-  </div>
+    <div class="todo">
+      <div><span>Groups: {{if .GroupNames}}{{range $i, $g := .GroupNames}}{{if $i}}, {{end}}{{$g}}{{end}}{{else}}<span class="dim">none</span>{{end}}</span>{{if .Groups}}<button type="button" data-open-dialog="groups-dialog">Change</button>{{end}}</div>
+      <div><span>Password {{if .HasPassword}}<span class="dim">is set</span>{{else}}<span class="dim">is not set</span>{{end}}</span><span class="acts"><form method="POST" action="{{$base}}/reset-email"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit">Email a reset</button></form><button type="button" data-open-dialog="password-dialog">Set</button></span></div>
+      <form method="POST" action="{{$base}}/passwordless"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="enabled" value="{{if .User.PasswordlessEnabled}}0{{else}}1{{end}}"><span>Sign in without a password {{if .User.PasswordlessEnabled}}<span class="dim">is on</span>{{else}}<span class="dim">is off</span>{{end}}</span><button type="submit">{{if .User.PasswordlessEnabled}}Turn off{{else}}Turn on{{end}}</button></form>
+      <div><span>{{if .IsAdmin}}Also an admin{{else}}Not an admin{{end}}</span>{{if .IsAdmin}}<a href="{{$.AdminBase}}/admins">Admins</a>{{else}}<button type="button" data-open-dialog="make-admin-dialog">Make an admin</button>{{end}}</div>
+      <div><span>Disable or delete</span><span class="acts">{{if not .Off}}<form method="POST" action="{{$base}}/disable"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" data-confirm="Disable {{.Name}}? They are signed out everywhere.">Disable</button></form>{{end}}<button type="button" class="bad" data-open-dialog="delete-dialog">Delete</button></span></div>
+    </div>
+  </section>
 
-</div>
-
-{{if .GroupMemberships}}
-<div class="card" style="margin-top:14px">
-  <div class="card-head">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm14 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-    <h3>Groups</h3>
-  </div>
-  <div class="card-body tight">
-    <table class="table">
-      <tbody>
-      {{range .GroupMemberships}}
-      <tr>
-        <td style="width:26px">
-          <div style="width:20px;height:20px;border-radius:4px;background:{{if .IsMember}}var(--ac-bg){{else}}var(--bg-2){{end}};border:1px solid {{if .IsMember}}var(--ac-bd){{else}}var(--bd-0){{end}};display:flex;align-items:center;justify-content:center">
-            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="{{if .IsMember}}var(--ac){{else}}var(--tx-3){{end}}" stroke-width="1.8"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
-          </div>
-        </td>
-        <td style="font-weight:500">{{.Group.Name}}</td>
-        <td style="color:var(--tx-3);font-size:12px">{{if .Group.Description}}{{.Group.Description}}{{end}}</td>
-        <td style="width:100px;text-align:right">
-          {{if .IsMember}}
-          <form method="POST" action="{{$.AdminBase}}/users/{{$.User.ID}}/groups/{{.Group.ID}}/remove" style="display:inline">
-            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-            <button type="submit" class="btn btn-quiet btn-xs" style="color:var(--danger)">Remove</button>
-          </form>
-          {{else}}
-          <form method="POST" action="{{$.AdminBase}}/users/{{$.User.ID}}/groups/{{.Group.ID}}/add" style="display:inline">
-            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-            <button type="submit" class="btn btn-ghost btn-xs">Add</button>
-          </form>
-          {{end}}
-        </td>
-      </tr>
+  <section class="stage stack">
+    {{if .Slots}}
+    <h2 class="stage-title">Keys</h2>
+    <div class="key-cards" id="key-grid" data-csrf="{{.CSRFToken}}" data-url="{{.AdminBase}}/apps/key">
+      {{range .Slots}}
+      <button type="button" class="slot card-slot is-{{.State}} {{if .Used}}is-used{{end}}" data-app="{{.AppKey}}" data-user="{{$.User.ID}}" data-state="{{.State}}" data-name="{{$.Name}}, {{.App.Name}}" title="{{if .LastAt}}Last opened {{timeago (unixtime .LastAt)}}{{else}}Never opened{{end}}">{{template "app-icon" .App}}<span>{{.App.Name}}</span>{{if eq .State "open"}}<small>Everyone</small>{{end}}</button>
       {{end}}
-      </tbody>
-    </table>
-  </div>
-</div>
-{{end}}
-
-{{if .Passkeys}}
-<div class="card" style="margin-top:14px">
-  <div class="card-head">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM3 21v-1a5 5 0 0 1 5-5h2c.7 0 1.3.1 2 .3M19 13l-2 2 4 4-2 2-4-4-2 2v-4l4-4z"/></svg>
-    <h3>Passkeys</h3>
-  </div>
-  <div class="card-body tight">
-    <table class="table">
-      <thead><tr><th>Name</th><th>Registered</th></tr></thead>
-      <tbody>
-        {{range .Passkeys}}
-        <tr><td style="font-weight:500">{{.Name}}</td><td class="mono" style="color:var(--tx-2)">{{.CreatedAt}}</td></tr>
-        {{end}}
-      </tbody>
-    </table>
-  </div>
-</div>
-{{end}}
-
-<div class="card" style="margin-top:14px">
-  <div class="card-head">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9c0-4 4-6 8-6s8 2 8 6v1H4zM19 8v6M22 11h-6"/></svg>
-    <h3>Admin access</h3>
-    {{if .IsAdmin}}<span class="pill pill-ok" style="margin-left:auto"><span class="dot"></span>Has admin account</span>{{end}}
-  </div>
-  <div class="card-body">
-    {{if .IsAdmin}}
-    <p style="font-size:12.5px;color:var(--tx-2);margin:0">This user already has an admin account and can sign in to the admin panel using <b>{{.User.Email}}</b>.</p>
-    {{else}}
-    <div style="display:flex;align-items:flex-start;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-      <div style="flex:1;min-width:0">
-        <div style="font-size:12.5px;font-weight:600">Promote to admin</div>
-        <div style="font-size:11.5px;color:var(--tx-2)">Creates an admin account for <b>{{.User.Email}}</b>. They can sign in to the admin panel separately.</div>
-      </div>
-      <button class="btn btn-ghost btn-sm" data-open-dialog="make-admin-dialog">Promote</button>
     </div>
     {{end}}
-  </div>
+    <h2 class="stage-title">How {{.Name}} signs in</h2>
+    <div class="slot-row">
+      <div class="slot-box {{if .HasPassword}}on{{end}}"><b>Password</b><span>{{if .HasPassword}}Set{{else}}Not set{{end}}</span></div>
+      <div class="slot-box {{if .Passkeys}}on{{end}}"><b>Passkeys</b><span>{{if .Passkeys}}{{len .Passkeys}} added{{else}}None{{end}}</span></div>
+      <div class="slot-box {{if .User.TOTPEnabled}}on{{end}}"><b>Authenticator</b><span>{{if .User.TOTPEnabled}}{{.RecoveryCodes}} recovery codes left{{else}}Off{{end}}</span></div>
+      <div class="slot-box {{if .User.PasswordlessEnabled}}on{{end}}"><b>Email code</b><span>{{if .User.PasswordlessEnabled}}Enough on its own{{else if .User.TOTPEnabled}}Not used{{else}}After the password{{end}}</span></div>
+    </div>
+    {{if or .Passkeys .User.TOTPEnabled}}
+    <div class="todo">
+      {{range .Passkeys}}<form method="POST" action="{{$base}}/passkeys/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}} <span class="dim">passkey, added {{unixdate .CreatedAt}}</span></span><button type="submit" class="bad" data-confirm="Remove this passkey?">Remove</button></form>{{end}}
+      {{if .User.TOTPEnabled}}<form method="POST" action="{{$base}}/revoke-totp"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Authenticator app</span><button type="submit" class="bad" data-confirm="Remove the authenticator and its recovery codes?">Remove</button></form>{{end}}
+    </div>
+    {{end}}
+    <h2 class="stage-title">Signed in on</h2>
+    <div class="todo">
+      {{range .Sessions}}<form method="POST" action="{{$base}}/sessions/{{.ID}}/revoke"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Device}} <span class="dim">{{.IP}}{{if .IP}}, {{end}}{{timeago .LastSeen}}</span></span><button type="submit">Sign out</button></form>
+      {{else}}<div><span class="dim">Not signed in anywhere</span></div>{{end}}
+      {{if gt .Trusted 0}}<form method="POST" action="{{$base}}/forget-devices"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>{{.Trusted}} trusted {{if eq .Trusted 1}}device{{else}}devices{{end}} <span class="dim">skip the code</span></span><button type="submit">Forget</button></form>{{end}}
+      {{if .Sessions}}<form method="POST" action="{{$base}}/revoke-sessions"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Everywhere</span><button type="submit" data-confirm="Sign {{.Name}} out everywhere, and forget trusted devices and app tokens?">Sign out everywhere</button></form>{{end}}
+    </div>
+  </section>
 </div>
 
-<dialog id="make-admin-dialog" class="panel">
-  <div class="modal-head">
-    <h2>Promote to admin</h2>
-    <p>Set a password for the new admin account. The email will be <b>{{.User.Email}}</b>.</p>
-  </div>
-  <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/make-admin">
-    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-    <div class="modal-body">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <label class="field" style="margin-bottom:0">
-          <span class="field-label">Password</span>
-          <input class="input" type="password" name="password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password" placeholder="{{.PasswordMinLength}}+ characters">
-        </label>
-        <label class="field" style="margin-bottom:0">
-          <span class="field-label">Confirm password</span>
-          <input class="input" type="password" name="confirm" required autocomplete="new-password">
-        </label>
-      </div>
-    </div>
-    <div class="modal-foot">
-      <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
-      <button type="submit" class="btn btn-primary">Create admin account</button>
-    </div>
-  </form>
-</dialog>
+<dialog id="name-dialog"><div class="modal-head"><h2>Edit name</h2></div><form method="POST" action="{{$base}}/name"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Name</span><input class="input" name="display_name" value="{{.User.DisplayName}}" autocomplete="off"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></dialog>
 
-<div class="card" style="margin-top:14px;border-color:rgba(193,53,42,0.2)">
-  <div class="card-head">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L1 21h22zM12 9v5M12 18v.5"/></svg>
-    <h3 style="color:var(--danger)">Danger zone</h3>
-  </div>
-  <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
-    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-      <div style="flex:1;min-width:0">
-        <div style="font-size:12.5px;font-weight:600">{{if .User.Disabled}}Enable account{{else}}Disable account{{end}}</div>
-        <div style="font-size:11.5px;color:var(--tx-2)">{{if .User.Disabled}}User can sign in again. No data is lost.{{else}}User can no longer sign in. Sessions revoked. Reversible.{{end}}</div>
-      </div>
-      {{if .User.Disabled}}
-      <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/enable">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn btn-primary btn-sm">Enable</button>
-      </form>
-      {{else}}
-      <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/disable">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn btn-danger btn-sm">Disable</button>
-      </form>
-      {{end}}
-    </div>
-    <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-      <div style="flex:1;min-width:0">
-        <div style="font-size:12.5px;font-weight:600">Delete user</div>
-        <div style="font-size:11.5px;color:var(--tx-2)">Permanently removes the account, sessions, and credentials. Cannot be undone.</div>
-      </div>
-      <form method="POST" action="{{$.AdminBase}}/users/{{.User.ID}}/delete">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <button type="submit" class="btn btn-danger btn-sm" data-confirm="Delete {{.User.Email}}? This cannot be undone.">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></svg>
-          Delete
-        </button>
-      </form>
-    </div>
-  </div>
-</div>
+<dialog id="groups-dialog"><div class="modal-head"><h2>Groups</h2><p>Groups are sent to apps that use them.</p></div><div class="modal-body"><div class="todo">{{range .Groups}}<form method="POST" action="{{$base}}/groups/{{.ID}}/{{if .IsMember}}remove{{else}}add{{end}}"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}}</span><button type="submit" {{if .IsMember}}class="bad"{{end}}>{{if .IsMember}}Remove{{else}}Add{{end}}</button></form>{{end}}</div></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Close</button></div></dialog>
+
+<dialog id="password-dialog"><div class="modal-head"><h2>Set a password</h2><p>They are signed out everywhere and choose a new password at the next sign-in.</p></div><form method="POST" action="{{$base}}/password"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">New password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Set password</button></div></form></dialog>
+
+<dialog id="make-admin-dialog"><div class="modal-head"><h2>Make an admin</h2><p>This makes a separate admin account for {{.User.Email}} with its own password.</p></div><form method="POST" action="{{$base}}/make-admin"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label><label class="field"><span class="field-label">Password again</span><input class="input" type="password" name="confirm" required autocomplete="new-password"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Make an admin</button></div></form></dialog>
+
+<dialog id="delete-dialog"><div class="modal-head"><h2>Delete {{.Name}}?</h2><p>They lose every key, passkey and session right away. The log keeps the history. This cannot be undone.</p></div><form method="POST" action="{{$base}}/delete"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Type {{.User.Email}} to confirm</span><input class="input" name="confirm_email" required autocomplete="off" spellcheck="false"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Keep</button><button type="submit" class="btn btn-danger">Delete</button></div></form></dialog>
+{{template "key-dialog" .}}
 {{end}}

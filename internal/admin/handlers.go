@@ -308,6 +308,11 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/users/{id}/groups/{groupID}/add", h.PostAddUserToGroup)
 		r.Post("/users/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
 		r.Post("/users/{id}/ask-passkey", h.PostAskForPasskey)
+		r.Post("/users/{id}/name", h.PostUserName)
+		r.Post("/users/{id}/unlock", h.PostUserUnlock)
+		r.Post("/users/{id}/forget-devices", h.PostUserForgetDevices)
+		r.Post("/users/{id}/sessions/{session}/revoke", h.PostUserSessionRevoke)
+		r.Post("/users/{id}/passkeys/{passkey}/delete", h.PostUserPasskeyDelete)
 		r.Get("/apps", h.GetApps)
 		r.Post("/apps/edit", h.PostAppEdit)
 		r.Post("/apps/delete", h.PostAppDelete)
@@ -909,103 +914,12 @@ func eventCategory(event string) string {
 }
 
 func (h *Handlers) GetNewUser(w http.ResponseWriter, r *http.Request) {
-	h.render(w, r, "admin_user_new.html", nil)
+	h.renderNewUser(w, r, "")
 }
 
-func (h *Handlers) GetUsers(w http.ResponseWriter, r *http.Request) {
-	users, err := h.users.List(r.Context())
-	if err != nil {
-		http.Error(w, "DB error", http.StatusInternalServerError)
-		return
-	}
-	type UserRow struct {
-		queries.User
-		Sessions int
-		Passkeys int
-		LastSeen string
-		IsLocked bool
-		Initials string
-		Status   string
-	}
-	now := time.Now().Unix()
-	var rows []UserRow
-	for _, u := range users {
-		var sessions int
-		h.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM sessions WHERE user_id=? AND expires_at>?`, u.ID, now).Scan(&sessions)
-		var lockedUntil sql.NullInt64
-		h.db.QueryRowContext(r.Context(), `SELECT MAX(locked_until) FROM otp_lockouts WHERE user_id=?`, u.ID).Scan(&lockedUntil)
-		isLocked := lockedUntil.Valid && lockedUntil.Int64 > now
-
-		var passkeys int
-		h.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM passkeys WHERE user_id=?`, u.ID).Scan(&passkeys)
-
-		var lastSeenTs sql.NullInt64
-		h.db.QueryRowContext(r.Context(),
-			`SELECT MAX(created_at) FROM audit_log WHERE user_id=? AND event IN ('login.success','login.passkey','otp.verified','totp.verified')`,
-			u.ID).Scan(&lastSeenTs)
-		lastSeen := ""
-		if lastSeenTs.Valid && lastSeenTs.Int64 > 0 {
-			t := time.Unix(lastSeenTs.Int64, 0)
-			if time.Since(t) < 24*time.Hour {
-				lastSeen = t.Format("15:04")
-			} else if time.Since(t) < 7*24*time.Hour {
-				lastSeen = t.Format("Mon")
-			} else {
-				lastSeen = t.Format("Jan 2")
-			}
-		}
-
-		initials := strings.ToUpper(u.Email[:1])
-		if at := strings.Index(u.Email, "@"); at > 1 {
-			initials = strings.ToUpper(u.Email[:2])
-		}
-		status := "active"
-		if u.PendingApproval {
-			status = "pending"
-		} else if u.Disabled {
-			status = "disabled"
-		} else if isLocked {
-			status = "locked"
-		}
-		rows = append(rows, UserRow{User: u, Sessions: sessions, Passkeys: passkeys, LastSeen: lastSeen, IsLocked: isLocked, Initials: initials, Status: status})
-	}
-	active := 0
-	locked := 0
-	disabled := 0
-	pending := 0
-	no2fa := 0
-	var pendingRows []UserRow
-	var normalRows []UserRow
-	for _, row := range rows {
-		switch row.Status {
-		case "active":
-			active++
-		case "locked":
-			locked++
-		case "disabled":
-			disabled++
-		case "pending":
-			pending++
-		}
-		if !row.TOTPEnabled && row.Passkeys == 0 {
-			no2fa++
-		}
-		if row.Status == "pending" {
-			pendingRows = append(pendingRows, row)
-		} else {
-			normalRows = append(normalRows, row)
-		}
-	}
-	h.render(w, r, "admin_users.html", map[string]interface{}{
-		"Users":        normalRows,
-		"PendingUsers": pendingRows,
-		"Total":        len(normalRows),
-		"Active":       active,
-		"Locked":       locked,
-		"Disabled":     disabled,
-		"Pending":      pending,
-		"No2FA":        no2fa,
-	})
+func (h *Handlers) renderNewUser(w http.ResponseWriter, r *http.Request, errMsg string) {
+	policies, _ := h.policies.List(r.Context())
+	h.render(w, r, "admin_user_new.html", map[string]interface{}{"Policies": policies, "Error": errMsg})
 }
 
 func (h *Handlers) PostCreateUser(w http.ResponseWriter, r *http.Request) {
@@ -1020,13 +934,13 @@ func (h *Handlers) PostCreateUser(w http.ResponseWriter, r *http.Request) {
 	if !passwordless {
 		password := r.FormValue("password")
 		if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-			h.render(w, r, "admin_user_new.html", map[string]interface{}{"Error": err.Error()})
+			h.renderNewUser(w, r, err.Error())
 			return
 		}
 		var err error
 		hash, err = auth.HashPassword(password)
 		if err != nil {
-			h.render(w, r, "admin_user_new.html", map[string]interface{}{"Error": err.Error()})
+			h.renderNewUser(w, r, err.Error())
 			return
 		}
 	}
@@ -1034,89 +948,22 @@ func (h *Handlers) PostCreateUser(w http.ResponseWriter, r *http.Request) {
 	adminID := h.adminIDFromRequest(r)
 	id, err := h.users.Create(r.Context(), email, hash, !passwordless)
 	if err != nil {
-		h.render(w, r, "admin_user_new.html", map[string]interface{}{"Error": "Could not create user: " + err.Error()})
+		h.renderNewUser(w, r, "Could not create user: "+err.Error())
 		return
 	}
 	if passwordless {
 		h.users.SetPasswordless(r.Context(), id, true)
 	}
+	if name := strings.TrimSpace(r.FormValue("display_name")); name != "" {
+		h.users.SetDisplayName(r.Context(), id, name)
+	}
+	for _, policyID := range r.Form["policy_ids"] {
+		if pol, err := h.policies.GetByID(r.Context(), policyID); err == nil && pol != nil {
+			h.policies.AddMember(r.Context(), pol.ID, id)
+		}
+	}
 	h.auditLog.Log(r.Context(), audit.EventUserCreated, id, adminID, r.RemoteAddr, email)
-	http.Redirect(w, r, h.adminBase+"/users", http.StatusFound)
-}
-
-func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	user, err := h.users.GetByID(r.Context(), id)
-	if err != nil || user == nil {
-		http.NotFound(w, r)
-		return
-	}
-	passkeys, _ := h.passkeys.ListCredentials(r.Context(), id)
-	recoveryCodes, _ := h.totp.RecoveryCodeCount(r.Context(), id)
-
-	now := time.Now().Unix()
-	var sessions int
-	h.db.QueryRowContext(r.Context(), `SELECT COUNT(*) FROM sessions WHERE user_id=? AND expires_at>?`, id, now).Scan(&sessions)
-	var lockedUntil sql.NullInt64
-	h.db.QueryRowContext(r.Context(), `SELECT MAX(locked_until) FROM otp_lockouts WHERE user_id=?`, id).Scan(&lockedUntil)
-	isLocked := lockedUntil.Valid && lockedUntil.Int64 > now
-
-	initials := strings.ToUpper(user.Email[:1])
-	if at := strings.Index(user.Email, "@"); at > 1 {
-		initials = strings.ToUpper(user.Email[:2])
-	}
-
-	type UserDetail struct {
-		*queries.User
-		Initials string
-		Sessions int
-		Locked   bool
-		LastSeen string
-	}
-
-	userGroups, _ := h.groups.GetUserGroups(r.Context(), id)
-	allGroups, _ := h.groups.List(r.Context())
-	userGroupSet := map[string]bool{}
-	for _, g := range userGroups {
-		userGroupSet[g] = true
-	}
-	type GroupMembership struct {
-		queries.Group
-		IsMember bool
-	}
-	var groupMemberships []GroupMembership
-	for _, g := range allGroups {
-		groupMemberships = append(groupMemberships, GroupMembership{Group: g, IsMember: userGroupSet[g.Name]})
-	}
-
-	existingAdmin, _ := h.admins.GetByEmail(r.Context(), user.Email)
-
-	errMessages := map[string]string{
-		"admin_missing":  "Password is required.",
-		"admin_mismatch": "Passwords do not match.",
-		"admin_exists":   "An admin account with this email already exists.",
-		"admin_server":   "Server error. Please try again.",
-		"passkey_failed": "The email could not be sent. Check the email settings.",
-		"reset_failed":   "The password reset email could not be sent. Check the email settings.",
-		"weak_password":  fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(r.Context()).MinLength),
-	}
-	successMessages := map[string]string{
-		"reset_sent":     "Password reset email sent.",
-		"passkey_asked":  "Email sent asking for a passkey.",
-		"admin_promoted": "Admin account created. The user can now sign in to the admin panel.",
-	}
-	errMsg := errMessages[r.URL.Query().Get("err")]
-	successMsg := successMessages[r.URL.Query().Get("success")]
-
-	h.render(w, r, "admin_user_detail.html", map[string]interface{}{
-		"User":             UserDetail{User: user, Initials: initials, Sessions: sessions, Locked: isLocked, LastSeen: ""},
-		"Passkeys":         passkeys,
-		"RecoveryCodes":    recoveryCodes,
-		"GroupMemberships": groupMemberships,
-		"IsAdmin":          existingAdmin != nil,
-		"Error":            errMsg,
-		"Success":          successMsg,
-	})
+	http.Redirect(w, r, h.adminBase+"/users?ok=created", http.StatusFound)
 }
 
 func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
@@ -1144,7 +991,7 @@ func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
 	h.sessions.RevokeAll(r.Context(), id)
 	h.trustedDevices.RevokeAll(r.Context(), id)
 	h.revokeOIDCTokens(r.Context(), id)
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users/"+id+"?success=password", http.StatusFound)
 }
 
 func (h *Handlers) PostSendReset(w http.ResponseWriter, r *http.Request) {
@@ -1185,7 +1032,7 @@ func (h *Handlers) PostDisableUser(w http.ResponseWriter, r *http.Request) {
 	h.revokeOIDCTokens(r.Context(), id)
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventUserDisabled, id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostEnableUser(w http.ResponseWriter, r *http.Request) {
@@ -1197,7 +1044,7 @@ func (h *Handlers) PostEnableUser(w http.ResponseWriter, r *http.Request) {
 	h.users.SetDisabled(r.Context(), id, false)
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventUserEnabled, id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostDeleteUser(w http.ResponseWriter, r *http.Request) {
@@ -1206,12 +1053,21 @@ func (h *Handlers) PostDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
+	user, err := h.users.GetByID(r.Context(), id)
+	if err != nil || user == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !strings.EqualFold(strings.TrimSpace(r.FormValue("confirm_email")), user.Email) {
+		http.Redirect(w, r, h.adminBase+"/users/"+id+"?err=delete_email", http.StatusSeeOther)
+		return
+	}
 	adminID := h.adminIDFromRequest(r)
 	h.sessions.RevokeAll(r.Context(), id)
 	h.trustedDevices.RevokeAll(r.Context(), id)
 	h.users.Delete(r.Context(), id)
 	h.auditLog.Log(r.Context(), audit.EventUserDeleted, id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users?ok=deleted", http.StatusFound)
 }
 
 func (h *Handlers) PostApproveUser(w http.ResponseWriter, r *http.Request) {
@@ -1223,7 +1079,7 @@ func (h *Handlers) PostApproveUser(w http.ResponseWriter, r *http.Request) {
 	adminID := h.adminIDFromRequest(r)
 	h.users.Approve(r.Context(), id)
 	h.auditLog.Log(r.Context(), "user.approved", id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users?ok=approved", http.StatusFound)
 }
 
 func (h *Handlers) PostRejectUser(w http.ResponseWriter, r *http.Request) {

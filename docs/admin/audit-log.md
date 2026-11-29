@@ -99,6 +99,9 @@ Set a retention period in **Settings - Audit log**. Events older than the config
 | `webhook.toggled` | info | Webhook turned on or off |
 | `webhook.tested` | info | Test message sent |
 | `webhook.deleted` | warn | Webhook deleted |
+| `user.renamed` | info | Name changed by an admin |
+| `user.unlocked` | info | Lock after wrong codes removed |
+| `user.devices_forgotten` | info | Trusted devices forgotten |
 | `user.passwordless_changed` | info | Passwordless sign-in turned on or off |
 | `user.created` | ok | New user account created |
 | `user.disabled` | warn | Account disabled |

@@ -72,7 +72,7 @@ func TestAdminCreateUserStoresHashedPassword(t *testing.T) {
 		"email":    {"new@example.com"},
 		"password": {admUsersLongPassword},
 	}, cookie)
-	if rec.Code != http.StatusFound || adminLocation(rec) != "/users" {
+	if rec.Code != http.StatusFound || adminLocation(rec) != "/users?ok=created" {
 		t.Fatalf("create user: status %d location %q", rec.Code, adminLocation(rec))
 	}
 
@@ -220,7 +220,7 @@ func TestAdminDeleteUserRemovesRow(t *testing.T) {
 	cookie := a.signIn(t)
 	id := a.addUser(t, "gone@example.com")
 
-	if rec := a.postForm("/users/"+id+"/delete", nil, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/users/"+id+"/delete", url.Values{"confirm_email": {"GONE@example.com"}}, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("delete: status %d", rec.Code)
 	}
 	if n := admUsersCountByEmail(t, a, "gone@example.com"); n != 0 {

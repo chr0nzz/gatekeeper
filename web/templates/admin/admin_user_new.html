@@ -1,54 +1,35 @@
 {{template "admin_base" .}}
-{{define "title"}}New user - GateKeeper Admin{{end}}
-{{define "crumbs"}}<span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <a href="{{$.AdminBase}}/users">Users</a> <span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <b>New user</b>{{end}}
+{{define "title"}}Add a person - GateKeeper Admin{{end}}
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>New user</h1>
-    <p class="sub">Create an account with a password or email-code-only sign in.</p>
-  </div>
-</div>
-{{if .Error}}<div class="alert alert-err" style="margin-bottom:14px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-4 6 8 8m0-8-8 8"/></svg><div><b>{{.Error}}</b></div></div>{{end}}
-<div class="card" style="max-width:600px">
-  <div class="card-body">
-    <form method="POST" action="{{$.AdminBase}}/users">
+<div class="split">
+  <section class="hero">
+    <div class="kicker"><a href="{{$.AdminBase}}/users" aria-label="Back to people"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>People</div>
+    <h1>Add a<br><span>person.</span></h1>
+    <p class="lede">They can sign in as soon as you add them. To let someone choose their own password, send an invite instead.</p>
+    {{template "flash" .}}
+    <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/invites#new-invite-dialog">Send an invite</a></div>
+  </section>
+  <section class="stage">
+    <form method="POST" action="{{$.AdminBase}}/users" class="form">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <label class="field">
-        <span class="field-label">Email address</span>
-        <input class="input" type="email" name="email" required autofocus autocomplete="off" placeholder="person@company.com">
-        <span class="field-hint">Must match the allowed email domains setting if configured.</span>
-      </label>
-      <label class="field">
-        <span class="field-label">Sign-in method</span>
+      <label class="field"><span class="field-label">Email</span><input class="input" type="email" name="email" required autofocus autocomplete="off" placeholder="person@example.com"></label>
+      <label class="field"><span class="field-label">Name, optional</span><input class="input" type="text" name="display_name" autocomplete="off"></label>
+      <div class="field">
+        <span class="field-label">How they sign in</span>
         <div class="seg" style="margin:0">
-          <button type="button" class="on" data-user-method="password">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:5px"><path d="M6 10V8a6 6 0 0 1 12 0v2M5 10h14v11H5z"/></svg>
-            Email + Password
-          </button>
-          <button type="button" data-user-method="passwordless">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="margin-right:5px"><path d="M3 6h18v12H3zM3 6l9 7 9-7"/></svg>
-            Email Only
-          </button>
+          <button type="button" class="on" data-user-method="password">Password</button>
+          <button type="button" data-user-method="passwordless">Email code only</button>
         </div>
         <input type="hidden" name="passwordless" id="method-input" value="0">
-        <span class="field-hint" id="method-hint">User signs in with password and a second factor.</span>
-      </label>
+        <span class="field-hint" id="method-hint">They sign in with a password and a second step.</span>
+      </div>
       <div id="pw-section">
-        <label class="field">
-          <span class="field-label">Temporary password <span style="color:var(--tx-3);font-weight:400">({{.PasswordMinLength}}+ characters)</span></span>
-          <input class="input" type="password" name="password" id="pw-input" minlength="{{.PasswordMinLength}}" autocomplete="new-password" placeholder="••••••••••••">
-          <span class="field-hint">The user should change this on first sign-in.</span>
-        </label>
+        <label class="field"><span class="field-label">First password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" id="pw-input" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"><span class="field-hint">They choose a new one at the first sign-in.</span></label>
       </div>
-      <div style="display:flex;gap:8px;margin-top:18px">
-        <button type="submit" class="btn btn-primary">
-          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-          Create user
-        </button>
-        <a href="{{$.AdminBase}}/users" class="btn btn-quiet">Cancel</a>
-      </div>
+      {{if .Policies}}<div class="field"><span class="field-label">Give them keys from</span><div class="checks">{{range .Policies}}<label><input type="checkbox" name="policy_ids" value="{{.ID}}"> {{.Name}}</label>{{end}}</div></div>{{end}}
+      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Add person</button><a href="{{$.AdminBase}}/users" class="btn btn-ghost btn-lg">Cancel</a></div>
     </form>
-  </div>
+  </section>
 </div>
 <script nonce="__CSP_NONCE__">
 function setMethod(btn, method) {
@@ -56,20 +37,9 @@ function setMethod(btn, method) {
   btn.classList.add('on');
   var pl = method === 'passwordless';
   document.getElementById('method-input').value = pl ? '1' : '0';
-  var section = document.getElementById('pw-section');
-  var pwInput = document.getElementById('pw-input');
-  if (pl) {
-    section.style.display = 'none';
-    pwInput.removeAttribute('required');
-  } else {
-    section.style.display = '';
-    pwInput.setAttribute('required', '');
-  }
-  var hints = {
-    password: 'User signs in with password and a second factor.',
-    passwordless: 'User signs in with an email code only. No password required.'
-  };
-  document.getElementById('method-hint').textContent = hints[method] || '';
+  document.getElementById('pw-section').style.display = pl ? 'none' : '';
+  document.getElementById('pw-input').required = !pl;
+  document.getElementById('method-hint').textContent = pl ? 'They sign in with a code sent by email.' : 'They sign in with a password and a second step.';
 }
 </script>
 {{end}}

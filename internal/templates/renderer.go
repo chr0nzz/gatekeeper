@@ -37,6 +37,15 @@ var funcMap = template.FuncMap{
 			return fmt.Sprintf("%dd ago", days)
 		}
 	},
+	"dict": func(pairs ...interface{}) map[string]interface{} {
+		out := map[string]interface{}{}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			if key, ok := pairs[i].(string); ok {
+				out[key] = pairs[i+1]
+			}
+		}
+		return out
+	},
 	"hue": func(name string) int {
 		sum := fnv.New32a()
 		sum.Write([]byte(name))
