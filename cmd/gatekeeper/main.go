@@ -269,7 +269,7 @@ func main() {
 				return
 			}
 			w.Header().Set("Content-Type", "application/manifest+json")
-			w.Header().Set("Cache-Control", "public, max-age=86400")
+			w.Header().Set("Cache-Control", "no-cache")
 			w.Write([]byte(strings.Replace(string(data), `"start_url": "/"`, `"start_url": "`+base+`/"`, 1)))
 		}
 	}

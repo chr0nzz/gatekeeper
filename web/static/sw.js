@@ -3,10 +3,9 @@ const PRECACHE = [
   '/static/css/main.css',
   '/static/fonts/schibsted-grotesk-latin-wght-normal.woff2',
   '/static/js/theme.js',
-  '/static/favicon.svg',
-  '/static/manifest.json',
-  '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png'
+  '/static/favicon.svg?v=2',
+  '/static/icons/icon-192.png?v=2',
+  '/static/icons/icon-512.png?v=2'
 ];
 
 self.addEventListener('install', e => {
