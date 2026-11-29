@@ -33,4 +33,8 @@ Use **Test** to send a message now, **Change** to edit, and **Turn off** to paus
 
 The event names are in the [log](/admin/audit-log).
 
-GateKeeper does not send to private or local addresses.
+## On your own network
+
+GateKeeper does not send to private addresses, so that someone who gets into the admin panel cannot use it to look around your network.
+
+For **Your own ntfy** and **JSON**, tick **It is on my own network** to allow private and Tailscale addresses for that notification. The machine GateKeeper runs on and link-local addresses stay blocked, and redirects are not followed.

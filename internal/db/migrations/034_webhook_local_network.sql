@@ -1,0 +1,1 @@
+ALTER TABLE webhooks ADD COLUMN local_network INTEGER NOT NULL DEFAULT 0;

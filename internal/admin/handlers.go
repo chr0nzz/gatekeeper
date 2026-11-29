@@ -2200,12 +2200,13 @@ func (h *Handlers) PostCreateWebhook(w http.ResponseWriter, r *http.Request) {
 		Password: strings.TrimSpace(r.FormValue("password")),
 		Topic:    strings.TrimSpace(r.FormValue("topic")),
 		Events:   r.FormValue("events"),
+		Local:    webhookLocal(whType, r.FormValue("local_network")),
 	}
 	if wh.Events == "" {
 		wh.Events = "all"
 	}
 	h.webhooks.CreateWebhook(r.Context(), wh)
-	h.auditLog.Log(r.Context(), "webhook.created", "", h.adminIDFromRequest(r), r.RemoteAddr, wh.Name)
+	h.auditLog.Log(r.Context(), "webhook.created", "", h.adminIDFromRequest(r), r.RemoteAddr, webhookDetail(wh))
 	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
 }
 
@@ -2236,9 +2237,10 @@ func (h *Handlers) PostEditWebhook(w http.ResponseWriter, r *http.Request) {
 		Password: strings.TrimSpace(r.FormValue("password")),
 		Topic:    strings.TrimSpace(r.FormValue("topic")),
 		Events:   events,
+		Local:    webhookLocal(editType, r.FormValue("local_network")),
 	}
 	h.webhooks.UpdateWebhook(r.Context(), wh)
-	h.auditLog.Log(r.Context(), "webhook.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, wh.Name)
+	h.auditLog.Log(r.Context(), "webhook.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, webhookDetail(wh))
 	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
 }
 

@@ -22,6 +22,7 @@ type Webhook struct {
 	Password  string
 	Topic     string
 	Events    string
+	Local     bool
 	CreatedAt int64
 }
 
@@ -51,7 +52,7 @@ func NewWebhookStore(db *sql.DB) *WebhookStore {
 
 // ListWebhooks returns all webhooks ordered by created_at.
 func (s *WebhookStore) ListWebhooks(ctx context.Context) ([]Webhook, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,name,type,enabled,url,token,chat_id,username,password,topic,events,created_at FROM webhooks ORDER BY created_at`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,name,type,enabled,url,token,chat_id,username,password,topic,events,local_network,created_at FROM webhooks ORDER BY created_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +61,7 @@ func (s *WebhookStore) ListWebhooks(ctx context.Context) ([]Webhook, error) {
 	for rows.Next() {
 		var w Webhook
 		var enabled int
-		rows.Scan(&w.ID, &w.Name, &w.Type, &enabled, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events, &w.CreatedAt)
+		rows.Scan(&w.ID, &w.Name, &w.Type, &enabled, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events, &w.Local, &w.CreatedAt)
 		w.Enabled = enabled == 1
 		out = append(out, w)
 	}
@@ -71,8 +72,8 @@ func (s *WebhookStore) ListWebhooks(ctx context.Context) ([]Webhook, error) {
 func (s *WebhookStore) GetWebhook(ctx context.Context, id string) (*Webhook, error) {
 	var w Webhook
 	var enabled int
-	err := s.db.QueryRowContext(ctx, `SELECT id,name,type,enabled,url,token,chat_id,username,password,topic,events,created_at FROM webhooks WHERE id=?`, id).
-		Scan(&w.ID, &w.Name, &w.Type, &enabled, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events, &w.CreatedAt)
+	err := s.db.QueryRowContext(ctx, `SELECT id,name,type,enabled,url,token,chat_id,username,password,topic,events,local_network,created_at FROM webhooks WHERE id=?`, id).
+		Scan(&w.ID, &w.Name, &w.Type, &enabled, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events, &w.Local, &w.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -83,8 +84,8 @@ func (s *WebhookStore) GetWebhook(ctx context.Context, id string) (*Webhook, err
 // CreateWebhook inserts a new webhook.
 func (s *WebhookStore) CreateWebhook(ctx context.Context, w Webhook) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO webhooks (id,name,type,enabled,url,token,chat_id,username,password,topic,events,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-		uuid.New().String(), w.Name, w.Type, 1, w.URL, w.Token, w.ChatID, w.Username, w.Password, w.Topic, w.Events, time.Now().Unix(),
+		`INSERT INTO webhooks (id,name,type,enabled,url,token,chat_id,username,password,topic,events,local_network,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		uuid.New().String(), w.Name, w.Type, 1, w.URL, w.Token, w.ChatID, w.Username, w.Password, w.Topic, w.Events, w.Local, time.Now().Unix(),
 	)
 	return err
 }
@@ -92,8 +93,8 @@ func (s *WebhookStore) CreateWebhook(ctx context.Context, w Webhook) error {
 // UpdateWebhook updates a webhook by ID.
 func (s *WebhookStore) UpdateWebhook(ctx context.Context, w Webhook) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE webhooks SET name=?,type=?,url=?,token=?,chat_id=?,username=?,password=?,topic=?,events=? WHERE id=?`,
-		w.Name, w.Type, w.URL, w.Token, w.ChatID, w.Username, w.Password, w.Topic, w.Events, w.ID,
+		`UPDATE webhooks SET name=?,type=?,url=?,token=?,chat_id=?,username=?,password=?,topic=?,events=?,local_network=? WHERE id=?`,
+		w.Name, w.Type, w.URL, w.Token, w.ChatID, w.Username, w.Password, w.Topic, w.Events, w.Local, w.ID,
 	)
 	return err
 }
@@ -116,7 +117,7 @@ func (s *WebhookStore) DeleteWebhook(ctx context.Context, id string) error {
 
 // ListEnabledForEvent returns enabled webhooks that subscribe to the given event.
 func (s *WebhookStore) ListEnabledForEvent(ctx context.Context, event string) ([]Webhook, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id,name,type,url,token,chat_id,username,password,topic,events FROM webhooks WHERE enabled=1`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id,name,type,url,token,chat_id,username,password,topic,events,local_network FROM webhooks WHERE enabled=1`)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +125,7 @@ func (s *WebhookStore) ListEnabledForEvent(ctx context.Context, event string) ([
 	var out []Webhook
 	for rows.Next() {
 		var w Webhook
-		rows.Scan(&w.ID, &w.Name, &w.Type, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events)
+		rows.Scan(&w.ID, &w.Name, &w.Type, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events, &w.Local)
 		w.Enabled = true
 		if w.Events == "all" || eventMatches(w.Events, event) {
 			out = append(out, w)

@@ -75,3 +75,33 @@ func TestClientRefusesLoopbackConnection(t *testing.T) {
 		t.Logf("blocked with: %v", err)
 	}
 }
+
+func TestLocalAddresses(t *testing.T) {
+	for _, ip := range []string{"10.1.2.3", "192.168.1.1", "172.16.0.1", "100.64.0.15", "fd7a:115c:a1e0::1", "1.1.1.1"} {
+		if IsBlockedLocalIP(net.ParseIP(ip)) {
+			t.Errorf("IsBlockedLocalIP(%s) = true, want false", ip)
+		}
+	}
+	for _, ip := range []string{"127.0.0.1", "::1", "::ffff:127.0.0.1", "0.0.0.0", "169.254.169.254", "::ffff:169.254.169.254", "fe80::1", "224.0.0.1", "100.100.100.100", "100.100.100.200", "fd00:ec2::254"} {
+		if !IsBlockedLocalIP(net.ParseIP(ip)) {
+			t.Errorf("IsBlockedLocalIP(%s) = false, want true", ip)
+		}
+	}
+	if !IsBlockedLocalIP(nil) {
+		t.Error("IsBlockedLocalIP(nil) = false, want true")
+	}
+	own, _ := net.InterfaceAddrs()
+	for _, a := range own {
+		n, ok := a.(*net.IPNet)
+		if ok && IsBlockedIP(n.IP) && !IsBlockedLocalIP(n.IP) {
+			t.Errorf("own address %s can be reached", n.IP)
+		}
+	}
+}
+
+func TestLocalClientDoesNotFollowRedirects(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "http://192.168.1.1/", nil)
+	if err := LocalClient(time.Second).CheckRedirect(req, nil); err != http.ErrUseLastResponse {
+		t.Errorf("CheckRedirect = %v", err)
+	}
+}

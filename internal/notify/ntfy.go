@@ -5,12 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
-
-	"github.com/chr0nzz/gatekeeper/internal/httpguard"
 )
 
-func sendNtfy(baseURL, topic, username, password, event, msg string) error {
+func sendNtfy(baseURL, topic, username, password, event, msg string, local bool) error {
 	if topic == "" {
 		return fmt.Errorf("ntfy topic is required")
 	}
@@ -25,7 +22,7 @@ func sendNtfy(baseURL, topic, username, password, event, msg string) error {
 	if username != "" && password != "" {
 		req.SetBasicAuth(username, password)
 	}
-	resp, err := httpguard.Client(15 * time.Second).Do(req)
+	resp, err := client(local).Do(req)
 	if err != nil {
 		return err
 	}

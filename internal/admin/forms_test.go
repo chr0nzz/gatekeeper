@@ -72,3 +72,42 @@ func TestFormErrorsKeepWhatWasTyped(t *testing.T) {
 		}
 	}
 }
+
+func TestWebhookOwnNetwork(t *testing.T) {
+	a := newAdminHarness(t)
+	cookie := a.signIn(t)
+	ctx := context.Background()
+	for kind, want := range map[string]bool{"ntfy_self": true, "generic": true, "discord": false, "slack": false, "email": false} {
+		a.db.Exec(`DELETE FROM webhooks`)
+		a.postForm("/webhooks", url.Values{"name": {"n"}, "type": {kind}, "url": {"https://192.168.1.1"}, "topic": {"t"}, "local_network": {"1"}}, cookie)
+		hooks, _ := a.h.webhooks.ListWebhooks(ctx)
+		if len(hooks) != 1 || hooks[0].Local != want {
+			t.Fatalf("%s: %+v", kind, hooks)
+		}
+		enabled, _ := a.h.webhooks.ListEnabledForEvent(ctx, "login.failure")
+		if len(enabled) != 1 || enabled[0].Local != want {
+			t.Errorf("%s when sending: %+v", kind, enabled)
+		}
+	}
+	a.db.Exec(`DELETE FROM webhooks`)
+	a.postForm("/webhooks", url.Values{"name": {"n"}, "type": {"ntfy_self"}, "url": {"http://127.0.0.1:9"}, "topic": {"t"}}, cookie)
+	hooks, _ := a.h.webhooks.ListWebhooks(ctx)
+	path := "/webhooks/" + hooks[0].ID
+	if hooks[0].Local {
+		t.Error("it is allowed without the tick")
+	}
+	if body := a.postForm(path+"/test", nil, cookie).Body.String(); !strings.Contains(body, "It is on my own network") {
+		t.Error("the test does not say what to tick")
+	}
+	a.postForm(path+"/edit", url.Values{"name": {"n"}, "type": {"ntfy_self"}, "url": {"http://127.0.0.1:9"}, "topic": {"t"}, "local_network": {"1"}}, cookie)
+	if body := a.get(path, cookie).Body.String(); !strings.Contains(body, `name="local_network" value="1" checked`) {
+		t.Error("the tick is not shown")
+	}
+	if body := a.postForm(path+"/test", nil, cookie).Body.String(); !strings.Contains(body, "not permitted") {
+		t.Error("the machine itself can be reached")
+	}
+	a.postForm(path+"/edit", url.Values{"name": {"n"}, "type": {"ntfy_self"}, "url": {"http://127.0.0.1:9"}, "topic": {"t"}}, cookie)
+	if wh, _ := a.h.webhooks.GetWebhook(ctx, hooks[0].ID); wh.Local {
+		t.Error("the tick cannot be taken off")
+	}
+}

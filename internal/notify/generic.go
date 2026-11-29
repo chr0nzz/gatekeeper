@@ -2,7 +2,7 @@ package notify
 
 import "time"
 
-func sendGeneric(url, event, userID, ip, detail string) error {
+func sendGeneric(url, event, userID, ip, detail string, local bool) error {
 	payload := map[string]interface{}{
 		"event":     event,
 		"user_id":   userID,
@@ -11,5 +11,5 @@ func sendGeneric(url, event, userID, ip, detail string) error {
 		"timestamp": time.Now().Unix(),
 		"source":    "gatekeeper",
 	}
-	return postJSON(url, payload)
+	return postJSON(client(local), url, payload)
 }

@@ -51,8 +51,52 @@ func IsBlockedIP(ip net.IP) bool {
 	return false
 }
 
+// metadataIPs answer on private ranges with credentials for the machine they run beside.
+var metadataIPs = []net.IP{
+	net.ParseIP("100.100.100.100"),
+	net.ParseIP("100.100.100.200"),
+	net.ParseIP("fd00:ec2::254"),
+}
+
+// IsBlockedLocalIP reports whether an address must not be reached even on the operator's own network.
+func IsBlockedLocalIP(ip net.IP) bool {
+	if !IsBlockedIP(ip) {
+		return false
+	}
+	if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() ||
+		ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() || ip.IsMulticast() {
+		return true
+	}
+	for _, m := range metadataIPs {
+		if m.Equal(ip) {
+			return true
+		}
+	}
+	own, err := net.InterfaceAddrs()
+	if err != nil {
+		return true
+	}
+	for _, a := range own {
+		if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
+			return true
+		}
+	}
+	return false
+}
+
 // Client returns an HTTP client that blocks connections to internal addresses.
 func Client(timeout time.Duration) *http.Client {
+	return guarded(timeout, IsBlockedIP)
+}
+
+// LocalClient returns an HTTP client that may reach the operator's own network, and does not follow redirects.
+func LocalClient(timeout time.Duration) *http.Client {
+	c := guarded(timeout, IsBlockedLocalIP)
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return c
+}
+
+func guarded(timeout time.Duration, blocked func(net.IP) bool) *http.Client {
 	dialer := &net.Dialer{
 		Timeout: 10 * time.Second,
 		Control: func(network, address string, _ syscall.RawConn) error {
@@ -60,7 +104,7 @@ func Client(timeout time.Duration) *http.Client {
 			if err != nil {
 				return ErrBlockedAddress
 			}
-			if IsBlockedIP(net.ParseIP(host)) {
+			if blocked(net.ParseIP(host)) {
 				return ErrBlockedAddress
 			}
 			return nil

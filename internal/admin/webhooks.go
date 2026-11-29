@@ -1,8 +1,11 @@
 package admin
 
 import (
+	"errors"
 	"net/http"
 
+	"github.com/chr0nzz/gatekeeper/internal/db/queries"
+	"github.com/chr0nzz/gatekeeper/internal/httpguard"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -52,6 +55,17 @@ var webhookTypes = []webhookType{
 	{"email", "Email"},
 }
 
+func webhookLocal(kind, value string) bool {
+	return value == "1" && (kind == "ntfy_self" || kind == "generic")
+}
+
+func webhookDetail(wh queries.Webhook) string {
+	if wh.Local {
+		return wh.Name + ", on my own network"
+	}
+	return wh.Name
+}
+
 func (h *Handlers) renderWebhooks(w http.ResponseWriter, r *http.Request, errMsg, okMsg string) {
 	hooks, _ := h.webhooks.ListWebhooks(r.Context())
 	names := map[string]string{}
@@ -82,7 +96,12 @@ func (h *Handlers) PostTestWebhook(w http.ResponseWriter, r *http.Request) {
 	err := h.notifier.SendTest(r.Context(), id)
 	h.auditLog.Log(r.Context(), "webhook.tested", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	if err != nil {
-		h.renderWebhooks(w, r, "The test was not sent: "+err.Error(), "")
+		msg := "The test was not sent: " + err.Error()
+		wh, _ := h.webhooks.GetWebhook(r.Context(), id)
+		if errors.Is(err, httpguard.ErrBlockedAddress) && wh != nil && !wh.Local && webhookLocal(wh.Type, "1") {
+			msg = "The test was not sent. The address is on a private network. Choose Change and tick It is on my own network."
+		}
+		h.renderWebhooks(w, r, msg, "")
 		return
 	}
 	h.renderWebhooks(w, r, "", "Test sent.")

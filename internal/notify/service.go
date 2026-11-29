@@ -58,11 +58,11 @@ func (s *Service) send(ctx context.Context, wh queries.Webhook, event, userID, i
 	case "telegram":
 		sendErr = sendTelegram(wh.Token, wh.ChatID, msg)
 	case "ntfy":
-		sendErr = sendNtfy("https://ntfy.sh", wh.Topic, "", "", event, msg)
+		sendErr = sendNtfy("https://ntfy.sh", wh.Topic, "", "", event, msg, false)
 	case "ntfy_self":
-		sendErr = sendNtfy(wh.URL, wh.Topic, wh.Username, wh.Password, event, msg)
+		sendErr = sendNtfy(wh.URL, wh.Topic, wh.Username, wh.Password, event, msg, wh.Local)
 	case "generic":
-		sendErr = sendGeneric(wh.URL, event, userID, ip, detail)
+		sendErr = sendGeneric(wh.URL, event, userID, ip, detail, wh.Local)
 	case "email":
 		sendErr = s.sendEmail(wh.URL, event, msg)
 	default:
@@ -101,11 +101,11 @@ func (s *Service) SendTest(ctx context.Context, webhookID string) error {
 	case "telegram":
 		return sendTelegram(wh.Token, wh.ChatID, msg)
 	case "ntfy":
-		return sendNtfy("https://ntfy.sh", wh.Topic, "", "", "test.ping", msg)
+		return sendNtfy("https://ntfy.sh", wh.Topic, "", "", "test.ping", msg, false)
 	case "ntfy_self":
-		return sendNtfy(wh.URL, wh.Topic, wh.Username, wh.Password, "test.ping", msg)
+		return sendNtfy(wh.URL, wh.Topic, wh.Username, wh.Password, "test.ping", msg, wh.Local)
 	case "generic":
-		return sendGeneric(wh.URL, "test.ping", "", "", "GateKeeper test notification")
+		return sendGeneric(wh.URL, "test.ping", "", "", "GateKeeper test notification", wh.Local)
 	case "email":
 		return s.sendEmail(wh.URL, "test.ping", msg)
 	}

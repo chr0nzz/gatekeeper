@@ -304,6 +304,7 @@ Notifications.
 | `topic` | TEXT |
 | `events` | TEXT |
 | `created_at` | INTEGER |
+| `local_network` | INTEGER |
 
 ## notifications
 

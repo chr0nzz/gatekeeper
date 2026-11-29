@@ -14,7 +14,7 @@ func sendSlack(url, event, msg string) error {
 			},
 		},
 	}
-	return postJSON(url, payload)
+	return postJSON(client(false), url, payload)
 }
 
 func slackColor(event string) string {

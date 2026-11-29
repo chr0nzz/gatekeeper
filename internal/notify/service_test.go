@@ -115,8 +115,8 @@ func TestWebhookSendersRefuseInternalTargets(t *testing.T) {
 	senders := map[string]func() error{
 		"discord": func() error { return sendDiscord(srv.URL, "login.failure", "message") },
 		"slack":   func() error { return sendSlack(srv.URL, "login.failure", "message") },
-		"generic": func() error { return sendGeneric(srv.URL, "login.failure", "user-1", "203.0.113.9", "detail") },
-		"ntfy":    func() error { return sendNtfy(srv.URL, "alerts", "user", "pass", "login.failure", "message") },
+		"generic": func() error { return sendGeneric(srv.URL, "login.failure", "user-1", "203.0.113.9", "detail", false) },
+		"ntfy":    func() error { return sendNtfy(srv.URL, "alerts", "user", "pass", "login.failure", "message", false) },
 	}
 	for name, send := range senders {
 		if err := send(); err == nil {
@@ -162,7 +162,7 @@ func TestWebhookSendersRejectNonHTTPSchemes(t *testing.T) {
 		if err := sendSlack(raw, "login.failure", "message"); err == nil {
 			t.Errorf("sendSlack(%q) = nil, want error", raw)
 		}
-		if err := sendGeneric(raw, "login.failure", "user-1", "203.0.113.9", "detail"); err == nil {
+		if err := sendGeneric(raw, "login.failure", "user-1", "203.0.113.9", "detail", false); err == nil {
 			t.Errorf("sendGeneric(%q) = nil, want error", raw)
 		}
 	}
@@ -178,7 +178,7 @@ func TestTelegramRequiresTokenAndChatID(t *testing.T) {
 }
 
 func TestNtfyRequiresTopic(t *testing.T) {
-	if err := sendNtfy("https://ntfy.example.com", "", "", "", "login.failure", "message"); err == nil {
+	if err := sendNtfy("https://ntfy.example.com", "", "", "", "login.failure", "message", false); err == nil {
 		t.Error("sendNtfy with no topic = nil, want error")
 	}
 }
@@ -385,5 +385,24 @@ func TestEventSeverityColours(t *testing.T) {
 		if got := slackColor(event); got != want {
 			t.Errorf("slackColor(%q) = %q, want %q", event, got, want)
 		}
+	}
+}
+
+func TestOwnNetworkNeverReachesTheMachineItself(t *testing.T) {
+	received := make(chan struct{}, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received <- struct{}{}
+	}))
+	defer srv.Close()
+	svc, database, _ := ntfNewService(t)
+	for _, typ := range []string{"discord", "slack", "generic", "ntfy_self"} {
+		id := ntfAddWebhook(t, database, queries.Webhook{Name: typ, Type: typ, Enabled: true, URL: srv.URL, Topic: "alerts"})
+		database.Exec(`UPDATE webhooks SET local_network=1 WHERE id=?`, id)
+		if err := svc.SendTest(context.Background(), id); err == nil {
+			t.Errorf("%s reached a loopback address", typ)
+		}
+	}
+	if len(received) != 0 {
+		t.Fatal("a request got through")
 	}
 }

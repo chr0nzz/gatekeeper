@@ -40,6 +40,7 @@
       <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.W.Name}}" required placeholder="Discord"></label>
       <label class="field"><span class="field-label">Send to</span><select class="input select" name="type">{{range .Types}}<option value="{{.Value}}" {{if eq .Value $.W.Type}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
       <label class="field" data-for="discord slack ntfy_self generic"><span class="field-label">Address</span><input class="input" name="url" value="{{if ne .W.Type "email"}}{{.W.URL}}{{end}}" placeholder="https://"></label>
+      <div class="field" data-for="ntfy_self generic"><div class="checks"><label><input type="checkbox" name="local_network" value="1" {{if .W.Local}}checked{{end}}>It is on my own network</label></div><span class="field-hint">Lets this notification reach private and Tailscale addresses.</span></div>
       <label class="field" data-for="telegram"><span class="field-label">Bot token</span><input class="input mono" name="token" value="{{.W.Token}}" autocomplete="off"></label>
       <label class="field" data-for="telegram"><span class="field-label">Chat ID</span><input class="input mono" name="chat_id" value="{{.W.ChatID}}" placeholder="-100123456789"></label>
       <label class="field" data-for="ntfy ntfy_self"><span class="field-label">Topic</span><input class="input" name="topic" value="{{.W.Topic}}"></label>

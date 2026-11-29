@@ -4,10 +4,20 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/httpguard"
 )
+
+const sendTimeout = 15 * time.Second
+
+func client(local bool) *http.Client {
+	if local {
+		return httpguard.LocalClient(sendTimeout)
+	}
+	return httpguard.Client(sendTimeout)
+}
 
 func sendDiscord(url, event, msg string) error {
 	payload := map[string]interface{}{
@@ -21,7 +31,7 @@ func sendDiscord(url, event, msg string) error {
 			},
 		},
 	}
-	return postJSON(url, payload)
+	return postJSON(client(false), url, payload)
 }
 
 func colorForEvent(event string) int {
@@ -48,7 +58,7 @@ func containsStr(s, sub string) bool {
 	return false
 }
 
-func postJSON(url string, payload interface{}) error {
+func postJSON(c *http.Client, url string, payload interface{}) error {
 	b, err := json.Marshal(payload)
 	if err != nil {
 		return err
@@ -56,7 +66,7 @@ func postJSON(url string, payload interface{}) error {
 	if err := httpguard.ValidateURL(url); err != nil {
 		return err
 	}
-	resp, err := httpguard.Client(15*time.Second).Post(url, "application/json", bytes.NewReader(b))
+	resp, err := c.Post(url, "application/json", bytes.NewReader(b))
 	if err != nil {
 		return err
 	}

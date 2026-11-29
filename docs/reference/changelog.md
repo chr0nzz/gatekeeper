@@ -46,6 +46,7 @@ Some pages have new names: Dashboard is Today, Users is People, OIDC Clients is 
 ### Fixes
 
 - The Nginx guide gave signed-out users an error 500. If you use Nginx, add the two new lines from the [guide](/integrations/nginx).
+- Notifications to your own ntfy or JSON address can reach private and Tailscale addresses. Tick **It is on my own network** on the notification.
 - The test email button sends an email.
 - Scheduled backups count from the last backup. They started over every time GateKeeper restarted.
 - Social login returns to the forward-auth app.

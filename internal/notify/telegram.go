@@ -12,5 +12,5 @@ func sendTelegram(token, chatID, msg string) error {
 		"text":       msg,
 		"parse_mode": "HTML",
 	}
-	return postJSON(url, payload)
+	return postJSON(client(false), url, payload)
 }
