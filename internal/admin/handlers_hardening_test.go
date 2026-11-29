@@ -130,3 +130,18 @@ func TestSetupSignsTheFirstAdminIn(t *testing.T) {
 		t.Errorf("%d admins", admins)
 	}
 }
+
+func TestFirstTodayPage(t *testing.T) {
+	a := newAdminHarness(t)
+	cookie := a.signIn(t)
+	body := a.get("/", cookie).Body.String()
+	for _, want := range []string{"Welcome.", "Four steps", `href="/profile/passkey"`, `href="/settings/email"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the first page is missing %q", want)
+		}
+	}
+	a.db.Exec(`UPDATE admin_users SET totp_enabled=1`)
+	if strings.Contains(a.get("/", cookie).Body.String(), `href="/profile/passkey"`) {
+		t.Error("an authenticator does not finish the step")
+	}
+}

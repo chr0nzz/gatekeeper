@@ -7,6 +7,7 @@ search: false
 ## v1.0.2
 
 - Making the first admin signs you in.
+- The first Today page also asks you to add a passkey to your account.
 
 ## v1.0.1
 

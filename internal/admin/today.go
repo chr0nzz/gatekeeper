@@ -426,6 +426,10 @@ func (h *Handlers) GetDashboard(w http.ResponseWriter, r *http.Request) {
 		data["NewInstall"] = signIns == 0 && (users == 0 || len(apps) == 0)
 		data["HasUsers"] = users > 0
 		data["HasApps"] = len(apps) > 0
+		me := "admin:" + h.adminIDFromRequest(r)
+		passkeys, _ := h.passkeys.ListCredentials(ctx, me)
+		authenticator, _ := h.totp.Enabled(ctx, me)
+		data["Protected"] = len(passkeys) > 0 || authenticator
 		data["HasEmail"] = h.settings.Get(ctx, "smtp_host", h.envSMTP.Host) != ""
 	}
 	dial := buildDial(entries, alarmHour)

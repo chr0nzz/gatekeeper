@@ -17,12 +17,13 @@
       {{end}}
     </div>
     {{else if .NewInstall}}
-    <h1>All quiet.<br><span>Let someone in.</span></h1>
-    <p class="lede">Three steps and the ring starts to light up.</p>
+    <h1>Welcome.<br><span>Let someone in.</span></h1>
+    <p class="lede">Four steps to get going.</p>
     <div class="todo">
       <div><span>{{if .HasApps}}<span class="dim">Add your first app</span>{{else}}Add your first app{{end}}</span>{{if .HasApps}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/apps/new">Add app</a>{{end}}</div>
       <div><span>{{if .HasUsers}}<span class="dim">Add a person</span>{{else}}Add a person{{end}}</span>{{if .HasUsers}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/users/new">Add person</a>{{end}}</div>
-      <div><span>{{if .HasEmail}}<span class="dim">Set up email</span>{{else}}Set up email{{end}}</span>{{if .HasEmail}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/settings">Set up</a>{{end}}</div>
+      <div><span>{{if .HasEmail}}<span class="dim">Set up email</span>{{else}}Set up email{{end}}</span>{{if .HasEmail}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/settings/email">Set up</a>{{end}}</div>
+      <div><span>{{if .Protected}}<span class="dim">Add a passkey to your account</span>{{else}}Add a passkey to your account{{end}}</span>{{if .Protected}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/profile/passkey">Add passkey</a>{{end}}</div>
     </div>
     <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/integrations">Setup guides</a></div>
     {{else}}
