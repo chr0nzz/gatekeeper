@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 )
 
 var backupKey = []byte("a-test-secret-key-that-is-long-enough")
@@ -94,5 +95,24 @@ func TestSQLiteHeaderSurvivesRoundTrip(t *testing.T) {
 	}
 	if !strings.HasPrefix(string(got), "SQLite format 3\x00") {
 		t.Error("SQLite header missing after decryption")
+	}
+}
+
+func TestBackupDueCountsFromTheLastBackup(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	for name, c := range map[string]struct {
+		last, tried time.Time
+		every       time.Duration
+		want        bool
+	}{
+		"never backed up":     {time.Unix(0, 0), time.Time{}, 24 * time.Hour, true},
+		"old backup":          {now.Add(-25 * time.Hour), time.Time{}, 24 * time.Hour, true},
+		"recent backup":       {now.Add(-23 * time.Hour), time.Time{}, 24 * time.Hour, false},
+		"failed a moment ago": {now.Add(-25 * time.Hour), now.Add(-time.Minute), 24 * time.Hour, false},
+		"manual only":         {time.Unix(0, 0), time.Time{}, 0, false},
+	} {
+		if got := backupDue(now, c.last, c.tried, c.every); got != c.want {
+			t.Errorf("%s: got %v", name, got)
+		}
 	}
 }

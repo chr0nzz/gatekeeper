@@ -16,11 +16,17 @@ const sqliteHeader = "SQLite format 3\x00"
 
 func (h *Handlers) GetBackups(w http.ResponseWriter, r *http.Request) {
 	backups, _ := h.backups.List(r.Context())
+	last := ""
+	if days, _ := h.backupAge(r.Context()); days >= 0 {
+		last = daysAgo(days)
+	}
 
 	get := func(k, def string) string { return h.settings.Get(r.Context(), k, def) }
 
 	h.render(w, r, "admin_backups.html", map[string]interface{}{
 		"Backups":     backups,
+		"Last":        last,
+		"Long":        len(backups) > 4,
 		"StorageType": get("backup_storage", ""),
 		"LocalPath":   get("backup_local_path", ""),
 		"S3Endpoint":  get("backup_s3_endpoint", ""),

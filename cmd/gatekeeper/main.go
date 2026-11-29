@@ -386,6 +386,9 @@ func main() {
 		func() time.Duration {
 			return gkbackup.ScheduleInterval(settingsStore.Get(context.Background(), "backup_schedule", "manual"))
 		},
+		func() time.Time {
+			return time.Unix(backupStore.LastCreatedAt(context.Background()), 0)
+		},
 		func(ctx context.Context) error {
 			storage := gkbackup.BuildStorage(settingsStore)
 			if storage == nil {

@@ -235,6 +235,29 @@ var passkeyTmpl = template.Must(template.New("passkey").Parse(`<!DOCTYPE html>
 </table>
 </body></html>`))
 
+var testTmpl = template.Must(template.New("test").Parse(`<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email is working</title></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 16px">
+  <tr><td align="center">
+    <table width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08)">
+      <tr><td style="background:{{.AccentColor}};padding:24px 32px;text-align:center">
+        {{if .LogoURL}}<img src="{{.LogoURL}}" alt="{{.SenderName}}" height="36" style="display:block;margin:0 auto">
+        {{else}}<span style="color:#ffffff;font-size:18px;font-weight:700;letter-spacing:-.3px">{{.SenderName}}</span>{{end}}
+      </td></tr>
+      <tr><td style="padding:36px 32px">
+        <h1 style="margin:0 0 8px;font-size:22px;font-weight:700;color:#111827">Email is working</h1>
+        <p style="margin:0;font-size:15px;color:#6b7280">This is a test from the GateKeeper admin panel. Sign-in codes, invites and password resets look like this.</p>
+      </td></tr>
+      <tr><td style="padding:20px 32px;border-top:1px solid #f0f0f0;text-align:center">
+        <p style="margin:0;font-size:12px;color:#9ca3af">Sent by {{.SenderName}}</p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`))
+
 // SendOTP sends a one-time password to the given address.
 func (m *Mailer) SendOTP(ctx context.Context, to, code string) error {
 	b := m.loadBranding(ctx)
@@ -306,6 +329,20 @@ func (m *Mailer) SendPasskeyReminder(ctx context.Context, to, link string) error
 		return err
 	}
 	return m.send(ctx, to, "Add a passkey", buf.String())
+}
+
+// SendTest sends a message that shows the email settings work.
+func (m *Mailer) SendTest(ctx context.Context, to string) error {
+	b := m.loadBranding(ctx)
+	var buf bytes.Buffer
+	if err := testTmpl.Execute(&buf, map[string]string{
+		"LogoURL":     b.LogoURL,
+		"SenderName":  b.senderName(),
+		"AccentColor": b.accentColor(),
+	}); err != nil {
+		return err
+	}
+	return m.send(ctx, to, "Email is working", buf.String())
 }
 
 // SendRaw sends a plain-text email with the given subject and body.

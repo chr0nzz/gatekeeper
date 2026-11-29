@@ -1,3 +1,4 @@
+{{define "back-system"}}<div class="kicker"><a href="{{$.AdminBase}}/settings" aria-label="Back to System"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>System</div>{{end}}
 {{define "flash"}}{{if .Error}}<div class="alert alert-err" style="margin:0"><b>{{.Error}}</b></div>{{end}}{{if .Success}}<div class="alert alert-ok" style="margin:0"><b>{{.Success}}</b></div>{{end}}{{end}}
 {{define "people-tabs"}}<nav class="subnav flat" aria-label="People"><a class="{{if eq .ActivePage "users"}}on{{end}}" href="{{.AdminBase}}/users">Everyone</a><a class="{{if eq .ActivePage "groups"}}on{{end}}" href="{{.AdminBase}}/groups">Groups</a><a class="{{if eq .ActivePage "invites"}}on{{end}}" href="{{.AdminBase}}/invites">Invites</a>{{if .Pending}}<a href="{{.AdminBase}}/users#waiting">Waiting {{len .Pending}}</a>{{end}}</nav>{{end}}
 {{define "apps-tabs"}}<nav class="subnav flat" aria-label="Apps"><a class="{{if eq .ActivePage "apps"}}on{{end}}" href="{{.AdminBase}}/apps">All apps</a><a class="{{if eq .ActivePage "integrations"}}on{{end}}" href="{{.AdminBase}}/integrations">Setup guides</a></nav>{{end}}
@@ -26,16 +27,6 @@
 {{$p := .ActivePage}}
 <main class="main">
   <div class="page">
-    {{if or (eq $p "settings") (eq $p "social") (eq $p "webhooks") (eq $p "backups") (eq $p "admins") (eq $p "profile")}}
-    <nav class="subnav" aria-label="System">
-      <a class="{{if eq $p "settings"}}on{{end}}" href="{{$.AdminBase}}/settings">Settings</a>
-      <a class="{{if eq $p "social"}}on{{end}}" href="{{$.AdminBase}}/social">Social login</a>
-      <a class="{{if eq $p "webhooks"}}on{{end}}" href="{{$.AdminBase}}/webhooks">Notifications</a>
-      <a class="{{if eq $p "backups"}}on{{end}}" href="{{$.AdminBase}}/backups">Backups</a>
-      <a class="{{if eq $p "admins"}}on{{end}}" href="{{$.AdminBase}}/admins">Admins</a>
-      <a class="{{if eq $p "profile"}}on{{end}}" href="{{$.AdminBase}}/profile">My account</a>
-    </nav>
-    {{end}}
     {{block "content" .}}{{end}}
   </div>
 </main>

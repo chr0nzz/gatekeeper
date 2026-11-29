@@ -81,8 +81,7 @@ func (h *Handlers) activeAlarm(ctx context.Context) *alarm {
 
 // backupAge reports the days since the last backup. It is -1 when there is none, and stale when a reminder is due.
 func (h *Handlers) backupAge(ctx context.Context) (days int, stale bool) {
-	var last int64
-	h.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(created_at),0) FROM backups`).Scan(&last)
+	last := h.backups.LastCreatedAt(ctx)
 	if last == 0 {
 		return -1, true
 	}

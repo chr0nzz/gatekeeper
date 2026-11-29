@@ -96,3 +96,10 @@ func (s *BackupStore) PruneOldest(ctx context.Context, storage string, keep int)
 	}
 	return names, nil
 }
+
+// LastCreatedAt returns when the newest backup was made, or 0 if there is none.
+func (s *BackupStore) LastCreatedAt(ctx context.Context) int64 {
+	var last int64
+	s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(created_at),0) FROM backups`).Scan(&last)
+	return last
+}

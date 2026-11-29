@@ -241,7 +241,7 @@ func activePageFor(name string) string {
 		return "invites"
 	case "admin_audit.html":
 		return "audit"
-	case "admin_settings.html":
+	case "admin_settings.html", "admin_setting.html":
 		return "settings"
 	case "admin_profile.html":
 		return "profile"
@@ -349,7 +349,9 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/audit", h.GetAudit)
 		r.Get("/audit/export.csv", h.GetAuditExport)
 		r.Get("/settings", h.GetSettings)
-		r.Post("/settings", h.PostSettings)
+		r.Get("/settings/{section}", h.GetSetting)
+		r.Post("/settings/{section}", h.PostSetting)
+		r.Post("/settings/email/test", h.PostTestEmail)
 		r.Get("/social", h.GetSocialSettings)
 		r.Post("/social", h.PostSocialSettings)
 		r.Get("/webhooks", h.GetWebhooks)
@@ -1436,109 +1438,6 @@ func csvEscape(s string) string {
 	return s
 }
 
-func (h *Handlers) GetSettings(w http.ResponseWriter, r *http.Request) {
-	get := func(key, fallback string) string {
-		return h.settings.Get(r.Context(), key, fallback)
-	}
-	data := map[string]interface{}{
-		"AllowedDomains":             get("allowed_email_domains", h.envDefaults.AllowedDomains),
-		"SessionTTL":                 get("session_ttl_hours", intStr(h.envDefaults.SessionTTLHours)),
-		"KeyRequestsEnabled":         get("key_requests_enabled", "1") == "1",
-		"SessionMaxDays":             get("session_max_days", "30"),
-		"SMTPHost":                   get("smtp_host", h.envSMTP.Host),
-		"SMTPPort":                   get("smtp_port", intStr(h.envSMTP.Port)),
-		"SMTPUsername":               get("smtp_username", h.envSMTP.Username),
-		"SMTPFrom":                   get("smtp_from", h.envSMTP.From),
-		"SMTPTLS":                    get("smtp_tls", h.envSMTP.TLS),
-		"AuditRetentionDays":         get("audit_retention_days", "90"),
-		"RegistrationMode":           get("registration_mode", h.envDefaults.RegistrationMode),
-		"RegistrationAllowedDomains": get("registration_allowed_domains", h.envDefaults.RegistrationAllowedDomains),
-		"RedirectAllowedHosts":       get("redirect_allowed_hosts", ""),
-		"PasswordRequireUppercase":   get("password_require_uppercase", "0") == "1",
-		"PasswordRequireNumber":      get("password_require_number", "0") == "1",
-		"PasswordRequireSymbol":      get("password_require_symbol", "0") == "1",
-		"EmailLogoURL":               get("email_logo_url", ""),
-		"EmailSenderName":            get("email_sender_name", ""),
-		"EmailAccentColor":           get("email_accent_color", ""),
-		"LoginLogoURL":               get("login_logo_url", ""),
-		"LoginAppName":               get("login_app_name", ""),
-		"LoginTagline":               get("login_tagline", ""),
-		"BaseURL":                    h.baseURL,
-	}
-	if r.URL.Query().Get("saved") == "1" {
-		data["Success"] = "Settings saved."
-	}
-	h.render(w, r, "admin_settings.html", data)
-}
-
-func (h *Handlers) PostSettings(w http.ResponseWriter, r *http.Request) {
-	if !h.checkCSRF(r) {
-		http.Error(w, "CSRF check failed", http.StatusForbidden)
-		return
-	}
-	set := func(key, val string) {
-		h.settings.Set(r.Context(), key, strings.TrimSpace(val))
-	}
-	set("allowed_email_domains", r.FormValue("allowed_email_domains"))
-	set("session_ttl_hours", r.FormValue("session_ttl_hours"))
-	if n, err := strconv.Atoi(strings.TrimSpace(r.FormValue("session_max_days"))); err == nil && n >= 0 && n <= 3650 {
-		h.settings.Set(r.Context(), "session_max_days", strconv.Itoa(n))
-	}
-	set("registration_mode", r.FormValue("registration_mode"))
-	set("registration_allowed_domains", r.FormValue("registration_allowed_domains"))
-	set("redirect_allowed_hosts", r.FormValue("redirect_allowed_hosts"))
-	if r.FormValue("key_requests_enabled") == "1" {
-		set("key_requests_enabled", "1")
-	} else {
-		set("key_requests_enabled", "0")
-	}
-	if ml := strings.TrimSpace(r.FormValue("password_min_length")); ml != "" {
-		if n, err := strconv.Atoi(ml); err == nil && n >= 8 && n <= 128 {
-			h.settings.Set(r.Context(), "password_min_length", ml)
-		}
-	}
-	if r.FormValue("password_require_uppercase") == "1" {
-		h.settings.Set(r.Context(), "password_require_uppercase", "1")
-	} else {
-		h.settings.Set(r.Context(), "password_require_uppercase", "0")
-	}
-	if r.FormValue("password_require_number") == "1" {
-		h.settings.Set(r.Context(), "password_require_number", "1")
-	} else {
-		h.settings.Set(r.Context(), "password_require_number", "0")
-	}
-	if r.FormValue("password_require_symbol") == "1" {
-		h.settings.Set(r.Context(), "password_require_symbol", "1")
-	} else {
-		h.settings.Set(r.Context(), "password_require_symbol", "0")
-	}
-	set("email_logo_url", r.FormValue("email_logo_url"))
-	set("email_sender_name", r.FormValue("email_sender_name"))
-	set("email_accent_color", r.FormValue("email_accent_color"))
-	set("login_logo_url", r.FormValue("login_logo_url"))
-	set("login_app_name", r.FormValue("login_app_name"))
-	set("login_tagline", r.FormValue("login_tagline"))
-	set("smtp_host", r.FormValue("smtp_host"))
-	set("smtp_port", r.FormValue("smtp_port"))
-	set("smtp_username", r.FormValue("smtp_username"))
-	set("smtp_from", r.FormValue("smtp_from"))
-	set("smtp_tls", r.FormValue("smtp_tls"))
-	if pw := r.FormValue("smtp_password"); pw != "" {
-		h.settings.Set(r.Context(), "smtp_password", pw)
-	}
-	if rd := strings.TrimSpace(r.FormValue("audit_retention_days")); rd != "" {
-		if n, err := strconv.Atoi(rd); err == nil && n >= 0 {
-			h.settings.Set(r.Context(), "audit_retention_days", rd)
-			if n > 0 {
-				cutoff := time.Now().AddDate(0, 0, -n).Unix()
-				h.db.ExecContext(r.Context(), `DELETE FROM audit_log WHERE created_at < ?`, cutoff)
-			}
-		}
-	}
-	h.auditLog.Log(r.Context(), "settings.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/settings?saved=1", http.StatusSeeOther)
-}
-
 func (h *Handlers) GetAdmins(w http.ResponseWriter, r *http.Request) {
 	admins, err := h.admins.List(r.Context())
 	if err != nil {
@@ -1569,8 +1468,18 @@ func (h *Handlers) GetAdmins(w http.ResponseWriter, r *http.Request) {
 	h.render(w, r, "admin_admins.html", map[string]interface{}{
 		"Admins":     rows,
 		"AdminCount": len(rows),
-		"Error":      r.URL.Query().Get("err"),
+		"Error":      adminErrors[r.URL.Query().Get("err")],
 	})
+}
+
+var adminErrors = map[string]string{
+	"self":     "You cannot delete your own account.",
+	"last":     "You cannot delete the last admin.",
+	"mismatch": "The two passwords are not the same.",
+	"missing":  "Email and password are required.",
+	"weak":     "That password does not follow the password rules.",
+	"exists":   "An admin with that email already exists.",
+	"server":   "That did not work. Try again.",
 }
 
 func (h *Handlers) PostCreateAdmin(w http.ResponseWriter, r *http.Request) {
@@ -2265,12 +2174,6 @@ func (h *Handlers) PostRemoveUserFromGroup(w http.ResponseWriter, r *http.Reques
 	http.Redirect(w, r, h.adminBase+"/users/"+userID, http.StatusFound)
 }
 
-// GetWebhooks renders the webhooks management page.
-func (h *Handlers) GetWebhooks(w http.ResponseWriter, r *http.Request) {
-	whs, _ := h.webhooks.ListWebhooks(r.Context())
-	h.render(w, r, "admin_webhooks.html", map[string]interface{}{"Webhooks": whs})
-}
-
 // PostCreateWebhook creates a new webhook.
 func (h *Handlers) PostCreateWebhook(w http.ResponseWriter, r *http.Request) {
 	if !h.checkCSRF(r) {
@@ -2358,122 +2261,6 @@ func (h *Handlers) PostToggleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	h.auditLog.Log(r.Context(), "webhook.toggled", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
-}
-
-// PostTestWebhook sends a test notification to a webhook.
-func (h *Handlers) PostTestWebhook(w http.ResponseWriter, r *http.Request) {
-	if !h.checkCSRF(r) {
-		http.Error(w, "forbidden", http.StatusForbidden)
-		return
-	}
-	id := chi.URLParam(r, "id")
-	err := h.notifier.SendTest(r.Context(), id)
-	h.auditLog.Log(r.Context(), "webhook.tested", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
-	whs, _ := h.webhooks.ListWebhooks(r.Context())
-	if err != nil {
-		h.render(w, r, "admin_webhooks.html", map[string]interface{}{"Webhooks": whs, "TestError": err.Error(), "TestedID": id})
-		return
-	}
-	h.render(w, r, "admin_webhooks.html", map[string]interface{}{"Webhooks": whs, "TestOK": true, "TestedID": id})
-}
-
-// GetNotifications renders the notification log page and resets the unread counter.
-func (h *Handlers) GetNotifications(w http.ResponseWriter, r *http.Request) {
-	now := fmt.Sprintf("%d", time.Now().Unix())
-	h.settings.Set(r.Context(), "notifications_last_viewed", now)
-	raw, _ := h.webhooks.ListNotifications(r.Context(), 200)
-	type NotifRow struct {
-		Event       string
-		User        string
-		IP          string
-		Method      string
-		MethodClass string
-		Category    string
-		Time        string
-	}
-	var rows []NotifRow
-	for _, n := range raw {
-		user := n.UserID
-		if user != "" {
-			var display string
-			h.db.QueryRowContext(r.Context(), `SELECT COALESCE(NULLIF(display_name,''), email) FROM users WHERE id=?`, user).Scan(&display)
-			if display == "" {
-				h.db.QueryRowContext(r.Context(), `SELECT COALESCE(NULLIF(display_name,''), email) FROM admin_users WHERE id=?`, user).Scan(&display)
-			}
-			if display != "" {
-				user = display
-			}
-		}
-		method, methodClass := loginMethod(n.Event, n.Detail)
-		rows = append(rows, NotifRow{
-			Event:       n.Event,
-			User:        user,
-			IP:          n.IP,
-			Method:      method,
-			MethodClass: methodClass,
-			Category:    eventCategory(n.Event),
-			Time:        time.Unix(n.CreatedAt, 0).Format("15:04:05"),
-		})
-	}
-	h.render(w, r, "admin_notifications.html", map[string]interface{}{"Notifications": rows})
-}
-
-func (h *Handlers) GetSocialSettings(w http.ResponseWriter, r *http.Request) {
-	get := func(key, fallback string) string {
-		return h.settings.Get(r.Context(), key, fallback)
-	}
-	data := map[string]interface{}{
-		"BaseURL":         h.baseURL,
-		"GitHubEnabled":   get("social_github_enabled", "0"),
-		"GitHubClientID":  get("social_github_client_id", h.envDefaults.GitHubClientID),
-		"GoogleEnabled":   get("social_google_enabled", "0"),
-		"GoogleClientID":  get("social_google_client_id", h.envDefaults.GoogleClientID),
-		"DiscordEnabled":  get("social_discord_enabled", "0"),
-		"DiscordClientID": get("social_discord_client_id", h.envDefaults.DiscordClientID),
-	}
-	if r.URL.Query().Get("saved") == "1" {
-		data["Success"] = "Settings saved."
-	}
-	h.render(w, r, "admin_social.html", data)
-}
-
-func (h *Handlers) PostSocialSettings(w http.ResponseWriter, r *http.Request) {
-	if !h.checkCSRF(r) {
-		http.Error(w, "CSRF check failed", http.StatusForbidden)
-		return
-	}
-	set := func(key, val string) {
-		h.settings.Set(r.Context(), key, strings.TrimSpace(val))
-	}
-	boolField := func(key string) string {
-		if r.FormValue(key) == "1" {
-			return "1"
-		}
-		return "0"
-	}
-	set("social_github_enabled", boolField("social_github_enabled"))
-	set("social_github_client_id", r.FormValue("social_github_client_id"))
-	if v := r.FormValue("social_github_client_secret"); v != "" {
-		set("social_github_client_secret", v)
-	}
-	set("social_google_enabled", boolField("social_google_enabled"))
-	set("social_google_client_id", r.FormValue("social_google_client_id"))
-	if v := r.FormValue("social_google_client_secret"); v != "" {
-		set("social_google_client_secret", v)
-	}
-	set("social_discord_enabled", boolField("social_discord_enabled"))
-	set("social_discord_client_id", r.FormValue("social_discord_client_id"))
-	if v := r.FormValue("social_discord_client_secret"); v != "" {
-		set("social_discord_client_secret", v)
-	}
-	h.auditLog.Log(r.Context(), "social.settings_updated", "", h.adminIDFromRequest(r), r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/social?saved=1", http.StatusSeeOther)
-}
-
-func (h *Handlers) GetNotificationsAPI(w http.ResponseWriter, r *http.Request) {
-	notifs, _ := h.webhooks.ListNotifications(r.Context(), 8)
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(notifs)
 }
 
 func (h *Handlers) cachedHasUpdate(ctx context.Context) bool {

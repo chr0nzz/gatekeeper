@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/db/queries"
 )
@@ -54,59 +55,155 @@ func admSetGroupByName(t *testing.T, a *adminHarness, name string) *queries.Grou
 	return nil
 }
 
-func TestSettingsSavePersistsSubmittedValues(t *testing.T) {
+func TestSettingsSaveOnlyTouchesTheirSection(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	ctx := context.Background()
-
-	rec := a.postForm("/settings", url.Values{
-		"allowed_email_domains":        {" example.com,corp.example "},
-		"session_ttl_hours":            {"12"},
-		"registration_mode":            {"invite"},
-		"registration_allowed_domains": {"corp.example"},
-		"audit_retention_days":         {"30"},
-		"password_require_uppercase":   {"1"},
-		"password_require_symbol":      {"1"},
-		"login_app_name":               {"Acme SSO"},
-	}, cookie)
-
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("save settings: got %d want %d", rec.Code, http.StatusSeeOther)
+	start := map[string]string{
+		"smtp_host": "mail.example.com", "email_sender_name": "Home", "email_logo_url": "https://example.com/l.png",
+		"email_accent_color": "#112233", "registration_mode": "approval", "key_requests_enabled": "1",
+		"allowed_email_domains": "example.com", "password_min_length": "16", "password_require_number": "1",
+		"session_ttl_hours": "12", "session_max_days": "14", "audit_retention_days": "0",
+		"login_app_name": "Acme", "redirect_allowed_hosts": "example.net",
 	}
-	if got := adminLocation(rec); got != "/settings?saved=1" {
-		t.Fatalf("redirect: got %q", got)
+	saves := map[string]url.Values{
+		"email":        {"smtp_host": {" new.example.com "}},
+		"email-design": {"email_accent_color": {"#445566"}},
+		"signup":       {"registration_mode": {"open"}},
+		"passwords":    {"password_min_length": {"20"}, "password_require_symbol": {"1"}},
+		"sessions":     {"session_ttl_hours": {"24"}},
+		"look":         {"login_app_name": {""}},
+		"redirects":    {"redirect_allowed_hosts": {"example.org"}},
 	}
-
-	want := map[string]string{
-		"allowed_email_domains":        "example.com,corp.example",
-		"session_ttl_hours":            "12",
-		"registration_mode":            "invite",
-		"registration_allowed_domains": "corp.example",
-		"audit_retention_days":         "30",
-		"password_require_uppercase":   "1",
-		"password_require_symbol":      "1",
-		"login_app_name":               "Acme SSO",
+	changes := map[string]map[string]string{
+		"email":        {"smtp_host": "new.example.com"},
+		"email-design": {"email_accent_color": "#445566"},
+		"signup":       {"registration_mode": "open", "key_requests_enabled": "0"},
+		"passwords":    {"password_min_length": "20", "password_require_symbol": "1", "password_require_number": "0", "password_require_uppercase": "0"},
+		"sessions":     {"session_ttl_hours": "24"},
+		"look":         {"login_app_name": ""},
+		"redirects":    {"redirect_allowed_hosts": "example.org"},
 	}
-	for k, v := range want {
-		if got := a.settings.Get(ctx, k, "unset"); got != v {
-			t.Errorf("setting %s: got %q want %q", k, got, v)
+	for section, form := range saves {
+		for k, v := range start {
+			a.set(t, k, v)
+		}
+		rec := a.postForm("/settings/"+section, form, cookie)
+		if rec.Code != http.StatusSeeOther || strings.Contains(adminLocation(rec), "err=") {
+			t.Fatalf("%s: %d %q", section, rec.Code, adminLocation(rec))
+		}
+		want := map[string]string{}
+		for k, v := range start {
+			want[k] = v
+		}
+		for k, v := range changes[section] {
+			want[k] = v
+		}
+		for k, v := range want {
+			if got := a.settings.Get(ctx, k, "unset"); got != v {
+				t.Errorf("%s: %s is %q, want %q", section, k, got, v)
+			}
 		}
 	}
-	if got := a.settings.Get(ctx, "password_require_number", "unset"); got != "0" {
-		t.Errorf("password_require_number: got %q want 0", got)
+	if rec := a.postForm("/settings/nothing", nil, cookie); rec.Code != http.StatusNotFound {
+		t.Errorf("unknown section: %d", rec.Code)
 	}
 }
 
-func TestSettingsUncheckedToggleClearsPreviousValue(t *testing.T) {
+func TestSystemPagesRender(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
+	for path, want := range map[string]string{
+		"/settings":           "Allowed redirects",
+		"/settings/email":     `name="smtp_host"`,
+		"/settings/signup":    `name="registration_mode"`,
+		"/settings/passwords": `name="password_min_length"`,
+		"/settings/sessions":  `name="audit_retention_days"`,
+		"/settings/look":      `name="login_app_name"`,
+		"/settings/redirects": `name="redirect_allowed_hosts"`,
+		"/settings/key":       "RS256",
+		"/social":             "/auth/social/discord/callback",
+		"/webhooks":           "totp.recovery_used",
+		"/backups":            `name="backup_storage"`,
+		"/admins":             "admin@example.com",
+		"/profile":            "Password only.",
+	} {
+		rec := a.get(path, cookie)
+		if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, want) || !strings.Contains(body, "</html>") {
+			t.Errorf("%s: %d, has %q: %v", path, rec.Code, want, strings.Contains(body, want))
+		}
+	}
+	for _, path := range []string{"/settings/email-design", "/settings/nothing"} {
+		if rec := a.get(path, cookie); rec.Code != http.StatusNotFound {
+			t.Errorf("%s: %d", path, rec.Code)
+		}
+	}
+}
+
+func TestSystemTilesFollowTheSettings(t *testing.T) {
+	a := newAdminHarness(t)
 	ctx := context.Background()
+	tile := func(name string) systemTile {
+		for _, item := range a.h.systemTiles(ctx) {
+			if item.Name == name {
+				return item
+			}
+		}
+		t.Fatalf("no tile %s", name)
+		return systemTile{}
+	}
+	for _, name := range []string{"Email", "Backups"} {
+		if tile(name).State != "bad" {
+			t.Errorf("%s is %q on a new install", name, tile(name).State)
+		}
+	}
+	for _, name := range []string{"Social login", "Sign-up", "Passwords", "Notifications", "Look", "Allowed redirects"} {
+		if tile(name).State != "" {
+			t.Errorf("%s is %q on a new install", name, tile(name).State)
+		}
+	}
+	for k, v := range map[string]string{
+		"smtp_host": "mail.example.com", "smtp_from": "auth@example.com", "social_google_enabled": "1",
+		"registration_mode": "approval", "password_require_number": "1", "redirect_allowed_hosts": "example.net",
+		"login_app_name": "Acme", "session_ttl_hours": "24", "session_max_days": "7",
+	} {
+		a.set(t, k, v)
+	}
+	a.db.Exec(`INSERT INTO backups (id,name,size,storage,created_at) VALUES ('b','b',1,'local',?)`, time.Now().Add(-49*time.Hour).Unix())
+	for name, text := range map[string]string{
+		"Email": "Sending from auth@example.com", "Backups": "Last one 2 days ago", "Social login": "Google is on",
+		"Sign-up": "By approval", "Passwords": "12 characters, a number", "Allowed redirects": "1 domain",
+		"Look": "Acme", "Sessions": "24 hours, 7 days at most", "Signing key": "Changes in 29 days",
+	} {
+		if got := tile(name); got.Text != text || got.State != "on-soft" {
+			t.Errorf("%s is %+v", name, got)
+		}
+	}
+}
 
-	a.set(t, "password_require_uppercase", "1")
-	a.postForm("/settings", url.Values{"session_ttl_hours": {"1"}}, cookie)
+func TestSettingsRejectNumbersOutOfRange(t *testing.T) {
+	a := newAdminHarness(t)
+	cookie := a.signIn(t)
+	a.set(t, "session_ttl_hours", "12")
+	for _, v := range []string{"", "0", "721", "abc"} {
+		rec := a.postForm("/settings/sessions", url.Values{"session_ttl_hours": {v}, "session_max_days": {"9"}}, cookie)
+		if !strings.Contains(adminLocation(rec), "err=") {
+			t.Errorf("%q was accepted", v)
+		}
+	}
+	if got := a.settings.Get(context.Background(), "session_ttl_hours", ""); got != "12" {
+		t.Errorf("session_ttl_hours is %q", got)
+	}
+	if got := a.settings.Get(context.Background(), "session_max_days", "unset"); got != "unset" {
+		t.Errorf("a refused save stored session_max_days %q", got)
+	}
+}
 
-	if got := a.settings.Get(ctx, "password_require_uppercase", "unset"); got != "0" {
-		t.Fatalf("password_require_uppercase: got %q want 0", got)
+func TestTestEmailReportsFailure(t *testing.T) {
+	a := newAdminHarness(t)
+	cookie := a.signIn(t)
+	if rec := a.postForm("/settings/email/test", nil, cookie); !strings.Contains(adminLocation(rec), "/settings/email?err=") {
+		t.Errorf("redirect %q", adminLocation(rec))
 	}
 }
 
@@ -116,20 +213,20 @@ func TestSettingsPasswordMinLengthRejectsOutOfRange(t *testing.T) {
 	ctx := context.Background()
 
 	for _, v := range []string{"7", "0", "-1", "129", "1000", "abc", "12.5"} {
-		a.postForm("/settings", url.Values{"password_min_length": {v}}, cookie)
+		a.postForm("/settings/passwords", url.Values{"password_min_length": {v}}, cookie)
 		if got := a.settings.Get(ctx, "password_min_length", ""); got != "" {
 			t.Fatalf("password_min_length %q was accepted, stored %q", v, got)
 		}
 	}
 
 	for _, v := range []string{"8", "16", "128"} {
-		a.postForm("/settings", url.Values{"password_min_length": {v}}, cookie)
+		a.postForm("/settings/passwords", url.Values{"password_min_length": {v}}, cookie)
 		if got := a.settings.Get(ctx, "password_min_length", ""); got != v {
 			t.Fatalf("password_min_length %q: stored %q", v, got)
 		}
 	}
 
-	a.postForm("/settings", url.Values{"password_min_length": {"4"}}, cookie)
+	a.postForm("/settings/passwords", url.Values{"password_min_length": {"4"}}, cookie)
 	if got := a.settings.Get(ctx, "password_min_length", ""); got != "128" {
 		t.Fatalf("rejected value overwrote stored length: got %q want 128", got)
 	}
@@ -141,12 +238,12 @@ func TestSettingsRedirectAllowedHostsPersists(t *testing.T) {
 	ctx := context.Background()
 
 	const hosts = "app.example.com,files.example.com"
-	a.postForm("/settings", url.Values{"redirect_allowed_hosts": {"  " + hosts + "  "}}, cookie)
+	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {"  " + hosts + "  "}}, cookie)
 	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != hosts {
 		t.Fatalf("redirect_allowed_hosts: got %q want %q", got, hosts)
 	}
 
-	a.postForm("/settings", url.Values{"redirect_allowed_hosts": {""}}, cookie)
+	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {""}}, cookie)
 	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != "" {
 		t.Fatalf("clearing redirect_allowed_hosts left %q", got)
 	}
@@ -158,7 +255,7 @@ func TestSettingsSMTPPasswordStoredEncrypted(t *testing.T) {
 	ctx := context.Background()
 
 	const secret = "s3cr3t-smtp-pass"
-	a.postForm("/settings", url.Values{
+	a.postForm("/settings/email", url.Values{
 		"smtp_host":     {"mail.example.com"},
 		"smtp_username": {"postmaster@example.com"},
 		"smtp_password": {secret},
@@ -181,7 +278,7 @@ func TestSettingsSMTPPasswordStoredEncrypted(t *testing.T) {
 		t.Fatalf("smtp_username: got %q", got)
 	}
 
-	a.postForm("/settings", url.Values{"smtp_host": {"mail2.example.com"}}, cookie)
+	a.postForm("/settings/email", url.Values{"smtp_host": {"mail2.example.com"}}, cookie)
 	if got := a.settings.Get(ctx, "smtp_password", ""); got != secret {
 		t.Fatalf("blank submit changed stored password: got %q", got)
 	}
@@ -242,7 +339,7 @@ func TestSettingsRejectsUnauthenticatedAndForgedRequests(t *testing.T) {
 
 	a.set(t, "login_app_name", "Original")
 
-	rec := a.postForm("/settings", url.Values{"login_app_name": {"Hijacked"}})
+	rec := a.postForm("/settings/look", url.Values{"login_app_name": {"Hijacked"}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("anonymous save: got %d want redirect to login", rec.Code)
 	}
@@ -250,7 +347,7 @@ func TestSettingsRejectsUnauthenticatedAndForgedRequests(t *testing.T) {
 		t.Fatalf("anonymous request changed settings: got %q", got)
 	}
 
-	rec = a.postWithoutCSRF("/settings", cookie)
+	rec = a.postWithoutCSRF("/settings/look", cookie)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("missing CSRF token: got %d want 403", rec.Code)
 	}

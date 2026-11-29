@@ -494,3 +494,14 @@ func TestNewFromDefaultsUsesTheGivenSettings(t *testing.T) {
 		t.Error("login code missing from body")
 	}
 }
+
+func TestSendTestReachesTheAddress(t *testing.T) {
+	srv := mailStartSMTP(t)
+	if err := mailNewMailer(srv).SendTest(context.Background(), "admin@example.com"); err != nil {
+		t.Fatalf("SendTest: %v", err)
+	}
+	got := srv.only(t)
+	if got.header(t, "Subject") != "Email is working" || !strings.Contains(got.body(t), "Email is working") {
+		t.Errorf("subject %q", got.header(t, "Subject"))
+	}
+}

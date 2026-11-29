@@ -19,8 +19,17 @@ type Scheduler struct {
 	cancel context.CancelFunc
 }
 
-// Start launches the backup scheduler, re-reading its interval before each tick.
-func (s *Scheduler) Start(intervalFn func() time.Duration, run RunFunc) {
+const schedulerTick = time.Minute
+
+func backupDue(now, last, tried time.Time, every time.Duration) bool {
+	if tried.After(last) {
+		last = tried
+	}
+	return every > 0 && !now.Before(last.Add(every))
+}
+
+// Start launches the backup scheduler, which runs when the last backup is older than the interval.
+func (s *Scheduler) Start(intervalFn func() time.Duration, lastFn func() time.Time, run RunFunc) {
 	s.mu.Lock()
 	if s.cancel != nil {
 		s.cancel()
@@ -30,20 +39,18 @@ func (s *Scheduler) Start(intervalFn func() time.Duration, run RunFunc) {
 	s.mu.Unlock()
 
 	go func() {
+		var tried time.Time
+		ticker := time.NewTicker(schedulerTick)
+		defer ticker.Stop()
 		for {
-			d := intervalFn()
-			if d <= 0 {
-				select {
-				case <-ctx.Done():
-					return
-				case <-time.After(5 * time.Minute):
-					continue
-				}
-			}
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(d):
+			case now := <-ticker.C:
+				if !backupDue(now, lastFn(), tried, intervalFn()) {
+					continue
+				}
+				tried = now
 				if err := run(ctx); err != nil {
 					slog.Error("scheduled backup failed", "err", err)
 				}

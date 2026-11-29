@@ -919,7 +919,7 @@ dialog.panel .modal-foot { flex-shrink: 0; }
 .keys.sm thead .app-tile { width: 26px; height: 26px; border-radius: 8px; font-size: 13px; margin: 0; }
 .keys.sm thead span:not(.app-tile) { display: none; }
 .keys.sm th a b { font-size: 15px; }
-.keys.sm th a span { display: none; }
+.keys.sm th a span:not(.app-tile) { display: none; }
 .keys .fold button { background: none; border: 0; padding: 8px 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--tx-0); cursor: pointer; }
 .keys .fold button::before { content: ''; display: inline-block; width: 8px; height: 8px; margin: 0 10px 2px 2px; border: solid var(--tx-2); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .keys .fold button[aria-expanded=true]::before { transform: rotate(45deg); }
@@ -966,8 +966,8 @@ dialog .modal-head h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.03
 dialog .modal-head p { font-size: 15.5px; }
 dialog .modal-head { padding-top: 26px; }
 dialog .modal-foot { background: none; border-top: 0; justify-content: flex-start; }
-dialog:not(.panel) .modal-foot .btn { height: 48px; padding: 0 20px; border-radius: 14px; font-size: 15.5px; font-weight: 700; }
-dialog:not(.panel) .modal-foot .btn-ghost { order: 2; }
+dialog .modal-foot .btn { height: 48px; padding: 0 20px; border-radius: 14px; font-size: 15.5px; font-weight: 700; }
+dialog .modal-foot .btn-ghost { order: 2; }
 .checks { display: flex; flex-wrap: wrap; gap: 8px; }
 .checks label { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border: 1.5px dashed var(--bd-1); border-radius: 12px; font-size: 15px; cursor: pointer; }
 .checks label:has(:checked) { border: 1.5px solid var(--slot-bd); background: var(--slot); }
@@ -1047,3 +1047,30 @@ dialog:not(.panel) .modal-foot .btn-ghost { order: 2; }
 .log .addr { font-size: 13.5px; color: var(--tx-2); text-align: right; white-space: nowrap; }
 .log-day { margin-top: 6px; }
 @media (max-width: 560px) { .log li { grid-template-columns: 10px 44px minmax(0, 1fr); gap: 11px; font-size: 15.5px; } .log .addr { display: none; } .log i { width: 10px; } .slot-box.wide.rule { align-items: flex-start; } }
+
+@media (max-width: 980px) { .split:has(> .hero.lead) { gap: 18px; } }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.tile { min-height: 122px; padding: 18px 22px; border-radius: 26px; text-align: left; font: inherit; color: inherit; background: none; cursor: pointer; overflow-wrap: anywhere; }
+.slot-box.tile b { font-size: 19px; letter-spacing: -0.01em; }
+.tile span { color: var(--tx-2); }
+.tile:hover { border-color: var(--ac); }
+.slot-box.bad { border: 2px solid var(--danger); background: color-mix(in srgb, var(--danger) 18%, var(--bg-0)); }
+.slot-box.bad b, .slot-box.bad span { color: var(--danger); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair.wide-first { grid-template-columns: 3fr 1fr; }
+[hidden] { display: none !important; }
+.swatch { width: 48px; height: 48px; padding: 4px; border: 1.5px solid var(--bd-1); border-radius: 13px; background: none; cursor: pointer; }
+.provider { gap: 14px; padding: 20px 24px; border-radius: 26px; }
+.provider .form { max-width: none; }
+.provider .field { margin-bottom: 10px; }
+.provider-head { display: flex; justify-content: space-between; align-items: center; }
+.provider-head b { font-size: 22px; letter-spacing: -0.02em; }
+.provider summary { cursor: pointer; color: var(--ac); font-weight: 600; font-size: 14.5px; }
+.provider details p { margin: 8px 0 0; font-size: 14.5px; color: var(--tx-2); line-height: 1.5; }
+.slot-box.hook > .acts { flex-wrap: wrap; white-space: normal; }
+.codes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.codes code { padding: 13px; border: 2px solid var(--slot-bd); border-radius: 14px; background: var(--slot); font-family: var(--font-mono); font-size: 15px; text-align: center; }
+.enroll { display: flex; gap: 26px; align-items: center; flex-wrap: wrap; }
+.enroll img { padding: 12px; border-radius: 20px; background: #fff; }
+.enroll .form { flex: 1; min-width: 220px; }
+@media (max-width: 560px) { .tiles { grid-template-columns: 1fr 1fr; gap: 11px; } .tile { min-height: 108px; padding: 14px 16px; border-radius: 22px; } .slot-box.tile b { font-size: 17px; } .pair, .pair.wide-first { grid-template-columns: 1fr; gap: 0; } }

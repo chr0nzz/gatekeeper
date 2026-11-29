@@ -137,7 +137,7 @@ func TestAdminChangesAreLogged(t *testing.T) {
 	}{
 		"user.passwordless_changed": {"/users/" + id + "/passwordless", url.Values{"enabled": {"1"}}},
 		"client.created":            {"/clients", url.Values{"client_id": {"app"}, "name": {"App"}, "redirect_uris": {"https://a.example.com/cb"}}},
-		"settings.updated":          {"/settings", url.Values{"session_max_days": {"14"}}},
+		"settings.updated":          {"/settings/sessions", url.Values{"session_max_days": {"14"}}},
 		"policy.created":            {"/policies", url.Values{"name": {"p"}}},
 		"group.created":             {"/groups", url.Values{"name": {"g"}}},
 		"social.settings_updated":   {"/social", nil},

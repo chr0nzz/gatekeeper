@@ -189,7 +189,7 @@ func TestAdminMutationsDenyAnonymousCallers(t *testing.T) {
 		},
 		{
 			name: "save settings",
-			path: "/settings",
+			path: "/settings/look",
 			form: url.Values{"login_app_name": {"Pwned"}, "allowed_email_domains": {"evil.example.com"}},
 			verify: func(t *testing.T) {
 				if got := a.settings.Get(context.Background(), "login_app_name", ""); got != "GateKeeper" {
@@ -270,7 +270,7 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 		},
 		{
 			name: "save settings",
-			path: "/settings",
+			path: "/settings/look",
 			verify: func(t *testing.T) {
 				if got := a.settings.Get(context.Background(), "login_app_name", ""); got != "GateKeeper" {
 					t.Fatalf("login_app_name is %q, forged POST /settings was applied", got)

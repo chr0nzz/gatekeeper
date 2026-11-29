@@ -1,0 +1,95 @@
+{{template "admin_base" .}}
+{{define "title"}}{{.Title}} - GateKeeper Admin{{end}}
+{{define "content"}}
+{{$v := .V}}
+<div class="split">
+  <section class="hero lead">
+    {{template "back-system" .}}
+    {{if eq .Section "email"}}
+    <h1>Email<br><span>{{if $v.smtp_host}}is set up.{{else}}is off.{{end}}</span></h1>
+    <p class="lede">Used for sign-in codes, invites and password resets.</p>
+    {{else if eq .Section "signup"}}
+    <h1>Sign-up<br><span>{{if eq $v.registration_mode "open"}}is open.{{else if eq $v.registration_mode "approval"}}needs a yes.{{else if eq $v.registration_mode "invite_only"}}is by invite.{{else}}is closed.{{end}}</span></h1>
+    <p class="lede">Who may make an account. Invite links always work.</p>
+    {{else if eq .Section "passwords"}}
+    <h1>Passwords<br><span>of {{$v.password_min_length}} or more.</span></h1>
+    <p class="lede">Checked whenever someone sets a password. Passwords people already have still work.</p>
+    {{else if eq .Section "sessions"}}
+    <h1>Sessions<br><span>and the log.</span></h1>
+    <p class="lede">How long people stay signed in, and how long the log is kept.</p>
+    {{else if eq .Section "look"}}
+    <h1>Look<br><span>of the sign-in page.</span></h1>
+    <p class="lede">What people see when they sign in, register or reset a password.</p>
+    {{else if eq .Section "redirects"}}
+    <h1>Allowed<br><span>redirects.</span></h1>
+    <p class="lede">Where people may be sent after signing in. You need this for forward-auth apps on another domain.</p>
+    {{else}}
+    <h1>Signing<br><span>key.</span></h1>
+    <p class="lede">Signs the tokens your OIDC apps check. It changes by itself, and apps pick up the new one from GateKeeper.</p>
+    {{end}}
+    {{template "flash" .}}
+    {{if eq .Section "email"}}
+    <div class="todo">
+      <form method="POST" action="{{$.AdminBase}}/settings/email/test"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Send a test email <span class="dim">to you, with the saved settings</span></span><button type="submit">Send</button></form>
+      <div><span>Email design</span><button type="button" data-open-dialog="email-design">Open</button></div>
+    </div>
+    {{end}}
+    {{if eq .Section "key"}}<div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/settings">Back</a></div>
+    {{else}}<div class="btns"><button type="submit" form="setting" class="btn btn-primary btn-lg">Save changes</button><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/settings">Cancel</a></div>{{end}}
+  </section>
+  <section class="stage">
+    {{if eq .Section "key"}}
+    {{with .Key}}
+    <div class="todo">
+      <div><span>Type</span><span class="dim">{{.Algorithm}}</span></div>
+      <div><span>Made</span><span class="dim">{{formatdate .CreatedAt}}</span></div>
+      <div><span>Changes</span><span class="dim">{{formatdate .RotatesAt}}</span></div>
+      <div><span>Old keys apps may still use</span><span class="dim">{{.Retired}}</span></div>
+      <div><span class="clip">{{$.BaseURL}}/keys</span><button type="button" data-copy="{{$.BaseURL}}/keys">Copy</button></div>
+    </div>
+    {{else}}<div class="slot-box empty-box"><b>No signing key</b><span>Restart GateKeeper to make one.</span></div>{{end}}
+    {{else}}
+    <form method="POST" action="{{$.AdminBase}}/settings/{{.Section}}" class="form" id="setting">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      {{if eq .Section "email"}}
+      <div class="pair wide-first">
+        <label class="field"><span class="field-label">Mail server</span><input class="input" name="smtp_host" value="{{$v.smtp_host}}" placeholder="smtp.example.com" autocomplete="off"></label>
+        <label class="field"><span class="field-label">Port</span><input class="input" type="number" name="smtp_port" value="{{$v.smtp_port}}" min="1" max="65535" required></label>
+      </div>
+      <label class="field"><span class="field-label">Encryption</span><select class="input select" name="smtp_tls"><option value="starttls" {{if eq $v.smtp_tls "starttls"}}selected{{end}}>STARTTLS, usually port 587</option><option value="tls" {{if eq $v.smtp_tls "tls"}}selected{{end}}>TLS, usually port 465</option><option value="none" {{if eq $v.smtp_tls "none"}}selected{{end}}>None</option></select></label>
+      <label class="field"><span class="field-label">Username</span><input class="input" name="smtp_username" value="{{$v.smtp_username}}" autocomplete="off"></label>
+      <label class="field"><span class="field-label">Password</span><input class="input" type="password" name="smtp_password" placeholder="Leave empty to keep it" autocomplete="new-password"></label>
+      <label class="field"><span class="field-label">Send from</span><input class="input" type="email" name="smtp_from" value="{{$v.smtp_from}}" placeholder="auth@example.com"></label>
+      <label class="field"><span class="field-label">Sender name</span><input class="input" name="email_sender_name" value="{{$v.email_sender_name}}" placeholder="GateKeeper"></label>
+      {{else if eq .Section "signup"}}
+      <label class="field"><span class="field-label">Who may make an account</span><select class="input select" name="registration_mode">{{range $key, $name := .Modes}}<option value="{{$key}}" {{if eq $key $v.registration_mode}}selected{{end}}>{{$name}}</option>{{end}}</select></label>
+      <label class="field"><span class="field-label">Email domains that may sign up, optional</span><input class="input" name="registration_allowed_domains" value="{{$v.registration_allowed_domains}}" placeholder="example.com, example.org"><span class="field-hint">For open and approval. Separate them with commas. Empty means any.</span></label>
+      <label class="field"><span class="field-label">Email domains that may sign in, optional</span><input class="input" name="allowed_email_domains" value="{{$v.allowed_email_domains}}" placeholder="example.com, example.org"><span class="field-hint">For everyone, including people who already have an account. Empty means any.</span></label>
+      <div class="checks"><label><input type="checkbox" name="key_requests_enabled" value="1" {{if eq $v.key_requests_enabled "1"}}checked{{end}}>People can ask for a key to an app they cannot open</label></div>
+      {{else if eq .Section "passwords"}}
+      <label class="field"><span class="field-label">Shortest password</span><input class="input" type="number" name="password_min_length" value="{{$v.password_min_length}}" min="8" max="128" required></label>
+      <div class="field-label">Must also have</div>
+      <div class="checks">
+        <label><input type="checkbox" name="password_require_uppercase" value="1" {{if eq $v.password_require_uppercase "1"}}checked{{end}}>A capital letter</label>
+        <label><input type="checkbox" name="password_require_number" value="1" {{if eq $v.password_require_number "1"}}checked{{end}}>A number</label>
+        <label><input type="checkbox" name="password_require_symbol" value="1" {{if eq $v.password_require_symbol "1"}}checked{{end}}>A symbol</label>
+      </div>
+      {{else if eq .Section "sessions"}}
+      <label class="field"><span class="field-label">Sign out after this many hours without use</span><input class="input" type="number" name="session_ttl_hours" value="{{$v.session_ttl_hours}}" min="1" max="720" required></label>
+      <label class="field"><span class="field-label">Sign in again after this many days</span><input class="input" type="number" name="session_max_days" value="{{$v.session_max_days}}" min="0" max="3650" required><span class="field-hint">Even for people who use it every day. 0 means no limit.</span></label>
+      <label class="field"><span class="field-label">Keep the log for this many days</span><input class="input" type="number" name="audit_retention_days" value="{{$v.audit_retention_days}}" min="0" max="3650" required><span class="field-hint">Older entries are deleted when you save. 0 keeps everything.</span></label>
+      {{else if eq .Section "look"}}
+      <label class="field"><span class="field-label">Name</span><input class="input" name="login_app_name" value="{{$v.login_app_name}}" placeholder="GateKeeper"></label>
+      <label class="field"><span class="field-label">Line under the heading</span><input class="input" name="login_tagline" value="{{$v.login_tagline}}" placeholder="Sign in to open your apps."></label>
+      <label class="field"><span class="field-label">Logo address</span><input class="input" type="url" name="login_logo_url" value="{{$v.login_logo_url}}" placeholder="https://example.com/logo.png"></label>
+      {{else}}
+      <label class="field"><span class="field-label">Domains, one per line</span><textarea class="input mono" name="redirect_allowed_hosts" rows="6" placeholder="example.net&#10;app.example.org">{{$v.redirect_allowed_hosts}}</textarea><span class="field-hint">A domain also allows everything under it. Your own domain is always allowed.</span></label>
+      {{end}}
+    </form>
+    {{end}}
+  </section>
+</div>
+{{if eq .Section "email"}}
+<dialog id="email-design"><div class="modal-head"><h2>Email design</h2><p>Every email uses this.</p></div><form method="POST" action="{{$.AdminBase}}/settings/email-design"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Logo address</span><input class="input" type="url" name="email_logo_url" value="{{$v.email_logo_url}}" placeholder="https://example.com/logo.png"><span class="field-hint">Empty shows the sender name.</span></label><label class="field"><span class="field-label">Colour</span><span class="with-btn"><input type="color" class="swatch" name="email_accent_color_picker" value="{{$v.email_accent_color}}" data-sync-target="#email_accent_color" aria-label="Pick a colour"><input class="input mono" id="email_accent_color" name="email_accent_color" value="{{$v.email_accent_color}}" pattern="#[0-9a-fA-F]{6}" data-sync-target="[name=email_accent_color_picker]"></span></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></dialog>
+{{end}}
+{{end}}

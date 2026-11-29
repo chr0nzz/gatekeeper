@@ -1,283 +1,71 @@
 {{template "admin_base" .}}
 {{define "title"}}My account - GateKeeper Admin{{end}}
-{{define "crumbs"}}<span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <b>My account</b>{{end}}
 {{define "content"}}
-
-<div class="page-head">
-  <div style="display:flex;align-items:center;gap:14px">
-    <div style="width:44px;height:44px;border-radius:10px;background:var(--ac-bg);border:1px solid var(--ac-bd);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;color:var(--ac);flex-shrink:0">
-      {{if .Admin}}{{if .Admin.DisplayName}}{{slice .Admin.DisplayName 0 1}}{{else}}{{slice .Admin.Email 0 1}}{{end}}{{end}}
+{{$name := ""}}{{with .Admin}}{{$name = .DisplayName}}{{if not $name}}{{$name = .Email}}{{end}}{{end}}
+<div class="split">
+  <section class="hero lead">
+    {{template "back-system" .}}
+    <h1>{{$name}}<br><span>{{if or .TOTPEnabled .Passkeys}}Well protected.{{else}}Password only.{{end}}</span></h1>
+    <p class="lede">{{with .Admin}}{{.Email}}. {{end}}Your admin account.</p>
+    {{template "flash" .}}
+    <div class="todo">
+      <div><span>Name</span><button type="button" data-open-dialog="name-dialog">Change</button></div>
+      <div><span>Password</span><button type="button" data-open-dialog="password-dialog">Change</button></div>
+      <form method="POST" action="{{$.AdminBase}}/profile/revoke-sessions"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Signed in on {{if gt .SessionCount 1}}{{.SessionCount}} devices{{else}}this device{{end}}</span>{{if gt .SessionCount 1}}<button type="submit" data-confirm="Sign out on every other device?">Sign out the others</button>{{end}}</form>
+      <div><span>Account ID <span class="dim mono">{{.AdminID}}</span></span><button type="button" data-copy="{{.AdminID}}">Copy</button></div>
+      <form method="POST" action="{{$.AdminBase}}/profile/api-key/rotate"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>API key <span class="dim">{{if .HasAPIKey}}is set{{else}}is not set{{end}}</span></span>{{if .HasAPIKey}}<button type="submit" data-confirm="Make a new key? The one you have stops working.">Replace</button>{{else}}<button type="submit">Make one</button>{{end}}</form>
     </div>
-    <div>
-      <h1 style="font-size:18px;margin:0">
-        {{if .Admin}}{{if .Admin.DisplayName}}{{.Admin.DisplayName}}{{else}}{{.Admin.Email}}{{end}}{{end}}
-      </h1>
-      {{if .Admin}}{{if .Admin.DisplayName}}<div style="font-size:12px;color:var(--tx-3);margin-top:2px">{{.Admin.Email}}</div>{{end}}{{end}}
-      <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
-        <span class="tag" style="font-family:var(--font-mono)">{{.AdminID}}</span>
-        <button class="btn btn-ghost btn-xs" data-copy="{{.AdminID}}">
-          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM5 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg>
-        </button>
-      </div>
-    </div>
-  </div>
-  <div class="head-actions">
-    <span class="pill pill-ok"><span class="dot"></span>Active</span>
-  </div>
-</div>
-
-{{if .Error}}<div class="alert alert-err" style="margin-bottom:14px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-4 6 8 8m0-8-8 8"/></svg><div><b>{{.Error}}</b></div></div>{{end}}
-{{if .Success}}<div class="alert alert-ok" style="margin-bottom:14px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 14l-4-4 1.5-1.5L11 13l5-5L17.5 9.5z"/></svg><div><b>{{.Success}}</b></div></div>{{end}}
-
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-
-  <div class="card">
-    <div class="card-head">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9c0-4 4-6 8-6s8 2 8 6v1H4z"/></svg>
-      <h3>Profile</h3>
-    </div>
-    <div class="card-body">
-      <form method="POST" action="{{$.AdminBase}}/profile/display-name">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <label class="field">
-          <span class="field-label">Display name</span>
-          <input class="input" type="text" name="display_name" value="{{if .Admin}}{{.Admin.DisplayName}}{{end}}" placeholder="e.g. Alice">
-          <span class="field-hint">Shown in the sidebar and on the Admins page.</span>
-        </label>
-        <button type="submit" class="btn btn-ghost btn-sm">Save</button>
-      </form>
-      <div style="border-top:1px solid var(--bd-0);margin-top:16px;padding-top:14px">
-        <dl class="dlist">
-          <dt>Email</dt>
-          <dd style="font-family:var(--font-mono);font-size:12px">{{if .Admin}}{{.Admin.Email}}{{end}}</dd>
-          <dt>TOTP</dt>
-          <dd>{{if .TOTPEnabled}}<span class="pill pill-ok"><span class="dot"></span>Enrolled</span>{{else}}<span class="pill pill-off">Not enrolled</span>{{end}}</dd>
-          <dt>Passkeys</dt>
-          <dd>{{if .Passkeys}}{{len .Passkeys}}{{else}}<span style="color:var(--tx-3)">none</span>{{end}}</dd>
-          <dt>Active sessions</dt>
-          <dd>{{if .SessionCount}}{{.SessionCount}}{{else}}<span style="color:var(--tx-3)">1</span>{{end}}</dd>
-        </dl>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <div class="card-head">
-      <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10V8a6 6 0 0 1 12 0v2M5 10h14v11H5z"/></svg>
-      <h3>Security</h3>
-    </div>
-    <div class="card-body" style="display:flex;flex-direction:column;gap:10px">
-      <div style="padding:12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-        <div style="font-size:12.5px;font-weight:600;margin-bottom:10px">Change password</div>
-        <form method="POST" action="{{$.AdminBase}}/profile/password" style="display:flex;flex-direction:column;gap:8px">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <input class="input" type="password" name="current_password" required autocomplete="current-password" placeholder="Current password">
-          <input class="input" type="password" name="new_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password" placeholder="New password ({{.PasswordMinLength}}+ chars)">
-          <input class="input" type="password" name="confirm_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password" placeholder="Confirm new password">
-          {{if .TOTPEnabled}}<input class="input mono" type="text" name="totp_code" required autocomplete="one-time-code" placeholder="Authenticator or recovery code">{{end}}
-          <div><button type="submit" class="btn btn-ghost btn-sm">Update password</button></div>
-        </form>
-      </div>
-      <div style="display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--bg-2);border:1px solid var(--bd-0);border-radius:8px">
-        <div style="flex:1;min-width:0">
-          <div style="font-size:12.5px;font-weight:600">Revoke other sessions</div>
-          <div style="font-size:11.5px;color:var(--tx-2)">Signs you out everywhere except this browser.</div>
-        </div>
-        <form method="POST" action="{{$.AdminBase}}/profile/revoke-sessions">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <button type="submit" class="btn btn-warning btn-sm">
-            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM5 5l14 14"/></svg>
-            Revoke
-          </button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-</div>
-
-<div class="card" style="margin-top:14px">
-  <div class="card-head">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6a4 4 0 1 0 8 0 4 4 0 0 0-8 0zM8 12v9l4-2 4 2v-9"/></svg>
-    <h3>Authenticator app (TOTP)</h3>
-    {{if not (or .EnrollTOTP .TOTPEnabled)}}
-    <div class="head-actions">
-      <a href="{{$.AdminBase}}/profile/totp/enroll" class="btn btn-ghost btn-sm">
-        Set up
-      </a>
-    </div>
+  </section>
+  <section class="stage stack">
+    {{if .NewAPIKey}}
+    <h2 class="stage-title">Your API key</h2>
+    <div class="copy-line"><code>{{.NewAPIKey}}</code><button type="button" data-copy="{{.NewAPIKey}}">Copy</button></div>
+    <p class="dim" style="margin:0">Copy it now, it is not shown again. Send it as the X-Api-Key header. It only works for addresses under /api.</p>
     {{end}}
-  </div>
-  <div class="card-body">
     {{if .RecoveryCodes}}
-      <div class="alert alert-warn" style="margin-bottom:14px"><div><b>Save these recovery codes now.</b> Each code works once. They will not be shown again.</div></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
-        {{range .RecoveryCodes}}<code style="font-family:var(--font-mono);font-size:13px;padding:8px 12px;background:var(--bg-2);border:1px solid var(--bd-1);border-radius:6px;text-align:center">{{.}}</code>{{end}}
-      </div>
-      <a href="{{$.AdminBase}}/profile" class="btn btn-primary btn-sm">I've saved my codes</a>
+    <h2 class="stage-title">Save these recovery codes</h2>
+    <div class="codes">{{range .RecoveryCodes}}<code>{{.}}</code>{{end}}</div>
+    <p class="dim" style="margin:0">Each one works once, instead of a code from your phone. They are not shown again.</p>
+    <div class="btns"><a href="{{$.AdminBase}}/profile" class="btn btn-primary btn-lg">I saved them</a></div>
     {{else if .EnrollTOTP}}
-      <div style="display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:flex-start">
-        <div class="qr-card">
-          <div style="background:#fff;padding:10px;border-radius:6px;display:inline-block"><img src="data:image/png;base64,{{.QRCodeB64}}" width="160" height="160" alt="QR Code"></div>
-        </div>
-        <div>
-          <div style="font-size:13px;font-weight:600;margin-bottom:4px">Scan with your authenticator app, then verify</div>
-          <div style="font-size:12px;color:var(--tx-2);margin-bottom:14px">Works with 1Password, Authy, Google Authenticator, and any RFC 6238 app.</div>
-          <details style="margin-bottom:12px;font-size:12px">
-            <summary style="color:var(--tx-2);cursor:pointer">Can't scan? Enter manually</summary>
-            <div style="margin-top:8px;display:flex;gap:6px;align-items:center;padding:8px 10px;background:var(--bg-2);border:1px solid var(--bd-1);border-radius:6px;font-family:var(--font-mono);font-size:11.5px;letter-spacing:0.06em">
-              {{.Secret}}
-              <button type="button" class="btn btn-ghost btn-xs" data-copy="{{.Secret}}">
-                <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM5 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg>
-              </button>
-            </div>
-          </details>
-          <form method="POST" action="{{$.AdminBase}}/profile/totp/enroll">
-            <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-            <input type="hidden" name="secret" value="{{.Secret}}">
-            <label class="field">
-              <span class="field-label">Confirmation code</span>
-              <input class="input mono" type="text" name="code" required autofocus maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" style="max-width:140px;letter-spacing:0.15em;font-size:18px">
-            </label>
-            <div style="display:flex;gap:8px">
-              <button type="submit" class="btn btn-primary btn-sm">Confirm and enable</button>
-              <a href="{{$.AdminBase}}/profile" class="btn btn-quiet btn-sm">Cancel</a>
-            </div>
-          </form>
-        </div>
-      </div>
-    {{else if .TOTPEnabled}}
-      <div style="display:flex;align-items:center;gap:14px">
-        <div style="flex:1">
-          <div style="font-size:13px;font-weight:500;margin-bottom:2px">Authenticator enrolled</div>
-          <div style="font-size:12px;color:var(--tx-2)">Password sign-in requires a code. Passkey sign-in does not.</div>
-        </div>
-      </div>
-      <div style="border-top:1px solid var(--bd-0);margin-top:16px;padding-top:14px">
-        <form method="POST" action="{{$.AdminBase}}/profile/totp/disable">
-          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-          <label class="field" style="margin-bottom:8px">
-            <span class="field-label">Authenticator or recovery code</span>
-            <input class="input mono" type="text" name="code" required autocomplete="one-time-code" placeholder="000000" style="max-width:200px;letter-spacing:0.12em">
-          </label>
-          <button type="submit" class="btn btn-ghost btn-sm" formaction="{{$.AdminBase}}/profile/totp/recovery-codes">New recovery codes</button>
-          <button type="submit" class="btn btn-danger btn-sm">Remove authenticator</button>
-        </form>
-      </div>
-    {{else}}
-      <div style="display:flex;align-items:center;gap:14px">
-        <div style="flex:1">
-          <div style="font-size:13px;font-weight:500;margin-bottom:2px">No authenticator enrolled</div>
-          <div style="font-size:12px;color:var(--tx-2)">Add TOTP to protect your admin account with a second factor.</div>
-        </div>
-        <a href="{{$.AdminBase}}/profile/totp/enroll" class="btn btn-ghost btn-sm">Set up</a>
-      </div>
-    {{end}}
-  </div>
-</div>
-
-<div class="card" style="margin-top:14px">
-  <div class="card-head">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM3 21v-1a5 5 0 0 1 5-5h2c.7 0 1.3.1 2 .3M19 13l-2 2 4 4-2 2-4-4-2 2v-4l4-4z"/></svg>
-    <h3>Passkeys</h3>
-    <div class="head-actions">
-      <a href="{{$.AdminBase}}/profile/passkey" class="btn btn-primary btn-sm">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
-        Add passkey
-      </a>
+    <h2 class="stage-title">Scan this with your authenticator app</h2>
+    <div class="enroll">
+      <img src="data:image/png;base64,{{.QRCodeB64}}" width="200" height="200" alt="QR code">
+      <form method="POST" action="{{$.AdminBase}}/profile/totp/enroll" class="form">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="secret" value="{{.Secret}}">
+        <label class="field"><span class="field-label">The 6 digits it shows</span><input class="input mono" name="code" required autofocus maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></label>
+        <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Turn on</button><a href="{{$.AdminBase}}/profile" class="btn btn-ghost btn-lg">Cancel</a></div>
+      </form>
     </div>
-  </div>
-  <div class="card-body tight">
-    {{if .Passkeys}}
-    <table class="table">
-      <thead><tr><th>Name</th><th>Registered</th><th style="width:48px"></th></tr></thead>
-      <tbody>
-      {{range .Passkeys}}
-      <tr>
-        <td style="font-weight:500">{{.Name}}</td>
-        <td class="mono" style="color:var(--tx-2)">{{.CreatedAt}}</td>
-        <td>
-          <form method="POST" action="{{$.AdminBase}}/profile/passkey/{{.ID}}/delete" style="display:inline">
-            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-            <button type="submit" class="btn btn-quiet btn-xs" style="color:var(--danger)" data-confirm="Remove this passkey?">
-              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/></svg>
-            </button>
-          </form>
-        </td>
-      </tr>
-      {{end}}
-      </tbody>
-    </table>
-    {{else}}
-    <div class="empty">
-      <div class="ic-bg">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM3 21v-1a5 5 0 0 1 5-5h2c.7 0 1.3.1 2 .3M19 13l-2 2 4 4-2 2-4-4-2 2v-4l4-4z"/></svg>
-      </div>
-      <h4>No passkeys registered</h4>
-      <p>Passkeys let you sign in with Touch ID, Face ID, or a security key.</p>
-      <a href="{{$.AdminBase}}/profile/passkey" class="btn btn-primary btn-sm">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg>
-        Add passkey
-      </a>
-    </div>
-    {{end}}
-    {{if .RegisterPasskey}}
-    <div style="padding:16px;border-top:1px solid var(--bd-0)">
-      <div id="gk-passkey-error" class="alert alert-err" style="display:none;margin-bottom:12px"></div>
-      <div style="display:flex;gap:8px;align-items:flex-end">
-        <label class="field" style="margin:0;flex:1">
-          <span class="field-label">Passkey name</span>
-          <input class="input" type="text" id="gk-passkey-name" value="Admin passkey">
-        </label>
-        <button id="gk-passkey-register-btn" data-begin="{{$.AdminBase}}/profile/passkey/begin" data-finish="{{$.AdminBase}}/profile/passkey/finish" data-done="{{$.AdminBase}}/profile?success=passkey" class="btn btn-ghost btn-sm">Register</button>
-      </div>
+    <div class="copy-line"><code>{{.Secret}}</code><button type="button" data-copy="{{.Secret}}">Copy</button></div>
+    {{else if .RegisterPasskey}}
+    <h2 class="stage-title">Add a passkey</h2>
+    <div id="gk-passkey-error" class="alert alert-err" style="display:none;margin:0"></div>
+    <div class="form">
+      <label class="field"><span class="field-label">Name</span><input class="input" type="text" id="gk-passkey-name" value="Admin passkey"></label>
+      <div class="btns"><button type="button" id="gk-passkey-register-btn" data-begin="{{$.AdminBase}}/profile/passkey/begin" data-finish="{{$.AdminBase}}/profile/passkey/finish" data-done="{{$.AdminBase}}/profile?success=passkey" class="btn btn-primary btn-lg">Add passkey</button><a href="{{$.AdminBase}}/profile" class="btn btn-ghost btn-lg">Cancel</a></div>
     </div>
     <script src="/static/js/passkey.js"></script>
-    {{end}}
-  </div>
-</div>
-
-<div class="card" style="margin-top:14px">
-  <div class="card-head">
-    <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4a5 5 0 1 0 4.6 7H22v3h-3v3h-3v-3h-1.4A5 5 0 0 1 14 4zM9 9h.01"/></svg>
-    <h3>API key</h3>
-  </div>
-  <div class="card-body">
-    <div style="font-size:12.5px;color:var(--tx-2);margin-bottom:14px">Use this key to authenticate server-side requests to the GateKeeper admin API. Send it as an <code style="font-family:var(--font-mono);font-size:11.5px;background:var(--bg-2);padding:1px 5px;border-radius:4px">X-Api-Key</code> header.</div>
-    {{if .NewAPIKey}}
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
-      <div style="flex:1;font-family:var(--font-mono);font-size:12px;padding:8px 10px;background:var(--bg-2);border:1px solid var(--ac);border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{.NewAPIKey}}</div>
-      <button type="button" class="btn btn-ghost btn-xs" data-copy="{{.NewAPIKey}}" title="Copy">
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M5 7H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-1"/></svg>
-      </button>
-    </div>
-    <div class="alert alert-warn" style="margin-bottom:14px">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2L1 21h22zM12 9v5M12 18v.5"/></svg>
-      <div>Copy this key now. Only a hash is stored, so it cannot be shown again. Generate a new one if you lose it.</div>
-    </div>
-    {{else if .HasAPIKey}}
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:12.5px;color:var(--tx-2)">
-      <span class="tag">Key set</span>
-      <span>Only a hash is stored, so the value cannot be shown again.</span>
-    </div>
     {{else}}
-    <div style="font-size:12.5px;color:var(--tx-2);margin-bottom:14px">No API key generated yet.</div>
+    <h2 class="stage-title">How you sign in</h2>
+    <div class="slot-row">
+      <div class="slot-box on"><b>Password</b><span>Set</span></div>
+      <div class="slot-box {{if .Passkeys}}on{{end}}"><b>Passkeys</b><span>{{if .Passkeys}}{{len .Passkeys}} added{{else}}None{{end}}</span></div>
+      <div class="slot-box {{if .TOTPEnabled}}on{{end}}"><b>Authenticator</b><span>{{if .TOTPEnabled}}After the password{{else}}Off{{end}}</span></div>
+    </div>
+    <div class="todo">
+      {{range .Passkeys}}<form method="POST" action="{{$.AdminBase}}/profile/passkey/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}} <span class="dim">passkey, added {{unixdate .CreatedAt}}</span></span><button type="submit" class="bad" data-confirm="Remove this passkey?">Remove</button></form>{{end}}
+      <div><span>{{if .Passkeys}}Another passkey{{else}}Passkey{{end}} <span class="dim">fingerprint, face or security key</span></span><a href="{{$.AdminBase}}/profile/passkey">Add</a></div>
+      {{if .TOTPEnabled}}<div><span>Authenticator app</span><span class="acts"><button type="button" data-open-dialog="codes-dialog">New recovery codes</button><button type="button" class="bad" data-open-dialog="totp-dialog">Remove</button></span></div>
+      {{else}}<div><span>Authenticator app <span class="dim">a code after your password</span></span><a href="{{$.AdminBase}}/profile/totp/enroll">Set up</a></div>{{end}}
+    </div>
     {{end}}
-    <div style="font-size:12px;color:var(--tx-3);margin-bottom:14px">A key may only be used for the <code style="font-family:var(--font-mono);font-size:11px;background:var(--bg-2);padding:1px 5px;border-radius:4px">/api</code> endpoints. It cannot read the rest of the admin panel.</div>
-    <form method="POST" action="{{$.AdminBase}}/profile/api-key/rotate" id="gk-apikey-form" {{if .HasAPIKey}}data-confirm="Generate a new key? The current key stops working immediately."{{end}}>
-      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <button type="submit" class="btn btn-ghost btn-sm">
-        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>
-        {{if .HasAPIKey}}Rotate key{{else}}Generate key{{end}}
-      </button>
-    </form>
-    <script nonce="__CSP_NONCE__">
-    document.getElementById('gk-apikey-form')?.addEventListener('submit', function(e) {
-      var msg = this.dataset.confirm;
-      if (msg && !confirm(msg)) e.preventDefault();
-    });
-    </script>
-  </div>
+  </section>
 </div>
-
+<dialog id="name-dialog"><div class="modal-head"><h2>Your name</h2></div><form method="POST" action="{{$.AdminBase}}/profile/display-name"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Name</span><input class="input" name="display_name" value="{{with .Admin}}{{.DisplayName}}{{end}}" autocomplete="off"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save</button></div></form></dialog>
+<dialog id="password-dialog"><div class="modal-head"><h2>Change your password</h2><p>You are signed out on every other device.</p></div><form method="POST" action="{{$.AdminBase}}/profile/password"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Password you have now</span><input class="input" type="password" name="current_password" required autocomplete="current-password"></label><label class="field"><span class="field-label">New password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="new_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label><label class="field"><span class="field-label">New password again</span><input class="input" type="password" name="confirm_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>{{if .TOTPEnabled}}<label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="totp_code" required autocomplete="one-time-code"></label>{{end}}</div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Change password</button></div></form></dialog>
+{{if .TOTPEnabled}}
+<dialog id="codes-dialog"><div class="modal-head"><h2>New recovery codes</h2><p>The codes you have now stop working.</p></div><form method="POST" action="{{$.AdminBase}}/profile/totp/recovery-codes"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="code" required autocomplete="one-time-code"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Make new codes</button></div></form></dialog>
+<dialog id="totp-dialog"><div class="modal-head"><h2>Remove the authenticator?</h2><p>Your password alone will be enough to sign in.</p></div><form method="POST" action="{{$.AdminBase}}/profile/totp/disable"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="code" required autocomplete="one-time-code"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-danger">Remove</button></div></form></dialog>
+{{end}}
 {{end}}
