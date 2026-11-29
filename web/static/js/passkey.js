@@ -64,6 +64,7 @@ function encodeCredentialAssertion(credential) {
 async function beginPasskeyLogin(beginURL, finishURL, redirectURI, oidcRequest, errorEl) {
   try {
     const beginResp = await fetch(beginURL, { method: 'POST' });
+    if (!beginResp.ok) throw new Error(await beginResp.text());
     const sessID = beginResp.headers.get('X-Passkey-Session');
     const options = prepareCredentialRequestOptions(await beginResp.json());
     const credential = await navigator.credentials.get(options);
@@ -77,7 +78,7 @@ async function beginPasskeyLogin(beginURL, finishURL, redirectURI, oidcRequest, 
       body: JSON.stringify(encodeCredentialAssertion(credential)),
     });
     if (finishResp.ok) {
-      const target = (await finishResp.text()).trim();
+      const target = finishResp.headers.get('X-Redirect') || (await finishResp.text()).trim();
       window.location.href = target || '/';
     } else {
       const text = await finishResp.text();
@@ -85,7 +86,7 @@ async function beginPasskeyLogin(beginURL, finishURL, redirectURI, oidcRequest, 
       errorEl.style.display = '';
     }
   } catch (err) {
-    errorEl.textContent = err.message || 'Authentication failed.';
+    errorEl.textContent = err.name === 'NotAllowedError' ? 'No passkey was used. Try again.' : err.message || 'Authentication failed.';
     errorEl.style.display = '';
   }
 }

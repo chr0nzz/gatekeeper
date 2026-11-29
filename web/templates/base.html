@@ -6,8 +6,8 @@
 <title>{{block "title" .}}GateKeeper{{end}}</title>
 <link rel="preload" href="/static/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
-<link rel="manifest" href="/manifest.json">
+{{block "app-links" .}}<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<link rel="manifest" href="/manifest.json">{{end}}
 <meta name="theme-color" content="#0a1a1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -22,3 +22,47 @@
 </body>
 </html>
 {{end}}
+{{define "gate-theme"}}<div class="auth-toggle">
+    <div class="theme-toggle">
+      <button data-theme="light" title="Light">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V2M12 22v-2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+      </button>
+      <button data-theme="auto" title="System">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg>
+      </button>
+      <button data-theme="dark" title="Dark">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </div>{{end}}
+{{define "gate-logo"}}{{if .BrandLogoURL}}<img class="gate-logo wide" src="{{.BrandLogoURL}}" alt="" data-hide-on-error="1">{{else}}<span class="gate-logo"></span>{{end}}{{end}}
+{{define "gate-error"}}{{if .Error}}<div class="alert alert-err" role="alert"><b>{{.Error}}</b></div>{{end}}{{end}}
+{{define "gate-back"}}<a class="gate-back" href="{{.}}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>Back</a>{{end}}
+{{define "code-input"}}<span class="code-input"><input type="text" name="code" required autofocus maxlength="6" pattern="[0-9]{6}" inputmode="numeric" autocomplete="one-time-code" aria-label="6-digit code"><i></i><i></i><i></i><i></i><i></i><i></i></span>{{end}}
+{{define "app-icon"}}{{if .HasIcon}}<img class="app-tile" src="{{.IconPath}}" alt="" loading="lazy">{{else}}<span class="app-tile letter" style="--h:{{hue .Name}}" aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}
+{{define "panel-flash"}}{{template "gate-error" .}}{{if .Success}}<div class="alert alert-ok" style="margin:0"><b>{{.Success}}</b></div>{{end}}{{end}}
+{{define "panel-dock"}}<nav class="dock user-dock" aria-label="Main">
+  <a class="dock-logo" href="/" aria-label="GateKeeper"></a>
+  <a class="dock-link {{if eq .Page "home"}}on{{end}}" href="/">Home</a>
+  <a class="dock-link {{if eq .Page "security"}}on{{end}}" href="/security">Security</a>
+  <a class="dock-link {{if eq .Page "devices"}}on{{end}}" href="/devices">Devices</a>
+  <span class="dock-sep"></span>
+  <button type="button" class="dock-link" data-dock-menu="dock-menu" aria-haspopup="true" aria-expanded="false">More</button>
+</nav>
+<div class="dock-menu user-menu" id="dock-menu">
+  <div class="who">{{.User.Email}}</div>
+  <div class="theme-row">Theme <div class="theme-toggle">
+      <button data-theme="light" title="Light">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V2M12 22v-2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+      </button>
+      <button data-theme="auto" title="System">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg>
+      </button>
+      <button data-theme="dark" title="Dark">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div></div>
+  <form method="POST" action="/logout"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="row-btn">Sign out</button></form>
+</div>
+<script src="/static/js/theme.js"></script>
+<script src="/static/js/panel.js"></script>{{end}}

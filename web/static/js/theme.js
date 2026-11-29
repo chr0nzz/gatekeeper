@@ -90,11 +90,6 @@ document.addEventListener('DOMContentLoaded', function () {
 document.addEventListener('click', function (e) {
   var el;
 
-  if ((el = e.target.closest('[data-toggle-name-form]'))) {
-    var form = document.getElementById('name-form');
-    if (form) form.style.display = form.style.display === 'none' ? 'flex' : 'none';
-    return;
-  }
   if ((el = e.target.closest('[data-user-method]'))) {
     var m = el.getAttribute('data-user-method');
     var fn = window.setMethod || window.setNewUserMethod || window.setDashUserMethod;
@@ -135,3 +130,26 @@ document.addEventListener('DOMContentLoaded', function () {
     if (e.key === 'Escape') show('');
   });
 });
+
+document.addEventListener('click', function (e) {
+  var btn = e.target.closest('[data-copy]');
+  if (!btn || !navigator.clipboard) return;
+  var text = btn.dataset.copy.trim();
+  navigator.clipboard.writeText(text).then(function () {
+    btn.setAttribute('data-copied', '1');
+    setTimeout(function () { btn.removeAttribute('data-copied'); }, 1400);
+    if (window.GK) {
+      window.GK.toast({ kind: 'ok', title: 'Copied', body: text.length > 48 ? text.slice(0, 48) + '…' : text });
+    } else if (!btn.dataset.label) {
+      btn.dataset.label = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(function () { btn.textContent = btn.dataset.label; delete btn.dataset.label; }, 1400);
+    }
+  });
+});
+
+if (window.matchMedia('(pointer: coarse)').matches) {
+  document.addEventListener('focusout', function () {
+    setTimeout(function () { window.scrollTo(window.scrollX, window.scrollY); }, 120);
+  });
+}

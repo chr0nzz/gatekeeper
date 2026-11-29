@@ -36,7 +36,7 @@
     <div class="slot-box empty-box"><b>Nobody here yet</b><span>Add a person or send an invite.</span></div>
     {{else}}
     <div class="keys-scroll">
-      <table class="keys {{.SlotSize}}" id="key-grid" data-csrf="{{.CSRFToken}}" data-url="{{.AdminBase}}/apps/key">
+      <table class="keys {{.SlotSize}}" style="--apps:{{len .Apps}}" id="key-grid" data-csrf="{{.CSRFToken}}" data-url="{{.AdminBase}}/apps/key">
         {{if .Apps}}<thead><tr><th></th>{{range .Apps}}<th title="{{.Name}}"><a href="{{$.AdminBase}}/apps/view?key={{.Key}}">{{template "app-icon" .}}<span>{{.Name}}</span></a></th>{{end}}</tr></thead>{{end}}
         {{range .Sections}}
         {{if .Name}}<tbody class="fold"><tr><th colspan="{{len $.Apps}}" scope="rowgroup"><button type="button" data-fold aria-expanded="{{.Open}}">{{.Name}} <span class="dim">{{len .Rows}}</span></button></th><th></th></tr></tbody>{{end}}

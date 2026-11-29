@@ -141,7 +141,7 @@ func TestPostLoginRejectsWrongPasswordAndUnknownEmailWithOneMessage(t *testing.T
 	if n := uiAuthSessionRows(t, u); n != 0 {
 		t.Errorf("sessions created = %d, want 0", n)
 	}
-	if wrongPass.Body.String() != unknown.Body.String() {
+	if wrongPass.Body.String() != strings.ReplaceAll(unknown.Body.String(), "ghost@example.com", uiAuthEmail) {
 		t.Error("rejection pages differ, which lets an attacker enumerate accounts")
 	}
 	if u.auditCount(audit.EventLoginSuccess) != 0 {
@@ -280,5 +280,63 @@ func TestPostLogoutDestroysSessionAndGetLogoutIsNotAllowed(t *testing.T) {
 	after := u.get("/", cookie)
 	if after.Code != http.StatusFound || location(after) != "/login" {
 		t.Errorf("home after logout = %d %q, want 302 /login", after.Code, location(after))
+	}
+}
+
+func TestLoginPageKeepsTheAppAfterAnError(t *testing.T) {
+	u := newUIHarness(t)
+	u.set(t, "registration_mode", "open")
+	u.set(t, "redirect_allowed_hosts", "photos.example.net")
+	for _, k := range []string{"enabled", "client_id", "client_secret"} {
+		u.set(t, "social_google_"+k, "1")
+	}
+	u.h.redirects.SetExtraHosts(func() []string { return []string{"photos.example.net"} })
+	u.db.Exec(`INSERT INTO forward_apps (id,name,host,created_at) VALUES ('f','Photos','photos.example.net',1)`)
+	target := "https://photos.example.net/album"
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"first":       u.get("/login?redirect_uri=" + url.QueryEscape(target)),
+		"after error": u.postForm("/login", url.Values{"email": {"ghost@example.com"}, "password": {"x"}, "login_mode": {"password"}, "redirect_uri": {target}}),
+	} {
+		body := rec.Body.String()
+		for _, want := range []string{"to Photos", "/auth/social/google/begin", "/register", `value="` + target + `"`} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: no %q", name, want)
+			}
+		}
+	}
+	if body := u.get("/login?redirect_uri=" + url.QueryEscape("https://evil.example.org/")).Body.String(); !strings.Contains(body, "to GateKeeper") {
+		t.Error("an address that is not allowed changed the page")
+	}
+}
+
+func TestSocialLoginRemembersWhereToGo(t *testing.T) {
+	u := newUIHarness(t)
+	for _, k := range []string{"enabled", "client_id", "client_secret"} {
+		u.set(t, "social_google_"+k, "1")
+	}
+	u.h.redirects.SetExtraHosts(func() []string { return []string{"photos.example.net"} })
+	for target, want := range map[string]string{
+		"https://photos.example.net/album?a=1": "https://photos.example.net/album?a=1",
+		"https://evil.example.org/":            "",
+	} {
+		rec := u.get("/auth/social/google/begin?redirect_uri=" + url.QueryEscape(target))
+		got := ""
+		if c := uiAuthCookie(rec, "gk_oauth_redirect"); c != nil {
+			got, _ = url.QueryUnescape(c.Value)
+		}
+		if got != want {
+			t.Errorf("%s: kept %q", target, got)
+		}
+	}
+}
+
+func TestResetPasswordErrorKeepsTheForm(t *testing.T) {
+	u := newUIHarness(t)
+	body := u.postForm("/reset-password", url.Values{"token": {"tok"}, "password": {"a"}, "confirm": {"b"}}).Body.String()
+	if !strings.Contains(body, "Passwords do not match") || !strings.Contains(body, `name="confirm"`) {
+		t.Error("the form is gone after a mistake")
+	}
+	if body := u.get("/reset-password?token=nope").Body.String(); strings.Contains(body, `name="confirm"`) || !strings.Contains(body, "does not work") {
+		t.Error("a bad link shows the form")
 	}
 }

@@ -1,21 +1,14 @@
 {{template "base" .}}
 {{define "title"}}QR code expired - GateKeeper{{end}}
 {{define "content"}}
-<div class="auth-wrap bg-grid">
-  <div class="auth-top" style="justify-content:center">
-    <div class="gk-mark">
-      <div class="gk-glyph"><i></i></div>
-      <div class="gk-name">GateKeeper</div>
-    </div>
-  </div>
-  <div class="auth-card" style="text-align:center">
-    <div style="width:56px;height:56px;margin:8px auto 20px;border-radius:14px;background:var(--bg-2);border:1px solid var(--bd-1);display:flex;align-items:center;justify-content:center">
-      <svg viewBox="0 0 24 24" fill="none" stroke="var(--tx-3)" stroke-width="1.6" style="width:28px;height:28px" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-    </div>
-    <h1 style="font-size:22px;margin-bottom:6px">QR code expired</h1>
-    <p class="lede" style="margin-bottom:24px">This QR code is no longer valid. Go back to the sign-in page and scan a new one.</p>
-    <a href="/login" class="btn btn-ghost" style="width:100%;height:40px;font-size:14px;justify-content:center">Back to sign in</a>
-  </div>
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    <svg class="gate-lock" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3H21A8 8 0 0 1 29 11V21A8 8 0 0 1 21 29H11A8 8 0 0 1 3 21V11A8 8 0 0 1 11 3Z" fill="none" stroke="currentColor" stroke-width="2.8" stroke-dasharray="4.513 3.009" stroke-dashoffset="2.257"/><g transform="translate(16 16)" fill="currentColor"><circle cy="-3.4" r="4.2"/><path d="M-2-1h4l1.7 9.5h-7.4z"/></g></svg>
+    <h1>This QR code<br><span>is too old</span></h1>
+    <p>Open the sign-in page on the other screen again and scan the new one.</p>
+    <a href="/login" class="btn btn-ghost">Go to sign in</a>
+  </main>
 </div>
 <script src="/static/js/theme.js"></script>
 {{end}}

@@ -1,75 +1,33 @@
 {{template "base" .}}
-{{define "title"}}Create account - GateKeeper{{end}}
+{{define "title"}}Make an account - GateKeeper{{end}}
 {{define "content"}}
-<div class="auth-wrap bg-grid">
-  <div class="auth-top" style="justify-content:center">
-    {{if .BrandLogoURL}}
-    <img src="{{.BrandLogoURL}}" height="48" style="display:block;max-width:200px;object-fit:contain" data-hide-on-error="1">
-    {{else}}
-    <div class="gk-mark">
-      <div class="gk-glyph"><i></i></div>
-      <div class="gk-name">GateKeeper</div>
-    </div>
-    {{end}}
-  </div>
-  <div class="auth-card">
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    {{template "gate-logo" .}}
     {{if .Pending}}
-      <div style="text-align:center">
-        <div style="width:56px;height:56px;margin:0 auto 20px;border-radius:14px;background:var(--ac-bg);border:1px solid var(--ac-bd);display:flex;align-items:center;justify-content:center">
-          <svg viewBox="0 0 24 24" fill="none" stroke="var(--ac)" stroke-width="1.5" style="width:26px;height:26px"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm-1-7l-3-3 1.5-1.5L11 12l5-5L17.5 8.5z"/></svg>
-        </div>
-        <h1>Request received</h1>
-        <p class="lede">Your account is pending approval. An admin will review your request and you will receive an email once approved.</p>
-        <a href="/login" class="btn btn-primary" style="margin-top:20px;display:inline-flex;align-items:center;gap:6px">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="width:13px;height:13px"><path d="M10 12L6 8l4-4"/></svg>
-          Back to sign in
-        </a>
-      </div>
+    <h1>Request<br><span>sent</span></h1>
+    <p>An admin will look at it. You can sign in once they say yes.</p>
+    <a href="/login" class="btn btn-ghost">Back to sign in</a>
+    {{else if .Invalid}}
+    <h1>This invite<br><span>does not work</span></h1>
+    <p>This invite link is invalid or has expired. Ask the person who sent it for a new one.</p>
+    <a href="/login" class="btn btn-ghost">Go to sign in</a>
     {{else}}
-      <h1>Create account</h1>
-      {{if .Token}}
-      <p class="lede">You have been invited to create {{if .BrandName}}a {{.BrandName}} account{{else}}a GateKeeper account{{end}}.</p>
-      {{else if eq .Mode "approval"}}
-      <p class="lede">Create an account. An admin will review and approve your request.</p>
-      {{else}}
-      <p class="lede">Create {{if .BrandName}}a {{.BrandName}} account{{else}}a GateKeeper account{{end}} to get started.</p>
-      {{end}}
-
-      {{if .Error}}<div class="alert alert-err" style="margin-bottom:16px"><b>{{.Error}}</b></div>{{end}}
-
-      <form method="POST" action="/register" style="margin-top:20px">
-        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-        <input type="hidden" name="invite_token" value="{{.Token}}">
-
-        <label class="field">
-          <span class="field-label">Email address</span>
-          {{if .Email}}
-          <input class="input" type="email" name="email" value="{{.Email}}" readonly style="background:var(--bg-2);color:var(--tx-2);cursor:not-allowed">
-          {{else}}
-          <input class="input" type="email" name="email" required autofocus autocomplete="email" placeholder="you@example.com">
-          {{end}}
-        </label>
-
-        <label class="field">
-          <span class="field-label">Password</span>
-          <input class="input" type="password" name="password" required {{if .Email}}autofocus{{end}} autocomplete="new-password" placeholder="At least 12 characters" minlength="12">
-        </label>
-
-        <label class="field">
-          <span class="field-label">Confirm password</span>
-          <input class="input" type="password" name="confirm_password" required autocomplete="new-password" placeholder="Repeat your password">
-        </label>
-
-        <button type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14px;margin-top:4px">
-          {{if eq .Mode "approval"}}Request account{{else}}Create account{{end}}
-        </button>
-      </form>
-
-      <div class="auth-foot" style="justify-content:center;margin-top:16px">
-        <a href="/login">Already have an account? Sign in</a>
-      </div>
+    <h1>{{if .Token}}You are<br><span>invited</span>{{else if eq .Mode "approval"}}Ask for<br><span>an account</span>{{else}}Make<br><span>an account</span>{{end}}</h1>
+    <p>{{if .Token}}Make your {{if .BrandName}}{{.BrandName}}{{else}}GateKeeper{{end}} account.{{else if eq .Mode "approval"}}An admin looks at every request.{{else}}For {{if .BrandName}}{{.BrandName}}{{else}}GateKeeper{{end}} and its apps.{{end}}</p>
+    {{template "gate-error" .}}
+    <form method="POST" action="/register">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="invite_token" value="{{.Token}}">
+      <label class="field"><span class="field-label">Email</span><input class="input" type="email" name="email" value="{{.Email}}" {{if .Email}}readonly{{else}}required autofocus{{end}} autocomplete="email" placeholder="you@example.com"></label>
+      <label class="field"><span class="field-label">Password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required {{if .Email}}autofocus{{end}} minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
+      <label class="field"><span class="field-label">The same password again</span><input class="input" type="password" name="confirm_password" required autocomplete="new-password"></label>
+      <button type="submit" class="btn btn-primary">{{if eq .Mode "approval"}}Send request{{else}}Make account{{end}}</button>
+    </form>
+    <div class="gate-foot"><a href="/login">I have an account</a></div>
     {{end}}
-  </div>
+  </main>
 </div>
 <script src="/static/js/theme.js"></script>
 {{end}}

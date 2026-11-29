@@ -406,20 +406,20 @@ func (h *Handlers) PostSetup(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	confirm := r.FormValue("confirm")
 	if password != confirm {
-		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": "Passwords do not match"})
+		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": "Passwords do not match", "Email": email})
 		return
 	}
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": err.Error()})
+		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": err.Error(), "Email": email})
 		return
 	}
 	hash, err := auth.HashPassword(password)
 	if err != nil {
-		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": err.Error()})
+		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": err.Error(), "Email": email})
 		return
 	}
 	if err := h.admins.Create(r.Context(), email, hash, ""); err != nil {
-		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": "Could not create admin: " + err.Error()})
+		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": "Could not create admin: " + err.Error(), "Email": email})
 		return
 	}
 	h.auditLog.Log(r.Context(), "admin.setup", "", "", r.RemoteAddr, email)
@@ -441,7 +441,7 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 
 	if !h.limiter.Allow(ip) {
 		h.auditLog.Log(r.Context(), audit.EventAdminLoginFailed, "", "", r.RemoteAddr, "rate limited: "+email)
-		h.render(w, r, "admin_login.html", map[string]interface{}{"Error": "Too many attempts. Try again later."})
+		h.render(w, r, "admin_login.html", map[string]interface{}{"Error": "Too many attempts. Try again later.", "Email": email, "Mode": "password"})
 		return
 	}
 
@@ -449,7 +449,7 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	if err != nil || admin == nil || auth.VerifyPassword(password, admin.PasswordHash) != nil {
 		h.limiter.Record(ip)
 		h.auditLog.Log(r.Context(), audit.EventAdminLoginFailed, "", "", r.RemoteAddr, email)
-		h.render(w, r, "admin_login.html", map[string]interface{}{"Error": "Invalid credentials"})
+		h.render(w, r, "admin_login.html", map[string]interface{}{"Error": "Invalid credentials", "Email": email, "Mode": "password"})
 		return
 	}
 

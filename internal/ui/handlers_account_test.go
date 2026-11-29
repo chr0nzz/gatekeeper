@@ -88,7 +88,7 @@ func TestProfileNameUpdatePersists(t *testing.T) {
 
 	cookie := h.signIn(t, id)
 	rec = h.postForm("/profile/name", url.Values{"display_name": {"  Ada Lovelace  "}}, cookie)
-	if rec.Code != http.StatusFound || location(rec) != "/" {
+	if rec.Code != http.StatusFound || location(rec) != "/?success=name" {
 		t.Fatalf("rename = %d %q, want 302 /", rec.Code, location(rec))
 	}
 	if got := uiAcctUser(t, h, id).DisplayName; got != "Ada Lovelace" {
@@ -125,7 +125,7 @@ func TestChangePasswordEnforcesConfiguredMinLength(t *testing.T) {
 		"new_password":     {long},
 		"confirm_password": {long},
 	}, cookie)
-	if rec.Code != http.StatusSeeOther || location(rec) != "/?success=password" {
+	if rec.Code != http.StatusSeeOther || location(rec) != "/security?success=password" {
 		t.Fatalf("password change = %d %q, want 303 /?success=password", rec.Code, location(rec))
 	}
 	if body := h.get(location(rec), cookie).Body.String(); !strings.Contains(body, "Password changed") {
@@ -205,7 +205,7 @@ func TestSessionRevokeEndsOnlyTheTargetSession(t *testing.T) {
 	}
 
 	rec := h.postForm("/session/"+dropID+"/revoke", nil, keep)
-	if rec.Code != http.StatusFound || location(rec) != "/" {
+	if rec.Code != http.StatusFound || location(rec) != "/devices" {
 		t.Fatalf("revoke = %d %q, want 302 /", rec.Code, location(rec))
 	}
 
@@ -395,7 +395,7 @@ func TestChangePasswordWithAuthenticator(t *testing.T) {
 		t.Fatal("password change without a code was not refused")
 	}
 	form.Set("totp_code", uiAcctTOTPCode(t, secret))
-	if rec := h.postForm("/profile/password", form, cookie); location(rec) != "/?success=password" {
+	if rec := h.postForm("/profile/password", form, cookie); location(rec) != "/security?success=password" {
 		t.Fatalf("password change = %d %q", rec.Code, location(rec))
 	}
 	if err := auth.VerifyPassword(next, uiAcctUser(t, h, id).PasswordHash); err != nil {

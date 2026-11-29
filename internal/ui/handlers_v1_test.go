@@ -87,7 +87,7 @@ func TestNewRecoveryCodesNeedACode(t *testing.T) {
 		t.Fatal("a wrong code changed the recovery codes or broke the form")
 	}
 	body = u.postForm("/profile/totp/recovery-codes", url.Values{"code": {uiAcctTOTPCode(t, secret)}}, cookie).Body.String()
-	if before() == old || !strings.Contains(body, "Save these now") || u.auditCount("totp.recovery_renewed") != 1 {
+	if before() == old || !strings.Contains(body, "They are not shown again") || u.auditCount("totp.recovery_renewed") != 1 {
 		t.Fatal("new codes were not created")
 	}
 	if n, _ := u.h.totp.RecoveryCodeCount(context.Background(), id); n != 8 {

@@ -27,7 +27,7 @@ func TestAppLauncherAndAskingForAKey(t *testing.T) {
 	cookie := u.signIn(t, id)
 
 	body := u.get("/", cookie).Body.String()
-	if !strings.Contains(body, `href="https://open.example.com"`) || strings.Contains(body, `href="https://shut.example.com"`) || !strings.Contains(body, "shut: ask") || strings.Contains(body, "secret") {
+	if !strings.Contains(body, `href="https://open.example.com"`) || strings.Contains(body, `href="https://shut.example.com"`) || !strings.Contains(body, ">Ask</button>") || strings.Contains(body, "secret") {
 		t.Fatal("wrong apps on the home page")
 	}
 	if rec := u.get("/apps/ask?key="+url.QueryEscape(shut), cookie); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Ask for a key") {
@@ -46,7 +46,7 @@ func TestAppLauncherAndAskingForAKey(t *testing.T) {
 	if len(reqs) != 1 || reqs[0].AppKey != shut || u.auditCount("key.requested") != 1 {
 		t.Fatalf("requests = %+v, audit = %d", reqs, u.auditCount("key.requested"))
 	}
-	if !strings.Contains(u.get("/", cookie).Body.String(), "shut: asked") {
+	if !strings.Contains(u.get("/", cookie).Body.String(), ">Asked</span>") {
 		t.Error("the home page does not show the request")
 	}
 	u.set(t, "key_requests_enabled", "0")

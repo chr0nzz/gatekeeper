@@ -100,7 +100,7 @@ func (h *Handlers) GetQRApprove(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("token")
 	tok, err := h.qrTokens.Get(r.Context(), id)
 	if err != nil || tok == nil || time.Now().Unix() > tok.ExpiresAt || tok.Status != "pending" {
-		h.render(w, "qr_expired.html", nil)
+		h.renderCSRF(w, r, "qr_expired.html", nil)
 		return
 	}
 	sess, _, _ := h.sessions.Get(r)
@@ -117,10 +117,9 @@ func (h *Handlers) GetQRApprove(w http.ResponseWriter, r *http.Request) {
 			name = user.Email
 		}
 	}
-	h.render(w, "qr_approve.html", map[string]interface{}{
-		"Token":     id,
-		"Name":      name,
-		"CSRFToken": h.csrf(r),
+	h.renderCSRF(w, r, "qr_approve.html", map[string]interface{}{
+		"Token": id,
+		"Name":  name,
 	})
 }
 
@@ -137,7 +136,7 @@ func (h *Handlers) PostQRApprove(w http.ResponseWriter, r *http.Request) {
 	id := r.FormValue("token")
 	tok, err := h.qrTokens.Get(r.Context(), id)
 	if err != nil || tok == nil || time.Now().Unix() > tok.ExpiresAt || tok.Status != "pending" {
-		h.render(w, "qr_expired.html", nil)
+		h.renderCSRF(w, r, "qr_expired.html", nil)
 		return
 	}
 	if err := h.qrTokens.Approve(r.Context(), id, sess.UserID); err != nil {
@@ -145,5 +144,5 @@ func (h *Handlers) PostQRApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), "login.qr_approved", sess.UserID, "", r.RemoteAddr, "")
-	h.render(w, "qr_approved.html", nil)
+	h.renderCSRF(w, r, "qr_approved.html", nil)
 }

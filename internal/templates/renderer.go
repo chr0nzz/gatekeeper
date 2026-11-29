@@ -130,7 +130,7 @@ func (r *Renderer) Render(w http.ResponseWriter, name string, data interface{}) 
 
 func (r *Renderer) filesFor(name, path string) []string {
 	if isStandalone(name) {
-		return []string{path}
+		return []string{r.userBase, path}
 	}
 	if strings.Contains(path, "/admin/") {
 		return []string{r.adminBase, path}

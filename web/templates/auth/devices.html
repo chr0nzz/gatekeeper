@@ -1,0 +1,30 @@
+{{template "base" .}}
+{{define "title"}}Devices - GateKeeper{{end}}
+{{define "content"}}
+<main class="main"><div class="page">
+<div class="split">
+  <section class="hero lead">
+    <div class="kicker">Devices and accounts</div>
+    <h1>{{if eq (len .Sessions) 1}}1 device.<br><span>Just this one.</span>{{else}}{{len .Sessions}} devices.<br><span>All yours?</span>{{end}}</h1>
+    <p class="lede">If you do not know one, sign it out and change your password.</p>
+    {{template "panel-flash" .}}
+    {{if gt (len .Sessions) 1}}<div class="btns"><form method="POST" action="/sessions/revoke-others"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="btn btn-danger btn-lg" data-confirm="Sign out on every other device?">Sign out the others</button></form></div>{{end}}
+  </section>
+  <section class="stage stack">
+    <h2 class="stage-title">Signed in on</h2>
+    {{range .Sessions}}
+    {{if .Current}}<div class="slot-box wide on device"><span><b>This device</b><span>{{.Device}}{{if .IP}}, {{.IP}}{{end}}</span></span><span>You</span></div>
+    {{else}}<div class="slot-box wide on-soft device"><span><b>{{.Device}}</b><span>{{if .IP}}{{.IP}}, {{end}}{{timeago .LastSeen}}</span></span><form method="POST" action="/session/{{.ID}}/revoke"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">Sign out</button></form></div>{{end}}
+    {{end}}
+    {{if .Accounts}}
+    <h2 class="stage-title">Connected accounts</h2>
+    {{range .Accounts}}
+    {{if .ID}}<div class="slot-box wide on-soft device"><span><b>{{.Label}}</b><span>{{.Email}}</span></span>{{if .Last}}<span class="dim">Your only way in</span>{{else}}<form method="POST" action="/social/{{.ID}}/disconnect"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">Disconnect</button></form>{{end}}</div>
+    {{else}}<div class="slot-box wide device"><span><b>{{.Label}}</b><span>Not connected</span></span><a class="link" href="/auth/social/{{.Name}}/begin?link=1">Connect</a></div>{{end}}
+    {{end}}
+    {{end}}
+  </section>
+</div>
+</div></main>
+{{template "panel-dock" .}}
+{{end}}

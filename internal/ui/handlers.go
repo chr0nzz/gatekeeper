@@ -157,28 +157,13 @@ func New(
 	}
 }
 
-func (h *Handlers) render(w http.ResponseWriter, name string, data interface{}) {
-	h.renderer.Render(w, name, data)
-}
-
-func (h *Handlers) renderCSRF(w http.ResponseWriter, r *http.Request, name string, data interface{}) {
-	switch d := data.(type) {
-	case map[string]interface{}:
-		if d == nil {
-			d = map[string]interface{}{}
-		}
-		d["CSRFToken"] = h.csrf(r)
-		data = d
-	case map[string]string:
-		out := map[string]interface{}{"CSRFToken": h.csrf(r)}
-		for k, v := range d {
-			out[k] = v
-		}
-		data = out
-	case nil:
-		data = map[string]interface{}{"CSRFToken": h.csrf(r)}
+func (h *Handlers) renderCSRF(w http.ResponseWriter, r *http.Request, name string, data map[string]interface{}) {
+	out := h.brand(r)
+	out["CSRFToken"] = h.csrf(r)
+	for k, v := range data {
+		out[k] = v
 	}
-	h.renderer.Render(w, name, data)
+	h.renderer.Render(w, name, out)
 }
 
 func (h *Handlers) csrf(r *http.Request) string {
@@ -289,6 +274,8 @@ func (h *Handlers) Mount(r chi.Router) {
 
 	r.Group(func(r chi.Router) {
 		r.Use(h.requireSession)
+		r.Get("/security", h.GetSecurity)
+		r.Get("/devices", h.GetDevices)
 		r.Get("/apps/ask", h.GetAskForKey)
 		r.Post("/apps/ask", h.PostAskForKey)
 		r.Post("/profile/name", h.PostProfileName)
@@ -311,53 +298,27 @@ func (h *Handlers) Mount(r chi.Router) {
 	})
 }
 
-var homeSuccessMsgs = map[string]string{
-	"password": "Password changed. All other sessions have been signed out.",
-	"passkey":  "Passkey added.",
-	"asked":    "Request sent. An admin will look at it.",
-}
-
-func (h *Handlers) GetHome(w http.ResponseWriter, r *http.Request) {
-	data, sessID, err := h.sessions.Get(r)
-	if err != nil || data == nil || data.UserID == "" {
-		http.Redirect(w, r, "/login", http.StatusFound)
-		return
+func (h *Handlers) loginPage(ctx context.Context, redirectURI, oidcRequest string) map[string]interface{} {
+	mode := h.settings.Get(ctx, "registration_mode", "disabled")
+	data := map[string]interface{}{
+		"RedirectURI":     redirectURI,
+		"OIDCRequest":     oidcRequest,
+		"CanRegister":     mode == "open" || mode == "approval",
+		"SocialProviders": h.enabledSocialProviders(ctx),
 	}
-	if step := h.nextStep(r.Context(), data); step != "" {
-		http.Redirect(w, r, step, http.StatusFound)
-		return
+	key := ""
+	if oidcRequest != "" {
+		if req, err := h.oidcStorage.AuthRequestByID(ctx, oidcRequest); err == nil {
+			key = "oidc:" + req.GetClientID()
+		}
+	} else if u, err := url.Parse(h.redirects.Sanitize(redirectURI)); err == nil && u.Host != "" {
+		key, _, _ = h.apps.ForwardHost(ctx, u.Host)
 	}
-	user, err := h.users.GetByID(r.Context(), data.UserID)
-	if err != nil || user == nil {
-		http.Redirect(w, r, "/login", http.StatusFound)
-		return
+	if app, err := h.apps.Get(ctx, key); key != "" && err == nil {
+		data["AppName"] = app.Name
+		data["AppIcon"] = app.IconPath
 	}
-	passkeys, _ := h.passkeys.ListCredentials(r.Context(), user.ID)
-	sessions, _ := h.sessions.ListUserSessions(r.Context(), user.ID, sessID)
-	linkedSocial, _ := h.socialAccounts.ListByUser(r.Context(), user.ID)
-	avatarErr := r.URL.Query().Get("avatar_err")
-	socialErr := r.URL.Query().Get("social_err")
-	openApps, closedApps, _ := h.apps.UserApps(r.Context(), user.ID)
-	if !h.keyRequestsEnabled(r.Context()) {
-		closedApps = nil
-	}
-	h.render(w, "home.html", map[string]interface{}{
-		"Apps":            openApps,
-		"OtherApps":       closedApps,
-		"Requested":       h.apps.Requested(r.Context(), user.ID),
-		"User":            user,
-		"Passkeys":        passkeys,
-		"Sessions":        sessions,
-		"TOTPEnabled":     user.TOTPEnabled,
-		"AvatarErr":       avatarErr,
-		"Success":         homeSuccessMsgs[r.URL.Query().Get("success")],
-		"SocialError":     socialErrMsg(socialErr),
-		"ShowSocialError": socialErr != "",
-		"CSRFToken":       h.csrf(r),
-		"SocialAccounts":  linkedSocial,
-		"SocialProviders": h.enabledSocialProviders(r.Context()),
-		"UserHasPassword": user.PasswordHash != "",
-	})
+	return data
 }
 
 func (h *Handlers) GetLogin(w http.ResponseWriter, r *http.Request) {
@@ -380,30 +341,7 @@ func (h *Handlers) GetLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	tplData := h.brand(r)
-	tplData["RedirectURI"] = redirectURI
-	tplData["OIDCRequest"] = oidcRequest
-	tplData["AppName"] = ""
-	tplData["FaviconURL"] = ""
-	if oidcRequest != "" && h.oidcStorage != nil {
-		if req, err := h.oidcStorage.AuthRequestByID(r.Context(), oidcRequest); err == nil {
-			clientID := req.GetClientID()
-			var name string
-			var hasIcon bool
-			h.db.QueryRowContext(r.Context(),
-				`SELECT name, (icon_data IS NOT NULL AND LENGTH(icon_data)>0) FROM oidc_clients WHERE client_id=?`,
-				clientID).Scan(&name, &hasIcon)
-			if name != "" {
-				tplData["AppName"] = name
-			}
-			if hasIcon {
-				tplData["FaviconURL"] = "/oidc/icon/" + clientID
-			}
-		}
-	}
-	mode := h.settings.Get(r.Context(), "registration_mode", "disabled")
-	tplData["CanRegister"] = mode == "open" || mode == "approval"
-	tplData["SocialProviders"] = h.enabledSocialProviders(r.Context())
+	tplData := h.loginPage(r.Context(), redirectURI, oidcRequest)
 	if errCode := r.URL.Query().Get("social_err"); errCode != "" {
 		tplData["Error"] = socialErrMsg(errCode)
 	}
@@ -435,10 +373,10 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	oidcRequest := r.FormValue("oidc_request")
 
 	loginErr := func(msg string) {
-		d := h.brand(r)
+		d := h.loginPage(r.Context(), redirectURI, oidcRequest)
 		d["Error"] = msg
-		d["RedirectURI"] = redirectURI
-		d["OIDCRequest"] = oidcRequest
+		d["Email"] = r.FormValue("email")
+		d["Mode"] = r.FormValue("login_mode")
 		h.renderCSRF(w, r, "login.html", d)
 	}
 
@@ -543,7 +481,7 @@ func (h *Handlers) handleOTPDispatch(w http.ResponseWriter, r *http.Request, use
 }
 
 func (h *Handlers) GetOTP(w http.ResponseWriter, r *http.Request) {
-	h.renderCSRF(w, r, "otp.html", map[string]string{"OIDCRequest": r.URL.Query().Get("oidc_request")})
+	h.renderCSRF(w, r, "otp.html", map[string]interface{}{"OIDCRequest": r.URL.Query().Get("oidc_request")})
 }
 
 func (h *Handlers) PostOTP(w http.ResponseWriter, r *http.Request) {
@@ -560,7 +498,7 @@ func (h *Handlers) PostOTP(w http.ResponseWriter, r *http.Request) {
 	code := strings.TrimSpace(r.FormValue("code"))
 	if err := h.otps.Verify(r.Context(), data.UserID, code); err != nil {
 		h.auditLog.Log(r.Context(), audit.EventOTPFailed, data.UserID, "", r.RemoteAddr, "wrong email code")
-		h.renderCSRF(w, r, "otp.html", map[string]string{"Error": err.Error()})
+		h.renderCSRF(w, r, "otp.html", map[string]interface{}{"Error": err.Error()})
 		return
 	}
 
@@ -573,7 +511,7 @@ func (h *Handlers) PostOTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) GetTOTP(w http.ResponseWriter, r *http.Request) {
-	h.renderCSRF(w, r, "totp.html", map[string]string{"OIDCRequest": r.URL.Query().Get("oidc_request")})
+	h.renderCSRF(w, r, "totp.html", map[string]interface{}{"OIDCRequest": r.URL.Query().Get("oidc_request")})
 }
 
 func (h *Handlers) PostTOTP(w http.ResponseWriter, r *http.Request) {
@@ -590,7 +528,7 @@ func (h *Handlers) PostTOTP(w http.ResponseWriter, r *http.Request) {
 	code := strings.TrimSpace(r.FormValue("code"))
 	if err := h.totp.Validate(r.Context(), data.UserID, code); err != nil {
 		h.auditLog.Log(r.Context(), audit.EventTOTPFailed, data.UserID, "", r.RemoteAddr, "wrong authenticator code")
-		h.renderCSRF(w, r, "totp.html", map[string]string{"Error": err.Error()})
+		h.renderCSRF(w, r, "totp.html", map[string]interface{}{"Error": err.Error()})
 		return
 	}
 
@@ -617,7 +555,7 @@ func (h *Handlers) PostTOTPRecovery(w http.ResponseWriter, r *http.Request) {
 	}
 	code := strings.TrimSpace(r.FormValue("code"))
 	if err := h.totp.UseRecoveryCode(r.Context(), data.UserID, code); err != nil {
-		h.renderCSRF(w, r, "totp_recovery.html", map[string]string{"Error": err.Error()})
+		h.renderCSRF(w, r, "totp_recovery.html", map[string]interface{}{"Error": err.Error()})
 		return
 	}
 	h.auditLog.Log(r.Context(), audit.EventTOTPRecoveryUsed, data.UserID, "", r.RemoteAddr, "")
@@ -1060,7 +998,7 @@ func (h *Handlers) PostProfileName(w http.ResponseWriter, r *http.Request) {
 	}
 	name := strings.TrimSpace(r.FormValue("display_name"))
 	h.users.SetDisplayName(r.Context(), data.UserID, name)
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/?success=name", http.StatusFound)
 }
 
 func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
@@ -1096,7 +1034,7 @@ func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
 		mime = mime[:idx]
 	}
 	h.users.SetAvatar(r.Context(), sess.UserID, imgData, mime)
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/?success=picture", http.StatusFound)
 }
 
 func (h *Handlers) changePasswordPage(r *http.Request, user *queries.User, errMsg string) map[string]interface{} {
@@ -1121,7 +1059,7 @@ func (h *Handlers) GetChangePassword(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	h.render(w, "change_password.html", h.changePasswordPage(r, user, ""))
+	h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, ""))
 }
 
 func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -1146,28 +1084,28 @@ func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
 	confirm := r.FormValue("confirm_password")
 
 	if auth.VerifyPassword(current, user.PasswordHash) != nil {
-		h.render(w, "change_password.html", h.changePasswordPage(r, user, "Current password is incorrect"))
+		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, "Current password is incorrect"))
 		return
 	}
 	if newPass != confirm {
-		h.render(w, "change_password.html", h.changePasswordPage(r, user, "Passwords do not match"))
+		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, "Passwords do not match"))
 		return
 	}
 	if err := h.checkPasswordPolicy(r.Context(), newPass); err != nil {
-		h.render(w, "change_password.html", h.changePasswordPage(r, user, err.Error()))
+		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, err.Error()))
 		return
 	}
 	if user.TOTPEnabled {
 		totpCode := strings.TrimSpace(r.FormValue("totp_code"))
 		if err := h.totp.Validate(r.Context(), user.ID, totpCode); err != nil {
-			h.render(w, "change_password.html", h.changePasswordPage(r, user, "Invalid TOTP code"))
+			h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, "Invalid TOTP code"))
 			return
 		}
 	}
 
 	hash, err := auth.HashPassword(newPass)
 	if err != nil {
-		h.render(w, "change_password.html", h.changePasswordPage(r, user, err.Error()))
+		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, err.Error()))
 		return
 	}
 	if err := h.users.SetPassword(r.Context(), user.ID, hash, false); err != nil {
@@ -1188,7 +1126,7 @@ func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
 		h.redirect(w, r, user.ID, redirectURI)
 		return
 	}
-	http.Redirect(w, r, "/?success=password", http.StatusSeeOther)
+	http.Redirect(w, r, "/security?success=password", http.StatusSeeOther)
 }
 
 func (h *Handlers) GetTOTPEnroll(w http.ResponseWriter, r *http.Request) {
@@ -1216,7 +1154,7 @@ func (h *Handlers) renderTOTPEnroll(w http.ResponseWriter, r *http.Request, key 
 		http.Error(w, "QR code generation failed", http.StatusInternalServerError)
 		return
 	}
-	h.render(w, "totp_enroll.html", map[string]interface{}{
+	h.renderCSRF(w, r, "totp_enroll.html", map[string]interface{}{
 		"Secret":    key.Secret(),
 		"QRCodeB64": base64.StdEncoding.EncodeToString(png),
 		"Error":     errMsg,
@@ -1253,7 +1191,7 @@ func (h *Handlers) PostTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), audit.EventTOTPEnrolled, data.UserID, "", r.RemoteAddr, "")
-	h.render(w, "totp_recovery_display.html", map[string]interface{}{"Codes": codes})
+	h.renderCSRF(w, r, "totp_recovery_display.html", map[string]interface{}{"Codes": codes})
 }
 
 func (h *Handlers) GetTOTPRecoveryCodes(w http.ResponseWriter, r *http.Request) {
@@ -1281,11 +1219,11 @@ func (h *Handlers) PostTOTPRecoveryCodes(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	h.auditLog.Log(r.Context(), audit.EventTOTPNewCodes, data.UserID, "", r.RemoteAddr, "")
-	h.render(w, "totp_recovery_display.html", map[string]interface{}{"Codes": codes})
+	h.renderCSRF(w, r, "totp_recovery_display.html", map[string]interface{}{"Codes": codes})
 }
 
 func (h *Handlers) GetTOTPDisable(w http.ResponseWriter, r *http.Request) {
-	h.render(w, "totp_disable.html", map[string]interface{}{"CSRFToken": h.csrf(r)})
+	h.renderCSRF(w, r, "totp_disable.html", nil)
 }
 
 func (h *Handlers) PostTOTPDisable(w http.ResponseWriter, r *http.Request) {
@@ -1300,16 +1238,16 @@ func (h *Handlers) PostTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	}
 	code := strings.TrimSpace(r.FormValue("code"))
 	if err := h.totp.Validate(r.Context(), data.UserID, code); err != nil {
-		h.renderCSRF(w, r, "totp_disable.html", map[string]string{"Error": "Invalid TOTP code"})
+		h.renderCSRF(w, r, "totp_disable.html", map[string]interface{}{"Error": "Invalid TOTP code"})
 		return
 	}
 	h.totp.Revoke(r.Context(), data.UserID)
 	h.auditLog.Log(r.Context(), audit.EventTOTPRevoked, data.UserID, "", r.RemoteAddr, "self")
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/security", http.StatusFound)
 }
 
 func (h *Handlers) GetPasskeyRegister(w http.ResponseWriter, r *http.Request) {
-	h.render(w, "passkey_register.html", nil)
+	h.renderCSRF(w, r, "passkey_register.html", nil)
 }
 
 func (h *Handlers) PostPasskeyRegisterBegin(w http.ResponseWriter, r *http.Request) {
@@ -1406,7 +1344,7 @@ func (h *Handlers) PostPasskeyDelete(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	h.passkeys.DeleteCredential(r.Context(), data.UserID, id)
 	h.auditLog.Log(r.Context(), audit.EventPasskeyRevoked, data.UserID, "", r.RemoteAddr, "")
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/security", http.StatusFound)
 }
 
 func (h *Handlers) PostSessionRevoke(w http.ResponseWriter, r *http.Request) {
@@ -1424,7 +1362,7 @@ func (h *Handlers) PostSessionRevoke(w http.ResponseWriter, r *http.Request) {
 		h.sessions.RevokeSession(r.Context(), data.UserID, id)
 		h.auditLog.Log(r.Context(), audit.EventSessionRevoked, data.UserID, "", r.RemoteAddr, "")
 	}
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/devices", http.StatusFound)
 }
 
 func (h *Handlers) PostRevokeOtherSessions(w http.ResponseWriter, r *http.Request) {
@@ -1439,7 +1377,7 @@ func (h *Handlers) PostRevokeOtherSessions(w http.ResponseWriter, r *http.Reques
 	}
 	h.sessions.RevokeUser(r.Context(), data.UserID, currentID)
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, data.UserID, "", r.RemoteAddr, "")
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/devices", http.StatusFound)
 }
 
 func (h *Handlers) GetRegister(w http.ResponseWriter, r *http.Request) {
@@ -1449,9 +1387,7 @@ func (h *Handlers) GetRegister(w http.ResponseWriter, r *http.Request) {
 	if token != "" {
 		inv, err := h.invites.GetByToken(r.Context(), token)
 		if err != nil || inv == nil || inv.IsUsed() || inv.IsExpired() {
-			d := h.brand(r)
-			d["Error"] = "This invite link is invalid or has expired."
-			h.renderCSRF(w, r, "register.html", d)
+			h.renderCSRF(w, r, "register.html", map[string]interface{}{"Invalid": true})
 			return
 		}
 		d := h.brand(r)
@@ -1493,7 +1429,7 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 	if token != "" {
 		inv, err := h.invites.GetByToken(r.Context(), token)
 		if err != nil || inv == nil || inv.IsUsed() || inv.IsExpired() {
-			h.renderCSRF(w, r, "register.html", map[string]interface{}{"Error": "This invite link is invalid or has expired.", "CSRFToken": h.csrf(r)})
+			h.renderCSRF(w, r, "register.html", map[string]interface{}{"Invalid": true})
 			return
 		}
 		invLockedEmail = inv.Email
@@ -1565,7 +1501,7 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 
 	if invID != "" {
 		if ok, err := h.invites.Claim(r.Context(), invID); err != nil || !ok {
-			h.renderCSRF(w, r, "register.html", map[string]interface{}{"Error": "This invite link is invalid or has expired.", "CSRFToken": h.csrf(r)})
+			h.renderCSRF(w, r, "register.html", map[string]interface{}{"Invalid": true})
 			return
 		}
 	}
@@ -1695,6 +1631,11 @@ func (h *Handlers) GetSocialBegin(w http.ResponseWriter, r *http.Request) {
 	} else {
 		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_oidc", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 	}
+	if target := h.redirects.Sanitize(r.URL.Query().Get("redirect_uri")); !isLink && target != "/" {
+		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_redirect", Value: url.QueryEscape(target), Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
+	} else {
+		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_redirect", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
+	}
 
 	redirectURI := h.baseURL + "/auth/social/" + provider + "/callback"
 	authURL, err := social.AuthURL(provider, clientID, redirectURI, state)
@@ -1735,6 +1676,11 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 		oidcReq = c.Value
 	}
 	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_oidc", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
+	returnTo := ""
+	if c, _ := r.Cookie("gk_oauth_redirect"); c != nil {
+		returnTo, _ = url.QueryUnescape(c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_redirect", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 
 	clientID := h.settings.Get(r.Context(), "social_"+provider+"_client_id", "")
 	clientSecret := h.settings.Get(r.Context(), "social_"+provider+"_client_secret", "")
@@ -1760,14 +1706,14 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 	if isLink {
 		existing, _ := h.socialAccounts.FindByProvider(r.Context(), provider, profile.ProviderID)
 		if existing != nil && existing.UserID != sessData.UserID {
-			http.Redirect(w, r, "/?social_err=already_linked", http.StatusFound)
+			http.Redirect(w, r, "/devices?social_err=already_linked", http.StatusFound)
 			return
 		}
 		if existing == nil {
 			h.socialAccounts.Create(r.Context(), sessData.UserID, provider, profile.ProviderID, profile.Email)
 			h.auditLog.Log(r.Context(), "social.linked", sessData.UserID, provider, r.RemoteAddr, "")
 		}
-		http.Redirect(w, r, "/", http.StatusFound)
+		http.Redirect(w, r, "/devices", http.StatusFound)
 		return
 	}
 
@@ -1786,6 +1732,9 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 			target := "/login?social_err=link_required"
 			if oidcReq != "" {
 				target += "&oidc_request=" + url.QueryEscape(oidcReq)
+			}
+			if returnTo != "" {
+				target += "&redirect_uri=" + url.QueryEscape(returnTo)
 			}
 			http.Redirect(w, r, target, http.StatusFound)
 			return
@@ -1827,7 +1776,7 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sd := auth.SessionData{UserID: userID, OIDCRequestID: oidcReq, LoginMethod: socialMethodPrefix + provider}
+	sd := auth.SessionData{UserID: userID, OIDCRequestID: oidcReq, RedirectURI: returnTo, LoginMethod: socialMethodPrefix + provider}
 	if user.TOTPEnabled && !h.trustedDevices.IsTrusted(r, userID) {
 		sd.PendingTOTP = true
 		h.sessions.Create(w, r, sd)
@@ -1853,11 +1802,11 @@ func (h *Handlers) PostSocialDisconnect(w http.ResponseWriter, r *http.Request) 
 	socialCount := h.socialAccounts.CountByUser(r.Context(), sessData.UserID)
 	hasPassword := user != nil && user.PasswordHash != ""
 	if !hasPassword && socialCount <= 1 {
-		http.Redirect(w, r, "/", http.StatusFound)
+		http.Redirect(w, r, "/devices", http.StatusFound)
 		return
 	}
 	if removed, _ := h.socialAccounts.Delete(r.Context(), sessData.UserID, id); removed {
 		h.auditLog.Log(r.Context(), "social.unlinked", sessData.UserID, "", r.RemoteAddr, id)
 	}
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, "/devices", http.StatusFound)
 }

@@ -95,19 +95,6 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
   });
-
-  document.querySelectorAll('[data-copy]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var text = btn.dataset.copy;
-      try {
-        navigator.clipboard.writeText(text).then(function () {
-          GK.toast({ kind: 'ok', title: 'Copied', body: text.length > 48 ? text.slice(0, 48) + '…' : text });
-          btn.setAttribute('data-copied', '1');
-          setTimeout(function () { btn.removeAttribute('data-copied'); }, 1400);
-        });
-      } catch (e) {}
-    });
-  });
 });
 
 var GK = (function () {

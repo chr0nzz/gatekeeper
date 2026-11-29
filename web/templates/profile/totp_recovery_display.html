@@ -1,28 +1,29 @@
 {{template "base" .}}
 {{define "title"}}Recovery codes - GateKeeper{{end}}
 {{define "content"}}
-<div class="auth-wrap bg-grid">
-  <div class="auth-card" style="max-width:480px">
-    <h1>{{if .Codes}}Save your recovery codes{{else}}New recovery codes{{end}}</h1>
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
     {{if .Codes}}
-    <div class="alert alert-warn" style="margin-bottom:20px"><b>Save these now.</b><p>Each code works once. They will not be shown again.</p></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px">
-      {{range .Codes}}
-      <code style="font-family:var(--font-mono);font-size:13px;padding:10px 14px;background:var(--bg-2);border:1px solid var(--bd-1);border-radius:6px;text-align:center">{{.}}</code>
-      {{end}}
-    </div>
-    <a href="/" class="btn btn-primary" style="display:block;text-align:center;height:40px;line-height:40px;font-size:14px">I've saved my codes</a>
+    <h1>Save these<br><span>now</span></h1>
+    <p>Each code works once. They are not shown again.</p>
+    <div class="codes">{{range .Codes}}<code>{{.}}</code>{{end}}</div>
+    <a href="/security" class="btn btn-primary">I saved them</a>
+    <button type="button" class="btn btn-ghost" data-copy="{{range .Codes}}{{.}}&#10;{{end}}">Copy all</button>
     {{else}}
-    <p class="lede">Your old recovery codes stop working.</p>
-    {{if .Error}}<div class="alert alert-err" style="margin-bottom:18px"><b>{{.Error}}</b></div>{{end}}
+    {{template "gate-back" "/security"}}
+    {{template "gate-logo" .}}
+    <h1>New<br><span>recovery codes</span></h1>
+    <p>Your old ones stop working. Enter the code your authenticator shows now.</p>
+    {{template "gate-error" .}}
     <form method="POST" action="/profile/totp/recovery-codes">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <label class="field"><span class="field-label">Authenticator code</span><input class="input mono" type="text" name="code" required autofocus maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></label>
-      <button type="submit" class="btn btn-primary" style="width:100%;height:40px;font-size:14px">Make new codes</button>
+      {{template "code-input"}}
+      <button type="submit" class="btn btn-primary">Make new codes</button>
     </form>
-    <a href="/" class="btn btn-ghost" style="display:block;text-align:center;margin-top:12px">Cancel</a>
     {{end}}
-  </div>
+  </main>
 </div>
+<script src="/static/js/code.js"></script>
 <script src="/static/js/theme.js"></script>
 {{end}}

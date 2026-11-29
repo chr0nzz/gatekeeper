@@ -1,22 +1,17 @@
 {{template "base" .}}
 {{define "title"}}Add a passkey - GateKeeper{{end}}
 {{define "content"}}
-<div class="auth-wrap bg-grid">
-  <div class="auth-card">
-    <a href="/" class="btn btn-quiet btn-xs" style="margin-bottom:14px;padding:4px 0"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="width:12px;height:12px"><path d="M10 12L6 8l4-4"/></svg> Back</a>
-    <h1>Add a passkey</h1>
-    <p class="lede">Sign in with your device's fingerprint, face, or PIN - no password needed.</p>
-    <div id="gk-passkey-error" class="alert alert-err" style="display:none;margin-bottom:18px"></div>
-    <label class="field">
-      <span class="field-label">Passkey name <span style="color:var(--tx-3);font-weight:400">(optional)</span></span>
-      <input class="input" type="text" id="gk-passkey-name" placeholder="My laptop" value="My passkey">
-    </label>
-    <button id="gk-passkey-register-btn"
-      data-begin="/register/passkey/begin"
-      data-finish="/register/passkey/finish"
-      data-done="/?success=passkey"
-      class="btn btn-primary" style="width:100%;height:40px;font-size:14px">Register passkey</button>
-  </div>
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    {{template "gate-back" "/security"}}
+    {{template "gate-logo" .}}
+    <h1>Add<br><span>a passkey</span></h1>
+    <p>Sign in with your fingerprint, face, device PIN or a security key.</p>
+    <div id="gk-passkey-error" class="alert alert-err" role="alert" style="display:none"></div>
+    <label class="field"><span class="field-label">Name</span><input class="input" type="text" id="gk-passkey-name" value="My passkey"></label>
+    <button type="button" id="gk-passkey-register-btn" data-begin="/register/passkey/begin" data-finish="/register/passkey/finish" data-done="/security?success=passkey" class="btn btn-primary">Add passkey</button>
+  </main>
 </div>
 <script src="/static/js/passkey.js"></script>
 <script src="/static/js/theme.js"></script>

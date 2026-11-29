@@ -176,7 +176,7 @@ func TestForcedPasswordChange(t *testing.T) {
 			t.Errorf("GET %s went to %q", path, location(rec))
 		}
 	}
-	if rec := u.get("/profile/password", cookie); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Action required") {
+	if rec := u.get("/profile/password", cookie); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Set a new") {
 		t.Fatalf("password page = %d", rec.Code)
 	}
 	form := url.Values{"current_password": {old}, "new_password": {next}, "confirm_password": {next}}
@@ -191,7 +191,7 @@ func TestForcedPasswordChange(t *testing.T) {
 func TestPendingRegistrationNoticeAndMixedCaseEmail(t *testing.T) {
 	u := newUIHarness(t)
 	u.set(t, "registration_mode", "approval")
-	if !strings.Contains(u.get("/register?pending=1").Body.String(), "Request received") {
+	if !strings.Contains(u.get("/register?pending=1").Body.String(), "look at it") {
 		t.Error("pending notice missing")
 	}
 	u.addUser(t, "Mixed@Example.com", "correct-horse-battery")

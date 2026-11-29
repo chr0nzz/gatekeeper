@@ -1,8 +1,11 @@
 document.addEventListener('DOMContentLoaded', function () {
-  var tabs = document.querySelectorAll('.seg button[data-mode]');
-  var pwFields = document.getElementById('pw-fields');
+  var ways = document.getElementById('ways');
+  var otherWays = document.getElementById('other-ways');
+  var pwField = document.getElementById('pw-field');
+  var loginMode = document.getElementById('login-mode');
   var submitBtn = document.getElementById('login-submit');
   var loginForm = document.getElementById('login-form');
+  var remembered = loginMode ? 'gk_login_mode' : 'gk_admin_login_mode';
   var qrPanel = document.getElementById('qr-panel');
   var qrImg = document.getElementById('qr-img');
   var qrStatus = document.getElementById('qr-status');
@@ -18,7 +21,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function startQR() {
     stopQR();
     qrStatus.textContent = 'Loading...';
-    qrImg.src = '';
+    qrImg.removeAttribute('src');
 
     var oidcRequest = document.querySelector('input[name="oidc_request"]');
     var redirectURI = document.querySelector('input[name="redirect_uri"]');
@@ -32,10 +35,10 @@ document.addEventListener('DOMContentLoaded', function () {
       .then(function (data) {
         qrToken = data.token;
         qrImg.src = data.qr;
-        qrStatus.textContent = 'Open your camera and scan this code to sign in.';
+        qrStatus.textContent = 'Scan this with the camera on a phone that is signed in.';
         qrPollTimer = setInterval(pollQR, 2000);
       })
-      .catch(function () { qrStatus.textContent = 'Failed to load QR code.'; });
+      .catch(function () { qrStatus.textContent = 'The QR code did not load. Try again.'; });
   }
 
   function pollQR() {
@@ -45,37 +48,39 @@ document.addEventListener('DOMContentLoaded', function () {
       .then(function (data) {
         if (data.status === 'approved') {
           stopQR();
-          qrStatus.textContent = 'Approved! Signing you in...';
+          qrStatus.textContent = 'Signing you in...';
           window.location.href = data.redirect || '/';
         } else if (data.status === 'expired') {
           stopQR();
-          qrStatus.textContent = 'QR code expired.';
+          qrStatus.textContent = 'This code is too old. Getting a new one...';
           setTimeout(startQR, 1500);
         }
       })
       .catch(function () {});
   }
 
-  function setMode(mode) {
-    tabs.forEach(function (t) {
-      t.classList.toggle('on', t.dataset.mode === mode);
-    });
-    var isQR = mode === 'qr';
-    if (loginForm) loginForm.style.display = isQR ? 'none' : '';
-    if (qrPanel) qrPanel.style.display = isQR ? '' : 'none';
-    if (pwFields) pwFields.style.display = mode === 'password' ? '' : (isQR ? 'none' : 'none');
-    if (submitBtn) submitBtn.textContent = mode === 'password' ? 'Continue →' : (isQR ? '' : 'Send code →');
-    var loginModeEl = document.getElementById('login-mode');
-    if (loginModeEl) loginModeEl.value = mode;
-
-    if (isQR) {
-      startQR();
-    } else {
-      stopQR();
-    }
+  function show(mode) {
+    var form = mode === 'password' || mode === 'passwordless';
+    ways.hidden = mode !== '';
+    loginForm.hidden = !form;
+    if (qrPanel) qrPanel.hidden = mode !== 'qr';
+    otherWays.hidden = mode === '';
+    if (pwField) pwField.hidden = mode !== 'password';
+    if (loginMode) loginMode.value = mode;
+    if (submitBtn) submitBtn.textContent = mode === 'password' ? 'Sign in' : 'Email me a code';
+    if (form) loginForm.elements.email.focus();
+    if (mode === 'qr') startQR(); else stopQR();
+    if (mode !== 'qr') { try { localStorage.setItem(remembered, mode); } catch (e) {} }
   }
 
-  tabs.forEach(function (t) {
-    t.addEventListener('click', function () { setMode(t.dataset.mode); });
+  ways.querySelectorAll('[data-mode]').forEach(function (way) {
+    way.addEventListener('click', function () { show(way.dataset.mode); });
   });
+  otherWays.addEventListener('click', function () { show(''); });
+
+  var passkey = document.getElementById('gk-passkey-login-btn');
+  if (!window.PublicKeyCredential) passkey.hidden = true;
+  var start = ways.dataset.start;
+  if (!start) { try { start = localStorage.getItem(remembered); } catch (e) {} }
+  if (start && ways.querySelector('[data-mode="' + start + '"]') && start !== 'qr') show(start);
 });
