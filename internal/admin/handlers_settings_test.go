@@ -246,8 +246,19 @@ func TestSettingsRedirectAllowedHostsPersists(t *testing.T) {
 		}
 	}
 	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {" app.example.com ", "", "files.example.com,third.example"}}, cookie)
-	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != "app.example.com\nfiles.example.com\nthird.example" {
+	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != "app.example.com,files.example.com,third.example" {
 		t.Fatalf("redirect_allowed_hosts: got %q", got)
+	}
+
+	a.postForm("/settings/signup", url.Values{"registration_mode": {"open"}, "allowed_email_domains": {"@one.example", "", "two.example"}, "registration_allowed_domains": {""}}, cookie)
+	if got := a.settings.Get(ctx, "allowed_email_domains", "unset"); got != "one.example,two.example" {
+		t.Fatalf("allowed_email_domains: got %q", got)
+	}
+	if got := a.settings.Get(ctx, "registration_allowed_domains", "unset"); got != "" {
+		t.Fatalf("registration_allowed_domains: got %q", got)
+	}
+	if body := a.get("/settings/signup", cookie).Body.String(); strings.Count(body, `<input class="input mono" name="allowed_email_domains"`) != 2 || strings.Count(body, `<input class="input mono" name="registration_allowed_domains"`) != 1 {
+		t.Error("wrong number of domain fields")
 	}
 
 	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {""}}, cookie)

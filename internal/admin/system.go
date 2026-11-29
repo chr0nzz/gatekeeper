@@ -34,7 +34,8 @@ var settingSections = map[string]settingSection{
 	"email-design": {Title: "Email design",
 		Text: []string{"email_logo_url", "email_accent_color"}},
 	"signup": {Title: "Sign-up",
-		Text:   []string{"registration_mode", "registration_allowed_domains", "allowed_email_domains"},
+		Text:   []string{"registration_mode"},
+		Lists:  []string{"registration_allowed_domains", "allowed_email_domains"},
 		Checks: []string{"key_requests_enabled"}},
 	"passwords": {Title: "Passwords",
 		Checks:  []string{"password_require_uppercase", "password_require_number", "password_require_symbol"},
@@ -252,9 +253,11 @@ func (h *Handlers) GetSetting(w http.ResponseWriter, r *http.Request) {
 		"Success": r.URL.Query().Get("ok"),
 		"BaseURL": h.baseURL,
 	}
-	if id == "redirects" {
-		data["Hosts"] = auth.ParseHostList(h.settings.Get(ctx, "redirect_allowed_hosts", ""))
+	lists := map[string][]string{}
+	for _, key := range section.Lists {
+		lists[key] = auth.ParseHostList(h.settingValues(ctx)[key])
 	}
+	data["Lists"] = lists
 	if id == "key" {
 		if status, err := h.oidcStorage.SigningKeyStatus(ctx); err == nil {
 			data["Key"] = status
@@ -299,7 +302,11 @@ func (h *Handlers) PostSetting(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, key := range section.Lists {
 		if r.Form.Has(key) {
-			h.settings.Set(ctx, key, strings.Join(auth.ParseHostList(strings.Join(r.Form[key], "\n")), "\n"))
+			list := auth.ParseHostList(strings.Join(r.Form[key], ","))
+			for i := range list {
+				list[i] = strings.TrimPrefix(list[i], "@")
+			}
+			h.settings.Set(ctx, key, strings.Join(list, ","))
 		}
 	}
 	for _, key := range section.Checks {

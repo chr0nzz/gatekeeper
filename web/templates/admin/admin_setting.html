@@ -1,3 +1,9 @@
+{{define "host-list"}}<div class="field-label">{{.Label}}</div>
+<div class="host-list" data-name="{{.Name}}">
+  {{range .Hosts}}<div class="host"><input class="input mono" name="{{$.Name}}" value="{{.}}" aria-label="{{$.Label}}" autocomplete="off" spellcheck="false"><button type="button" class="host-btn" data-remove-host aria-label="Remove {{.}}">-</button></div>
+  {{else}}<div class="host"><input class="input mono" name="{{$.Name}}" aria-label="{{$.Label}}" placeholder="example.net" autocomplete="off" spellcheck="false"><button type="button" class="host-btn" data-remove-host aria-label="Remove">-</button></div>{{end}}
+</div>
+<div><button type="button" class="host-btn" data-add-host="{{.Name}}" aria-label="Add to: {{.Label}}">+</button></div>{{end}}
 {{template "admin_base" .}}
 {{define "title"}}{{.Title}} - GateKeeper Admin{{end}}
 {{define "content"}}
@@ -69,8 +75,10 @@
       <label class="field"><span class="field-label">Colour</span><span class="with-btn"><input type="color" class="swatch" name="email_accent_color_picker" value="{{$v.email_accent_color}}" data-sync-target="#email_accent_color" aria-label="Pick a colour"><input class="input mono" id="email_accent_color" name="email_accent_color" value="{{$v.email_accent_color}}" pattern="#[0-9a-fA-F]{6}" data-sync-target="[name=email_accent_color_picker]"></span></label>
       {{else if eq .Section "signup"}}
       <label class="field"><span class="field-label">Who may make an account</span><select class="input select" name="registration_mode">{{range $key, $name := .Modes}}<option value="{{$key}}" {{if eq $key $v.registration_mode}}selected{{end}}>{{$name}}</option>{{end}}</select></label>
-      <label class="field"><span class="field-label">Email domains that may sign up, optional</span><input class="input" name="registration_allowed_domains" value="{{$v.registration_allowed_domains}}" placeholder="example.com, example.org"><span class="field-hint">For open and approval. Separate them with commas. Empty means any.</span></label>
-      <label class="field"><span class="field-label">Email domains that may sign in, optional</span><input class="input" name="allowed_email_domains" value="{{$v.allowed_email_domains}}" placeholder="example.com, example.org"><span class="field-hint">For everyone, including people who already have an account. Empty means any.</span></label>
+      {{template "host-list" dict "Label" "Email domains that may sign up" "Name" "registration_allowed_domains" "Hosts" (index .Lists "registration_allowed_domains")}}
+      <span class="field-hint host-hint">For open and approval. None means any.</span>
+      {{template "host-list" dict "Label" "Email domains that may sign in" "Name" "allowed_email_domains" "Hosts" (index .Lists "allowed_email_domains")}}
+      <span class="field-hint host-hint">For everyone, including people who already have an account. None means any.</span>
       <div class="checks"><label><input type="checkbox" name="key_requests_enabled" value="1" {{if eq $v.key_requests_enabled "1"}}checked{{end}}>People can ask for a key to an app they cannot open</label></div>
       {{else if eq .Section "passwords"}}
       <label class="field"><span class="field-label">Shortest password</span><input class="input" type="number" name="password_min_length" value="{{$v.password_min_length}}" min="8" max="128" required></label>
@@ -89,22 +97,16 @@
       <label class="field"><span class="field-label">Line under the heading</span><input class="input" name="login_tagline" value="{{$v.login_tagline}}" placeholder="Sign in to open your apps."></label>
       <label class="field"><span class="field-label">Logo address</span><input class="input" type="url" name="login_logo_url" value="{{$v.login_logo_url}}" placeholder="https://example.com/logo.png"></label>
       {{else}}
-      <div class="field-label">Domains</div>
-      <div class="host-list" id="hosts">
-        {{range .Hosts}}<div class="host"><input class="input mono" name="redirect_allowed_hosts" value="{{.}}" aria-label="Domain" autocomplete="off" spellcheck="false"><button type="button" class="host-btn" data-remove-host aria-label="Remove {{.}}">-</button></div>
-        {{else}}<div class="host"><input class="input mono" name="redirect_allowed_hosts" aria-label="Domain" placeholder="example.net" autocomplete="off" spellcheck="false"><button type="button" class="host-btn" data-remove-host aria-label="Remove">-</button></div>{{end}}
-      </div>
-      <div><button type="button" class="host-btn" id="add-host" aria-label="Add a domain">+</button></div>
+      {{template "host-list" dict "Label" "Domains" "Name" "redirect_allowed_hosts" "Hosts" (index .Lists "redirect_allowed_hosts")}}
       <span class="field-hint">A domain also allows everything under it. Your own domain is always allowed.</span>
       {{end}}
     </form>
     {{end}}
   </section>
 </div>
-{{if eq .Section "redirects"}}
+{{if .Lists}}
 <script nonce="__CSP_NONCE__">
-(function () {
-  var list = document.getElementById('hosts');
+document.querySelectorAll('.host-list').forEach(function (list) {
   function add() {
     var row = list.lastElementChild.cloneNode(true);
     var input = row.querySelector('input');
@@ -114,7 +116,7 @@
     list.append(row);
     input.focus();
   }
-  document.getElementById('add-host').addEventListener('click', add);
+  list.parentElement.querySelector('[data-add-host="' + list.dataset.name + '"]').addEventListener('click', add);
   list.addEventListener('click', function (e) {
     var button = e.target.closest('[data-remove-host]');
     if (!button) return;
@@ -125,9 +127,9 @@
     }
   });
   list.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { e.preventDefault(); add(); }
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); add(); }
   });
-})();
+});
 </script>
 {{end}}
 {{end}}

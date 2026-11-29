@@ -20,7 +20,7 @@ Invites always work.
 - **That may sign up**: for open and approval. Empty means any.
 - **That may sign in**: for everyone, including people who already have an account, however they sign in. Empty means any.
 
-Separate domains with commas.
+Press + to add a domain and - to remove one.
 
 ## Asking for keys
 
