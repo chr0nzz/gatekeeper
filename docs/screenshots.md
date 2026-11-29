@@ -3,6 +3,18 @@ title: Screenshots
 description: Every page follows your theme. Switch it in the bar below to see the other one.
 ---
 
+## Setup
+
+Make the first admin. This page appears once.
+
+<img class="screenshot dark-only" src="/screenshots/setup-dark.png" alt="Setup">
+<img class="screenshot light-only" src="/screenshots/setup-light.png" alt="Setup">
+
+Four steps to get going.
+
+<img class="screenshot dark-only" src="/screenshots/welcome-dark.png" alt="The first page after setup">
+<img class="screenshot light-only" src="/screenshots/welcome-light.png" alt="The first page after setup">
+
 ## Sign-in
 
 One page for every way in. It shows the app people are going to.
@@ -33,7 +45,7 @@ Where you are signed in, and your connected accounts.
 
 ## Today
 
-Each dash is an hour. It lights up when someone signs in.
+Each dash is an hour. It lights up when someone signs in or opens an app.
 
 <img class="screenshot dark-only" src="/screenshots/today-dark.png" alt="Today">
 <img class="screenshot light-only" src="/screenshots/today-light.png" alt="Today">
@@ -86,6 +98,10 @@ Solid is set up, dashed is still on its default, red needs you.
 ## On your phone
 
 <div class="phones">
+<img class="screenshot dark-only" src="/screenshots/setup-mobile-dark.png" alt="Setup on a phone">
+<img class="screenshot light-only" src="/screenshots/setup-mobile-light.png" alt="Setup on a phone">
+<img class="screenshot dark-only" src="/screenshots/welcome-mobile-dark.png" alt="The first page after setup on a phone">
+<img class="screenshot light-only" src="/screenshots/welcome-mobile-light.png" alt="The first page after setup on a phone">
 <img class="screenshot dark-only" src="/screenshots/login-mobile-dark.png" alt="Login on a phone">
 <img class="screenshot light-only" src="/screenshots/login-mobile-light.png" alt="Login on a phone">
 <img class="screenshot dark-only" src="/screenshots/home-mobile-dark.png" alt="Home on a phone">

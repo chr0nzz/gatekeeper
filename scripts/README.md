@@ -45,6 +45,24 @@ docker run --rm --network host -v /tmp/gk-shots:/work \
 The symbolic link is needed because the script is an ES module, so it looks for
 its dependencies next to itself rather than in the working directory.
 
+The setup pages need a new install, so they come from a second, empty server:
+
+```bash
+docker run -d --rm --name gk-setup -p 18382:8282 -p 18383:8283 -e TZ=America/Toronto \
+  -e BASE_URL=http://localhost:18382 \
+  -e ADMIN_URL=http://localhost:18383 \
+  -e SECRET_KEY=0123456789abcdef0123456789abcdef \
+  gk-shots
+
+docker run --rm --network host -v /tmp/gk-shots:/work \
+  -e OUT_DIR=/work/out -e SETUP=1 \
+  -e PUBLIC_URL=http://localhost:18382 -e ADMIN_URL=http://localhost:18383 \
+  --entrypoint sh zenika/alpine-chrome:with-puppeteer \
+  -c "ln -sfn /usr/src/app/node_modules /work/node_modules && node /work/screenshots.mjs"
+
+docker stop gk-setup
+```
+
 ### 3. Compress and install
 
 Screenshots are committed, so they are reduced first. This roughly quarters the

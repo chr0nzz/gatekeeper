@@ -10,6 +10,7 @@
 //   ADMIN_URL    admin side,  default http://localhost:18283
 //   OUT_DIR      where PNGs are written, default docs/public/screenshots
 //   COOKIES      JSON file holding {"user":"...","admin":"..."} session values
+//   SETUP        1 photographs the setup of a new install instead, and makes its first admin
 
 import puppeteer from 'puppeteer'
 import fs from 'fs'
@@ -20,12 +21,16 @@ const ADMIN = process.env.ADMIN_URL || 'http://localhost:18283'
 const OUT = process.env.OUT_DIR || 'docs/public/screenshots'
 const COOKIES = process.env.COOKIES || 'cookies.json'
 
-const cookies = JSON.parse(fs.readFileSync(COOKIES, 'utf8'))
+const SETUP = process.env.SETUP === '1'
+const cookies = SETUP ? {} : JSON.parse(fs.readFileSync(COOKIES, 'utf8'))
 
 const viewports = [
   { name: '', width: 1440, height: 900, scale: 2 },
   { name: '-mobile', width: 390, height: 844, scale: 2 },
 ]
+
+const setupPages = [{ name: 'setup', url: ADMIN + '/setup', auth: null }]
+const welcomePages = [{ name: 'welcome', url: ADMIN + '/', auth: 'admin' }]
 
 const pages = [
   { name: 'login', url: PUBLIC + '/login', auth: null },
@@ -42,7 +47,7 @@ const pages = [
   { name: 'system', url: ADMIN + '/settings', auth: 'admin' },
 ]
 
-const mobilePages = new Set(['login', 'home', 'today', 'people'])
+const mobilePages = new Set(['login', 'home', 'today', 'people', 'setup', 'welcome'])
 
 function wanted(page, viewport) {
   if (viewport.name === '-mobile') return mobilePages.has(page.name)
@@ -59,6 +64,20 @@ async function closeQuietly(ctx) {
   } catch {}
 }
 
+async function makeFirstAdmin() {
+  const page = await fetch(ADMIN + '/setup')
+  const csrf = (await page.text()).match(/name="csrf_token" value="([^"]+)"/)[1]
+  const res = await fetch(ADMIN + '/setup', {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { Cookie: page.headers.getSetCookie()[0].split(';')[0] },
+    body: new URLSearchParams({ csrf_token: csrf, email: 'alex@example.com', password: 'correct-horse-battery', confirm: 'correct-horse-battery' }),
+  })
+  const session = res.headers.getSetCookie().find((c) => c.startsWith('gk_admin='))
+  if (!session) throw new Error('setup did not sign in, is this a new install?')
+  cookies.admin = session.split(';')[0].slice('gk_admin='.length)
+}
+
 async function main() {
   fs.mkdirSync(OUT, { recursive: true })
   const browser = await puppeteer.launch({
@@ -66,9 +85,23 @@ async function main() {
   })
 
   let taken = 0
+  if (SETUP) {
+    taken += await capture(browser, setupPages)
+    await makeFirstAdmin()
+    taken += await capture(browser, welcomePages)
+  } else {
+    taken += await capture(browser, pages)
+  }
+
+  await browser.close()
+  console.log(`\n${taken} screenshots written to ${OUT}`)
+}
+
+async function capture(browser, list) {
+  let taken = 0
   for (const theme of ['light', 'dark']) {
     for (const viewport of viewports) {
-      for (const page of pages) {
+      for (const page of list) {
         if (!wanted(page, viewport)) continue
 
         // A fresh context per shot, so a signed-in session never leaks into the
@@ -117,9 +150,7 @@ async function main() {
       }
     }
   }
-
-  await browser.close()
-  console.log(`\n${taken} screenshots written to ${OUT}`)
+  return taken
 }
 
 main().catch((err) => {

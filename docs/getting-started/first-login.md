@@ -8,6 +8,9 @@ description: Make the admin account, add email, add people, connect an app.
 
 Open your admin address, the value of `ADMIN_URL`. GateKeeper asks for an email and a password of at least 12 characters. This page only appears once, and signs you in.
 
+<img class="screenshot dark-only" src="/screenshots/setup-dark.png" alt="Setup">
+<img class="screenshot light-only" src="/screenshots/setup-light.png" alt="Setup">
+
 Paths on this site such as `/settings` are on the admin address.
 
 ## 2. Add email
