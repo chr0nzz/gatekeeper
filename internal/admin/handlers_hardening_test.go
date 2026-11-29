@@ -97,3 +97,36 @@ func TestVersionIsAPage(t *testing.T) {
 		t.Error("the page opens without signing in")
 	}
 }
+
+func TestSetupSignsTheFirstAdminIn(t *testing.T) {
+	a := newAdminHarness(t)
+	form := url.Values{"email": {"First@Example.com"}, "password": {"correct-horse-battery"}, "confirm": {"different-horse"}}
+	session := func() *http.Cookie {
+		rec := a.postForm("/setup", form)
+		for _, c := range rec.Result().Cookies() {
+			if c.Name == adminCookieName && c.Value != "" {
+				return c
+			}
+		}
+		return nil
+	}
+	if session() != nil {
+		t.Fatal("a failed setup signed someone in")
+	}
+	form.Set("confirm", "correct-horse-battery")
+	cookie := session()
+	if cookie == nil {
+		t.Fatal("setup did not sign in")
+	}
+	if a.get("/", cookie).Code != http.StatusOK {
+		t.Error("the first page does not open")
+	}
+	if session() != nil {
+		t.Error("setup worked a second time")
+	}
+	var admins int
+	a.db.QueryRow(`SELECT COUNT(*) FROM admin_users`).Scan(&admins)
+	if admins != 1 {
+		t.Errorf("%d admins", admins)
+	}
+}

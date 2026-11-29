@@ -458,7 +458,12 @@ func (h *Handlers) PostSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), "admin.setup", "", "", r.RemoteAddr, email)
-	http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
+	admin, err := h.admins.GetByEmail(r.Context(), email)
+	if err != nil || admin == nil {
+		http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
+		return
+	}
+	h.startAdminSession(w, r, admin.ID, "password")
 }
 
 func (h *Handlers) GetLogin(w http.ResponseWriter, r *http.Request) {

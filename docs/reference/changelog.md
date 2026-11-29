@@ -4,6 +4,10 @@ description: What changed in every version.
 search: false
 ---
 
+## v1.0.2
+
+- Making the first admin signs you in.
+
 ## v1.0.1
 
 A fix for v1.0.0, which is below.
