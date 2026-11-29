@@ -125,6 +125,17 @@ func (f *ForwardAuth) ownHost() string {
 	return strings.ToLower(u.Hostname())
 }
 
+// publicRequest reports whether a request came in through GateKeeper's own address, where the forwarded host is up to the visitor.
+func (f *ForwardAuth) publicRequest(r *http.Request) bool {
+	u, err := url.Parse(f.baseURL)
+	if err != nil {
+		return true
+	}
+	host, ok := forwardedHost(r.Host)
+	port := (&url.URL{Host: r.Host}).Port()
+	return !ok || (host == f.ownHost() && (port == "" || port == "80" || port == "443" || port == u.Port()))
+}
+
 func (f *ForwardAuth) deny(w http.ResponseWriter, r *http.Request, userID, key, detail string) {
 	f.auditLog.Log(r.Context(), "forwardauth.denied", userID, r.Header.Get("X-Forwarded-Host"), r.RemoteAddr, detail)
 	data := deniedData{HomeURL: f.baseURL}
@@ -160,7 +171,7 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, _, err := f.sessions.Get(r)
+	data, _, err := f.sessions.GetForHost(r, sessionHost(r))
 	if err != nil || data == nil || data.UserID == "" || data.PendingOTP || data.PendingTOTP {
 		login := f.loginURL(r)
 		slog.Debug("forwardauth no session, redirecting to login", "login_url", login)
@@ -180,7 +191,14 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if policyName := r.URL.Query().Get("policy"); policyName != "" {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	policies := query["policy"]
+	if err != nil || len(policies) > 1 || (len(policies) == 1 && policies[0] == "") {
+		f.deny(w, r, data.UserID, "", "policy parameter is not valid")
+		return
+	}
+	policyName := query.Get("policy")
+	if policyName != "" {
 		ok, err := f.policies.IsUserInPolicy(r.Context(), policyName, data.UserID)
 		if err != nil || !ok {
 			f.deny(w, r, data.UserID, "", "policy: "+policyName)
@@ -192,10 +210,10 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 		f.deny(w, r, data.UserID, key, "linked policy: "+linkedPolicy)
 		return
 	}
-	if policyName, linked := r.URL.Query().Get("policy"), linkedPolicy; policyName != "" || linked != "" {
+	if host, _ := forwardedHost(r.Header.Get("X-Forwarded-Host")); host != "" && host != f.ownHost() && !f.publicRequest(r) && (policyName != "" || linkedPolicy != "") {
 		var injectUser, injectPass string
 		f.db.QueryRowContext(r.Context(),
-			`SELECT inject_username, inject_password FROM policies WHERE (?!='' AND name=?) OR (?='' AND id=?)`, policyName, policyName, policyName, linked,
+			`SELECT inject_username, inject_password FROM policies WHERE (?!='' AND name=?) OR (?='' AND id=?)`, policyName, policyName, policyName, linkedPolicy,
 		).Scan(&injectUser, &injectPass)
 		if injectUser != "" && injectPass != "" {
 			if plain, err := auth.DecryptSecret(injectPass, []byte(f.secretKey)); err == nil {
@@ -210,9 +228,11 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Auth-User", data.UserID)
 	w.Header().Set("X-Auth-Email", email)
-	if names, err := f.groups.GetUserGroups(r.Context(), data.UserID); err == nil && len(names) > 0 {
-		w.Header().Set("X-Auth-Groups", strings.Join(names, ","))
+	names, err := f.groups.GetUserGroups(r.Context(), data.UserID)
+	if err != nil {
+		slog.Error("load groups failed", "user_id", data.UserID, "err", err)
 	}
+	w.Header().Set("X-Auth-Groups", strings.Join(names, ","))
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -235,19 +255,27 @@ func (f *ForwardAuth) handleCallback(w http.ResponseWriter, r *http.Request, raw
 		proto = "https"
 	}
 
-	userID, err := f.handoff.Redeem(r.Context(), token, host)
+	if host == "" {
+		http.Redirect(w, r, f.loginURL(r), http.StatusFound)
+		return
+	}
+	userID, started, err := f.handoff.Redeem(r.Context(), token, host)
 	if err != nil {
 		http.Redirect(w, r, f.loginURL(r), http.StatusFound)
 		return
 	}
 
-	if _, err := f.sessions.CreateForHost(w, r, auth.SessionData{UserID: userID}); err != nil {
+	if _, err := f.sessions.CreateForHost(w, r, auth.SessionData{UserID: userID}, sessionHost(r), started); err != nil {
 		http.Redirect(w, r, f.loginURL(r), http.StatusFound)
 		return
 	}
 
 	f.auditLog.Log(r.Context(), "login.handoff", userID, host, r.RemoteAddr, "")
 	http.Redirect(w, r, proto+"://"+host+redirect, http.StatusFound)
+}
+
+func sessionHost(r *http.Request) string {
+	return strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Host")))
 }
 
 func isLocalPath(redirect string) bool {

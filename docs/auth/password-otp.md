@@ -28,7 +28,7 @@ The user enters the code at `/login/otp`. If it matches and has not expired, the
 
 To prevent brute-force attacks against the OTP code:
 
-- After 5 failed OTP attempts within 10 minutes, the account is locked out for 10 minutes.
+- After 5 failed OTP attempts within 10 minutes, this way of signing in is locked for 10 minutes.
 - The lockout resets automatically after the 10-minute window.
 
 ## Session establishment

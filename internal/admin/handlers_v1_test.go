@@ -70,7 +70,7 @@ func TestRemovingSomeoneFromARuleEndsTheirTokens(t *testing.T) {
 	for i, row := range [][2]string{{stay, "app"}, {gone, "app"}, {gone, "open"}} {
 		id := string(rune('a' + i))
 		a.db.Exec(`INSERT INTO oidc_tokens (id, auth_request_id, client_id, user_id, access_token, refresh_token, scopes, created_at, access_expires, refresh_expires) VALUES (?,'r',?,?,?,?,'[]',1,?,?)`,
-			id, row[1], row[0], "at"+id, "rt"+id, future, future)
+			id, row[1], row[0], "at"+id, auth.HashToken("rt"+id), future, future)
 	}
 	a.db.Exec(`INSERT INTO oidc_tokens (id, auth_request_id, client_id, user_id, access_token, scopes, created_at, access_expires) VALUES ('m','r','app',NULL,'atm','[]',1,?)`, future)
 

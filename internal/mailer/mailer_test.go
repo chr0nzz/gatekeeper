@@ -505,3 +505,13 @@ func TestSendTestReachesTheAddress(t *testing.T) {
 		t.Errorf("subject %q", got.header(t, "Subject"))
 	}
 }
+
+func TestSendRawEscapesItsBody(t *testing.T) {
+	srv := mailStartSMTP(t)
+	if err := mailNewMailer(srv).SendRaw("ops@example.test", "Alert", `<a href="https://evil.test">sign in</a>`); err != nil {
+		t.Fatal(err)
+	}
+	if body := srv.only(t).body(t); strings.Contains(body, "<a href=\"https://evil.test") || !strings.Contains(body, "&lt;a") {
+		t.Errorf("body was not escaped:\n%s", body)
+	}
+}

@@ -109,3 +109,33 @@ func TestLoadReadsAdminSettings(t *testing.T) {
 		t.Errorf("AdminBasePath = %q", cfg.AdminBasePath)
 	}
 }
+
+func TestLoadReadsTrustedProxies(t *testing.T) {
+	setRequired(t)
+	t.Setenv("TRUSTED_PROXIES", "172.18.0.2, 10.0.0.9/8,fd00::/8,")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, p := range cfg.TrustedProxyNets {
+		got = append(got, p.String())
+	}
+	if strings.Join(got, " ") != "172.18.0.2/32 10.0.0.0/8 fd00::/8" {
+		t.Errorf("proxies = %v", got)
+	}
+	t.Setenv("TRUSTED_PROXIES", "traefik")
+	if _, err := Load(); err == nil {
+		t.Error("a name was accepted")
+	}
+}
+
+func TestLoadClosesUnknownRegistrationModes(t *testing.T) {
+	setRequired(t)
+	for mode, want := range map[string]string{"open": "open", "approval": "approval", "invite_only": "invite_only", "Open": "disabled", "yes": "disabled"} {
+		t.Setenv("REGISTRATION_MODE", mode)
+		if cfg, err := Load(); err != nil || cfg.RegistrationMode != want {
+			t.Errorf("%q gave %q, %v", mode, cfg.RegistrationMode, err)
+		}
+	}
+}

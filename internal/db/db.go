@@ -95,12 +95,38 @@ func clearSessions(path string) error {
 		return err
 	}
 	defer conn.Close()
-	_, err = conn.Exec(`DELETE FROM sessions; DELETE FROM admin_sessions; DELETE FROM admin_pending_totp;`)
-	if err != nil {
-		return err
+	for _, table := range []string{
+		"sessions", "admin_sessions", "admin_pending_totp", "oidc_tokens", "oidc_auth_requests", "trusted_devices",
+		"handoff_tokens", "qr_login_tokens", "password_reset_tokens", "otps", "webauthn_sessions",
+	} {
+		var found int
+		if err := conn.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&found); err != nil {
+			return err
+		}
+		if found == 0 {
+			continue
+		}
+		if _, err := conn.Exec(`DELETE FROM ` + table); err != nil {
+			return err
+		}
 	}
 	_, err = conn.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
 	return err
+}
+
+func applyMigration(db *sql.DB, name, script string) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(script); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO schema_migrations (name) VALUES (?)`, name); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func migrate(db *sql.DB) error {
@@ -121,10 +147,9 @@ func migrate(db *sql.DB) error {
 		if err != nil {
 			return err
 		}
-		if _, err := db.Exec(string(data)); err != nil {
+		if err := applyMigration(db, e.Name(), string(data)); err != nil {
 			return fmt.Errorf("migration %s: %w", e.Name(), err)
 		}
-		db.Exec(`INSERT INTO schema_migrations (name) VALUES (?)`, e.Name())
 	}
 	return nil
 }

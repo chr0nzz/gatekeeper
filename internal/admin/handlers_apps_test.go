@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -194,7 +195,7 @@ func postIcon(t *testing.T, a *adminHarness, cookie *http.Cookie, fields map[str
 	form.Close()
 	req := httptest.NewRequest(http.MethodPost, "/apps/edit", &body)
 	req.Header.Set("Content-Type", form.FormDataContentType())
-	req.AddCookie(&http.Cookie{Name: "gk_csrf", Value: "test-csrf-token"})
+	req.AddCookie(&http.Cookie{Name: "__Host-gk_csrf", Value: "test-csrf-token"})
 	req.AddCookie(cookie)
 	rec := httptest.NewRecorder()
 	a.router.ServeHTTP(rec, req)
@@ -278,6 +279,7 @@ func TestOIDCAppPage(t *testing.T) {
 	var name, secret, uris, scopes string
 	read := func() {
 		a.db.QueryRow(`SELECT name, client_secret, redirect_uris, credentials_scopes FROM oidc_clients`).Scan(&name, &secret, &uris, &scopes)
+		secret, _ = auth.Unseal(secret, []byte(adminTestSecret))
 	}
 	if read(); name != "Photos" || secret != "old" || uris != `["https://a/cb","https://b/cb"]` || scopes != "read" {
 		t.Errorf("after saving: %q %q %q %q", name, secret, uris, scopes)

@@ -192,8 +192,8 @@ func (u *UserStore) Approve(ctx context.Context, userID string) error {
 var userOwnedTables = []string{
 	"sessions", "otps", "otp_lockouts", "totp_recovery_codes", "passkeys",
 	"password_reset_tokens", "trusted_devices", "policy_members", "group_members",
-	"social_accounts", "qr_login_tokens", "handoff_tokens", "oidc_tokens",
-	"app_access", "key_requests",
+	"social_accounts", "qr_login_tokens", "handoff_tokens", "oidc_tokens", "oidc_auth_requests",
+	"app_access", "app_opens", "key_requests",
 }
 
 // Delete removes a user and every credential, session and membership tied to them.
@@ -389,7 +389,7 @@ func (a *AdminSessionStore) Create(ctx context.Context, adminID string) (string,
 	now := time.Now()
 	_, err := a.db.ExecContext(ctx,
 		`INSERT INTO admin_sessions (id, admin_id, created_at, expires_at) VALUES (?,?,?,?)`,
-		id, adminID, now.Unix(), now.Add(8*time.Hour).Unix(),
+		auth.HashToken(id), adminID, now.Unix(), now.Add(8*time.Hour).Unix(),
 	)
 	return id, err
 }
@@ -399,7 +399,7 @@ func (a *AdminSessionStore) Get(ctx context.Context, id string) (string, error) 
 	var adminID string
 	err := a.db.QueryRowContext(ctx,
 		`SELECT s.admin_id FROM admin_sessions s JOIN admin_users u ON u.id=s.admin_id WHERE s.id=? AND s.expires_at>?`,
-		id, time.Now().Unix(),
+		auth.HashToken(id), time.Now().Unix(),
 	).Scan(&adminID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
@@ -409,7 +409,7 @@ func (a *AdminSessionStore) Get(ctx context.Context, id string) (string, error) 
 
 // Destroy deletes an admin session.
 func (a *AdminSessionStore) Destroy(ctx context.Context, id string) {
-	a.db.ExecContext(ctx, `DELETE FROM admin_sessions WHERE id=?`, id)
+	a.db.ExecContext(ctx, `DELETE FROM admin_sessions WHERE id=?`, auth.HashToken(id))
 }
 
 func (a *AdminSessionStore) CreatePending(ctx context.Context, adminID string) (string, error) {
@@ -448,7 +448,7 @@ func (a *AdminSessionStore) CountByAdmin(ctx context.Context, adminID string) in
 
 // DestroyAllExcept removes all sessions for an admin except the given session ID.
 func (a *AdminSessionStore) DestroyAllExcept(ctx context.Context, adminID, exceptID string) {
-	a.db.ExecContext(ctx, `DELETE FROM admin_sessions WHERE admin_id=? AND id!=?`, adminID, exceptID)
+	a.db.ExecContext(ctx, `DELETE FROM admin_sessions WHERE admin_id=? AND id!=?`, adminID, auth.HashToken(exceptID))
 	a.db.ExecContext(ctx, `DELETE FROM admin_pending_totp WHERE admin_id=?`, adminID)
 }
 

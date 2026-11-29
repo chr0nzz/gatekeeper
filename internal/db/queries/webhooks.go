@@ -3,9 +3,11 @@ package queries
 import (
 	"context"
 	"database/sql"
+	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/google/uuid"
 )
 
@@ -42,12 +44,34 @@ type Notification struct {
 
 // WebhookStore manages webhook and notification records.
 type WebhookStore struct {
-	db *sql.DB
+	db  *sql.DB
+	key []byte
 }
 
-// NewWebhookStore creates a WebhookStore.
-func NewWebhookStore(db *sql.DB) *WebhookStore {
-	return &WebhookStore{db: db}
+// NewWebhookStore creates a WebhookStore. The key encrypts addresses, tokens and passwords.
+func NewWebhookStore(db *sql.DB, key []byte) *WebhookStore {
+	return &WebhookStore{db: db, key: key}
+}
+
+func (s *WebhookStore) seal(w *Webhook) error {
+	for _, v := range []*string{&w.URL, &w.Token, &w.Password, &w.Topic} {
+		sealed, err := auth.Seal(*v, s.key)
+		if err != nil {
+			return err
+		}
+		*v = sealed
+	}
+	return nil
+}
+
+func (s *WebhookStore) unseal(w *Webhook) {
+	for _, v := range []*string{&w.URL, &w.Token, &w.Password, &w.Topic} {
+		plain, err := auth.Unseal(*v, s.key)
+		if err != nil {
+			slog.Error("decrypt notification secret failed", "name", w.Name, "err", err)
+		}
+		*v = plain
+	}
 }
 
 // ListWebhooks returns all webhooks ordered by created_at.
@@ -62,6 +86,7 @@ func (s *WebhookStore) ListWebhooks(ctx context.Context) ([]Webhook, error) {
 		var w Webhook
 		var enabled int
 		rows.Scan(&w.ID, &w.Name, &w.Type, &enabled, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events, &w.Local, &w.CreatedAt)
+		s.unseal(&w)
 		w.Enabled = enabled == 1
 		out = append(out, w)
 	}
@@ -77,12 +102,16 @@ func (s *WebhookStore) GetWebhook(ctx context.Context, id string) (*Webhook, err
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
+	s.unseal(&w)
 	w.Enabled = enabled == 1
 	return &w, err
 }
 
 // CreateWebhook inserts a new webhook.
 func (s *WebhookStore) CreateWebhook(ctx context.Context, w Webhook) error {
+	if err := s.seal(&w); err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO webhooks (id,name,type,enabled,url,token,chat_id,username,password,topic,events,local_network,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		uuid.New().String(), w.Name, w.Type, 1, w.URL, w.Token, w.ChatID, w.Username, w.Password, w.Topic, w.Events, w.Local, time.Now().Unix(),
@@ -92,6 +121,9 @@ func (s *WebhookStore) CreateWebhook(ctx context.Context, w Webhook) error {
 
 // UpdateWebhook updates a webhook by ID.
 func (s *WebhookStore) UpdateWebhook(ctx context.Context, w Webhook) error {
+	if err := s.seal(&w); err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx,
 		`UPDATE webhooks SET name=?,type=?,url=?,token=?,chat_id=?,username=?,password=?,topic=?,events=?,local_network=? WHERE id=?`,
 		w.Name, w.Type, w.URL, w.Token, w.ChatID, w.Username, w.Password, w.Topic, w.Events, w.Local, w.ID,
@@ -126,6 +158,7 @@ func (s *WebhookStore) ListEnabledForEvent(ctx context.Context, event string) ([
 	for rows.Next() {
 		var w Webhook
 		rows.Scan(&w.ID, &w.Name, &w.Type, &w.URL, &w.Token, &w.ChatID, &w.Username, &w.Password, &w.Topic, &w.Events, &w.Local)
+		s.unseal(&w)
 		w.Enabled = true
 		if w.Events == "all" || eventMatches(w.Events, event) {
 			out = append(out, w)

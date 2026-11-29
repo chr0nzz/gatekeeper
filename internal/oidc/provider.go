@@ -12,12 +12,14 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/appicon"
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 	jose "github.com/go-jose/go-jose/v4"
 	"github.com/google/uuid"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -38,11 +40,41 @@ const (
 type Storage struct {
 	db     *sql.DB
 	issuer string
+	key    []byte
+
+	refreshLife func() time.Duration
 }
 
-// NewStorage creates an OIDC Storage.
-func NewStorage(db *sql.DB, issuer string) *Storage {
-	return &Storage{db: db, issuer: issuer}
+// NewStorage creates an OIDC Storage. The key encrypts client secrets and signing keys.
+func NewStorage(db *sql.DB, issuer string, key []byte) *Storage {
+	return &Storage{db: db, issuer: issuer, key: key}
+}
+
+// SetRefreshLife installs the longest time an app may renew its tokens after a sign-in. Zero means the normal 30 days.
+func (s *Storage) SetRefreshLife(fn func() time.Duration) {
+	s.refreshLife = fn
+}
+
+func (s *Storage) refreshExpiry(now time.Time) time.Time {
+	life := refreshTokenTTL
+	if s.refreshLife != nil {
+		if limit := s.refreshLife(); limit > 0 && limit < life {
+			life = limit
+		}
+	}
+	return now.Add(life)
+}
+
+func (s *Storage) parseKey(stored string) (*rsa.PrivateKey, error) {
+	privPEM, err := auth.Unseal(stored, s.key)
+	if err != nil {
+		return nil, err
+	}
+	block, _ := pem.Decode([]byte(privPEM))
+	if block == nil {
+		return nil, errors.New("signing key is not readable")
+	}
+	return x509.ParsePKCS1PrivateKey(block.Bytes)
 }
 
 // EnsureSigningKey creates a signing key if none exists.
@@ -50,7 +82,10 @@ func (s *Storage) EnsureSigningKey(ctx context.Context) error {
 	var count int
 	s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM oidc_signing_keys WHERE rotated_at IS NULL`).Scan(&count)
 	if count > 0 {
-		return nil
+		if _, _, err := s.loadCurrentKey(ctx); err == nil {
+			return nil
+		}
+		slog.Warn("the signing key cannot be read with this SECRET_KEY, making a new one")
 	}
 	return s.rotateKey(ctx)
 }
@@ -61,11 +96,15 @@ func (s *Storage) rotateKey(ctx context.Context) error {
 		return err
 	}
 	priv := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
+	sealed, err := auth.Seal(string(priv), s.key)
+	if err != nil {
+		return err
+	}
 	id := uuid.New().String()
 	now := time.Now()
 	if _, err := s.db.ExecContext(ctx,
 		`INSERT INTO oidc_signing_keys (id, private_key, algorithm, created_at) VALUES (?,?,?,?)`,
-		id, string(priv), "RS256", now.Unix(),
+		id, sealed, "RS256", now.Unix(),
 	); err != nil {
 		return err
 	}
@@ -137,30 +176,47 @@ func (s *Storage) loadCurrentKey(ctx context.Context) (*rsa.PrivateKey, string, 
 	if err != nil {
 		return nil, "", err
 	}
-	block, _ := pem.Decode([]byte(privPEM))
-	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
+	key, err := s.parseKey(privPEM)
 	return key, id, err
 }
 
-// AuthRequestDone marks an auth request as completed by a user login.
-func (s *Storage) AuthRequestDone(ctx context.Context, id, userID string) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE oidc_auth_requests SET done=1, user_id=? WHERE id=?`,
-		userID, id,
+// ErrAuthRequest is returned for an authorization request that is gone, used, or from another browser.
+var ErrAuthRequest = errors.New("auth request not found or expired")
+
+// AuthRequestDone marks an auth request as completed by a user login in the browser that started it.
+func (s *Storage) AuthRequestDone(ctx context.Context, id, userID, browser string) error {
+	return changeAuthRequest(ctx, s.db,
+		`UPDATE oidc_auth_requests SET done=1, user_id=? WHERE id=? AND browser=? AND browser!='' AND code IS NULL AND expires_at>?`,
+		userID, id, browser, time.Now().Unix(),
 	)
-	return err
+}
+
+type execer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func changeAuthRequest(ctx context.Context, db execer, query string, args ...any) error {
+	res, err := db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return ErrAuthRequest
+	}
+	return nil
 }
 
 // CreateAuthRequest stores a new authorization request.
-func (s *Storage) CreateAuthRequest(ctx context.Context, req *oidc.AuthRequest, userID string) (op.AuthRequest, error) {
+func (s *Storage) CreateAuthRequest(ctx context.Context, req *oidc.AuthRequest, _ string) (op.AuthRequest, error) {
 	id := uuid.New().String()
-	scopes, _ := json.Marshal(req.Scopes)
+	scopes, _ := json.Marshal([]string(req.Scopes))
 	now := time.Now()
+	browser, _ := ctx.Value(browserKey{}).(string)
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO oidc_auth_requests
-		 (id, client_id, user_id, redirect_uri, state, nonce, scopes, code_challenge, code_challenge_method, response_type, created_at, expires_at)
+		 (id, client_id, browser, redirect_uri, state, nonce, scopes, code_challenge, code_challenge_method, response_type, created_at, expires_at)
 		 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-		id, req.ClientID, nullableStr(userID), req.RedirectURI, req.State, req.Nonce,
+		id, req.ClientID, nullableStr(browser), req.RedirectURI, req.State, req.Nonce,
 		string(scopes), req.CodeChallenge, req.CodeChallengeMethod,
 		string(req.ResponseType), now.Unix(), now.Add(10*time.Minute).Unix(),
 	)
@@ -170,43 +226,61 @@ func (s *Storage) CreateAuthRequest(ctx context.Context, req *oidc.AuthRequest, 
 	return s.AuthRequestByID(ctx, id)
 }
 
-// AuthRequestByID retrieves an authorization request by ID.
+const authRequestColumns = `id, client_id, user_id, redirect_uri, state, nonce, scopes, code_challenge, code_challenge_method, response_type, done`
+
+// AuthRequestByID retrieves an authorization request by ID, only for its own browser when the context names one.
 func (s *Storage) AuthRequestByID(ctx context.Context, id string) (op.AuthRequest, error) {
+	browser, bound := ctx.Value(browserKey{}).(string)
+	req, err := scanAuthRequest(s.db.QueryRowContext(ctx,
+		`SELECT `+authRequestColumns+` FROM oidc_auth_requests WHERE id=? AND expires_at>? AND (?=0 OR browser=?)`,
+		id, time.Now().Unix(), bound, browser,
+	))
+	if err != nil {
+		return nil, err
+	}
+	return req, nil
+}
+
+// AuthRequestByCode finds the request of an issued code, for a user who may still use the client.
+func (s *Storage) AuthRequestByCode(ctx context.Context, code string) (op.AuthRequest, error) {
+	hash := auth.HashToken(code)
+	req, err := scanAuthRequest(s.db.QueryRowContext(ctx,
+		`SELECT `+authRequestColumns+` FROM oidc_auth_requests WHERE code=? AND done=1 AND expires_at>?
+		   AND EXISTS (SELECT 1 FROM users u WHERE u.id=user_id AND u.disabled=0)
+		   AND NOT EXISTS (SELECT 1 FROM oidc_clients c WHERE c.client_id=oidc_auth_requests.client_id AND c.policy_id!=''
+		     AND NOT EXISTS (SELECT 1 FROM policy_members pm WHERE pm.policy_id=c.policy_id AND pm.user_id=oidc_auth_requests.user_id))`,
+		hash, time.Now().Unix(),
+	))
+	if err != nil {
+		return nil, err
+	}
+	req.code = hash
+	return req, nil
+}
+
+func scanAuthRequest(row *sql.Row) (*authRequest, error) {
 	var r authRequest
 	var scopesRaw string
 	var userID sql.NullString
-	err := s.db.QueryRowContext(ctx,
-		`SELECT id, client_id, user_id, redirect_uri, state, nonce, scopes,
-		        code_challenge, code_challenge_method, response_type, done
-		 FROM oidc_auth_requests WHERE id=? AND expires_at>?`,
-		id, time.Now().Unix(),
-	).Scan(&r.id, &r.clientID, &userID, &r.redirectURI, &r.state, &r.nonce,
+	err := row.Scan(&r.id, &r.clientID, &userID, &r.redirectURI, &r.state, &r.nonce,
 		&scopesRaw, &r.codeChallenge, &r.codeChallengeMethod, &r.responseType, &r.done)
-	if err == sql.ErrNoRows {
-		return nil, errors.New("auth request not found or expired")
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrAuthRequest
 	}
 	if err != nil {
 		return nil, err
 	}
-	if userID.Valid {
-		r.userID = userID.String
-	}
+	r.userID = userID.String
 	json.Unmarshal([]byte(scopesRaw), &r.scopes)
 	return &r, nil
 }
 
-// AuthRequestByCode retrieves an authorization request by its issued code.
-func (s *Storage) AuthRequestByCode(ctx context.Context, code string) (op.AuthRequest, error) {
-	return s.AuthRequestByID(ctx, code)
-}
-
-// SaveAuthCode stores the mapping from auth request ID to authorization code.
+// SaveAuthCode stores the authorization code of a completed auth request.
 func (s *Storage) SaveAuthCode(ctx context.Context, id, code string) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE oidc_auth_requests SET id=? WHERE id=?`,
-		code, id,
+	return changeAuthRequest(ctx, s.db,
+		`UPDATE oidc_auth_requests SET code=? WHERE id=? AND done=1 AND code IS NULL`,
+		auth.HashToken(code), id,
 	)
-	return err
 }
 
 // DeleteAuthRequest removes an auth request after code exchange.
@@ -217,6 +291,19 @@ func (s *Storage) DeleteAuthRequest(ctx context.Context, id string) error {
 
 // CreateAccessToken issues an access token.
 func (s *Storage) CreateAccessToken(ctx context.Context, req op.TokenRequest) (string, time.Time, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	defer tx.Rollback()
+	token, expires, err := s.createAccessToken(ctx, tx, req)
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	return token, expires, tx.Commit()
+}
+
+func (s *Storage) createAccessToken(ctx context.Context, tx *sql.Tx, req op.TokenRequest) (string, time.Time, error) {
 	token, err := randomToken(32)
 	if err != nil {
 		return "", time.Time{}, err
@@ -227,11 +314,18 @@ func (s *Storage) CreateAccessToken(ctx context.Context, req op.TokenRequest) (s
 
 	var clientID, userID, authReqID string
 	var scopes []byte
+	authTime := now
 	switch r := req.(type) {
 	case *authRequest:
+		if r.code != "" {
+			if err := changeAuthRequest(ctx, tx, `DELETE FROM oidc_auth_requests WHERE id=? AND code=?`, r.id, r.code); err != nil {
+				return "", time.Time{}, oidc.ErrInvalidGrant().WithParent(err)
+			}
+		}
 		clientID = r.clientID
 		userID = r.userID
 		authReqID = r.id
+		authTime = r.GetAuthTime()
 		scopes, _ = json.Marshal(r.scopes)
 	case *credentialsRequest:
 		clientID = r.clientID
@@ -241,26 +335,38 @@ func (s *Storage) CreateAccessToken(ctx context.Context, req op.TokenRequest) (s
 		return "", time.Time{}, errors.New("invalid request type")
 	}
 
-	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO oidc_tokens (id, auth_request_id, client_id, user_id, access_token, scopes, created_at, access_expires)
-		 VALUES (?,?,?,?,?,?,?,?)`,
-		id, authReqID, clientID, nullableStr(userID), token, string(scopes), now.Unix(), expires.Unix(),
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO oidc_tokens (id, auth_request_id, client_id, user_id, access_token, scopes, created_at, access_expires, auth_time)
+		 VALUES (?,?,?,?,?,?,?,?,?)`,
+		id, authReqID, clientID, nullableStr(userID), auth.HashToken(token), string(scopes), now.Unix(), expires.Unix(), authTime.Unix(),
 	)
 	return token, expires, err
 }
 
 // CreateAccessAndRefreshTokens issues both tokens, consuming the presented refresh token so it is single-use.
 func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, req op.TokenRequest, currentRefreshToken string) (string, string, time.Time, error) {
+	now := time.Now()
+	ends := s.refreshExpiry(now).Unix()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return "", "", time.Time{}, err
+	}
+	defer tx.Rollback()
 	if currentRefreshToken != "" {
-		res, err := s.db.ExecContext(ctx, `DELETE FROM oidc_tokens WHERE refresh_token=?`, currentRefreshToken)
+		var limit int64
+		err := tx.QueryRowContext(ctx,
+			`DELETE FROM oidc_tokens WHERE refresh_token=? AND refresh_expires>? RETURNING refresh_expires`,
+			auth.HashToken(currentRefreshToken), now.Unix(),
+		).Scan(&limit)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", "", time.Time{}, oidc.ErrInvalidGrant()
+		}
 		if err != nil {
 			return "", "", time.Time{}, err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return "", "", time.Time{}, errors.New("invalid refresh token")
-		}
+		ends = min(ends, limit)
 	}
-	access, expires, err := s.CreateAccessToken(ctx, req)
+	access, expires, err := s.createAccessToken(ctx, tx, req)
 	if err != nil {
 		return "", "", time.Time{}, err
 	}
@@ -268,29 +374,29 @@ func (s *Storage) CreateAccessAndRefreshTokens(ctx context.Context, req op.Token
 	if err != nil {
 		return "", "", time.Time{}, err
 	}
-	now := time.Now()
-	if _, err := s.db.ExecContext(ctx,
+	if _, err := tx.ExecContext(ctx,
 		`UPDATE oidc_tokens SET refresh_token=?, refresh_expires=? WHERE access_token=?`,
-		refresh, now.Add(refreshTokenTTL).Unix(), access,
+		auth.HashToken(refresh), ends, auth.HashToken(access),
 	); err != nil {
 		return "", "", time.Time{}, err
 	}
-	return access, refresh, expires, nil
+	return access, refresh, expires, tx.Commit()
 }
 
 // TokenRequestByRefreshToken retrieves a token request from a refresh token owned by an enabled user.
 func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, refreshToken string) (op.RefreshTokenRequest, error) {
 	var r authRequest
+	var authTime int64
 	var scopesRaw string
 	now := time.Now()
 	err := s.db.QueryRowContext(ctx,
-		`SELECT t.auth_request_id, t.client_id, t.user_id, t.scopes FROM oidc_tokens t
+		`SELECT t.auth_request_id, t.client_id, t.user_id, t.scopes, t.auth_time FROM oidc_tokens t
 		 JOIN users u ON u.id = t.user_id
 		 WHERE t.refresh_token=? AND t.refresh_expires>? AND u.disabled=0
 		   AND NOT EXISTS (SELECT 1 FROM oidc_clients c WHERE c.client_id=t.client_id AND c.policy_id!=''
 		     AND NOT EXISTS (SELECT 1 FROM policy_members pm WHERE pm.policy_id=c.policy_id AND pm.user_id=t.user_id))`,
-		refreshToken, now.Unix(),
-	).Scan(&r.id, &r.clientID, &r.userID, &scopesRaw)
+		auth.HashToken(refreshToken), now.Unix(),
+	).Scan(&r.id, &r.clientID, &r.userID, &scopesRaw, &authTime)
 	if err == sql.ErrNoRows {
 		return nil, errors.New("invalid refresh token")
 	}
@@ -299,6 +405,9 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, refreshToken s
 	}
 	json.Unmarshal([]byte(scopesRaw), &r.scopes)
 	r.done = true
+	r.responseType = string(oidc.ResponseTypeCode)
+	r.authTime = time.Unix(authTime, 0)
+	r.refresh = true
 	return &r, nil
 }
 
@@ -312,6 +421,9 @@ func (s *Storage) TerminateSession(ctx context.Context, userID, clientID string)
 }
 
 func (s *Storage) RevokeUserTokens(ctx context.Context, userID string) error {
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM oidc_auth_requests WHERE user_id=?`, userID); err != nil {
+		return err
+	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM oidc_tokens WHERE user_id=?`, userID)
 	return err
 }
@@ -328,7 +440,7 @@ func (s *Storage) RevokeTokensOutsidePolicy(ctx context.Context) error {
 func (s *Storage) RevokeToken(ctx context.Context, tokenOrID string, userID string, clientID string) *oidc.Error {
 	s.db.ExecContext(ctx,
 		`DELETE FROM oidc_tokens WHERE (access_token=? OR refresh_token=? OR id=?) AND client_id=?`,
-		tokenOrID, tokenOrID, tokenOrID, clientID,
+		auth.HashToken(tokenOrID), auth.HashToken(tokenOrID), tokenOrID, clientID,
 	)
 	return nil
 }
@@ -338,8 +450,11 @@ func (s *Storage) GetRefreshTokenInfo(ctx context.Context, clientID string, toke
 	var userID, tokenID string
 	err := s.db.QueryRowContext(ctx,
 		`SELECT user_id, id FROM oidc_tokens WHERE refresh_token=? AND client_id=?`,
-		token, clientID,
+		auth.HashToken(token), clientID,
 	).Scan(&userID, &tokenID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = op.ErrInvalidRefreshToken
+	}
 	return userID, tokenID, err
 }
 
@@ -372,8 +487,7 @@ func (s *Storage) KeySet(ctx context.Context) ([]op.Key, error) {
 		if err := rows.Scan(&id, &privPEM); err != nil {
 			continue
 		}
-		block, _ := pem.Decode([]byte(privPEM))
-		k, err := x509.ParsePKCS1PrivateKey(block.Bytes)
+		k, err := s.parseKey(privPEM)
 		if err != nil {
 			continue
 		}
@@ -411,7 +525,7 @@ func (s *Storage) ClientCredentials(ctx context.Context, clientID, clientSecret 
 	if err != nil {
 		return nil, err
 	}
-	if subtle.ConstantTimeCompare([]byte(c.secret), []byte(clientSecret)) != 1 {
+	if !s.secretMatches(c.secret, clientSecret) {
 		return nil, errors.New("invalid client secret")
 	}
 	if c.credentialsScopes == "" {
@@ -441,6 +555,15 @@ func (s *Storage) ClientCredentialsTokenRequest(ctx context.Context, clientID st
 	return &credentialsRequest{clientID: clientID, scopes: granted}, nil
 }
 
+func (s *Storage) secretMatches(stored, given string) bool {
+	secret, err := auth.Unseal(stored, s.key)
+	if err != nil {
+		slog.Error("decrypt client secret failed", "err", err)
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(secret), []byte(given)) == 1
+}
+
 // AuthorizeClientIDSecret validates client credentials.
 func (s *Storage) AuthorizeClientIDSecret(ctx context.Context, clientID, clientSecret string) error {
 	var stored string
@@ -454,14 +577,15 @@ func (s *Storage) AuthorizeClientIDSecret(ctx context.Context, clientID, clientS
 	if err != nil {
 		return err
 	}
-	if subtle.ConstantTimeCompare([]byte(stored), []byte(clientSecret)) != 1 {
+	if !s.secretMatches(stored, clientSecret) {
 		return errors.New("invalid client secret")
 	}
 	return nil
 }
 
-// SetUserinfoFromScopes is deprecated; no-op.
+// SetUserinfoFromScopes keeps the subject of an ID token. Everything else comes from the userinfo endpoint.
 func (s *Storage) SetUserinfoFromScopes(ctx context.Context, userinfo *oidc.UserInfo, userID, clientID string, scopes []string) error {
+	userinfo.Subject = userID
 	return nil
 }
 
@@ -500,10 +624,10 @@ func (s *Storage) activeAccessToken(ctx context.Context, tokenID, subject string
 	var verified int
 	err := s.db.QueryRowContext(ctx,
 		`SELECT t.client_id, t.scopes, t.created_at, t.access_expires, COALESCE(u.email, ''), COALESCE(u.email_verified, 0)
-		 FROM oidc_tokens t LEFT JOIN users u ON u.id = t.user_id
+		 FROM oidc_tokens t JOIN oidc_clients c ON c.client_id = t.client_id LEFT JOIN users u ON u.id = t.user_id
 		 WHERE (t.id=? OR t.access_token=?) AND t.access_expires>?
 		   AND ((t.user_id=? AND u.disabled=0) OR (t.user_id IS NULL AND t.client_id=?))`,
-		tokenID, tokenID, time.Now().Unix(), subject, subject,
+		tokenID, auth.HashToken(tokenID), time.Now().Unix(), subject, subject,
 	).Scan(&tok.clientID, &scopesRaw, &created, &expires, &tok.email, &verified)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errors.New("invalid access token")
@@ -640,8 +764,7 @@ func (s *Storage) GetKeyByIDAndClientID(ctx context.Context, keyID, clientID str
 	if err != nil {
 		return nil, err
 	}
-	block, _ := pem.Decode([]byte(privPEM))
-	key, err := x509.ParsePKCS1PrivateKey(block.Bytes)
+	key, err := s.parseKey(privPEM)
 	if err != nil {
 		return nil, err
 	}
@@ -687,9 +810,13 @@ func (s *Storage) CreateClient(ctx context.Context, clientID, secret, name, icon
 	if iconURL != "" {
 		iconData, iconMime, _ = appicon.Fetch(ctx, iconURL)
 	}
-	_, err := s.db.ExecContext(ctx,
+	sealed, err := auth.Seal(secret, s.key)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, icon_url, icon_data, icon_mime, credentials_scopes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-		uuid.New().String(), clientID, secret, string(raw), name, iconURL, iconData, iconMime, credentialsScopes, time.Now().Unix(),
+		uuid.New().String(), clientID, sealed, string(raw), name, iconURL, iconData, iconMime, credentialsScopes, time.Now().Unix(),
 	)
 	return err
 }
@@ -711,24 +838,36 @@ func (s *Storage) HasIcon(ctx context.Context, clientID string) bool {
 
 // DeleteClient removes an OIDC client.
 func (s *Storage) DeleteClient(ctx context.Context, clientID string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	for _, q := range []string{
 		`DELETE FROM app_access WHERE app_key='oidc:'||?`,
 		`DELETE FROM key_requests WHERE app_key='oidc:'||?`,
+		`DELETE FROM oidc_tokens WHERE client_id=?`,
+		`DELETE FROM oidc_auth_requests WHERE client_id=?`,
+		`DELETE FROM client_claims WHERE client_id=?`,
 		`DELETE FROM oidc_clients WHERE client_id=?`,
 	} {
-		if _, err := s.db.ExecContext(ctx, q, clientID); err != nil {
+		if _, err := tx.ExecContext(ctx, q, clientID); err != nil {
 			return err
 		}
 	}
-	return nil
+	return tx.Commit()
 }
 
 // UpdateClient updates a client's name, redirect URIs, credentials scopes, and optionally its secret.
 func (s *Storage) UpdateClient(ctx context.Context, clientID, name, newSecret, credentialsScopes string, redirectURIs []string) error {
 	raw, _ := json.Marshal(redirectURIs)
-	_, err := s.db.ExecContext(ctx,
+	sealed, err := auth.Seal(newSecret, s.key)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx,
 		`UPDATE oidc_clients SET name=?, redirect_uris=?, credentials_scopes=?, client_secret=CASE WHEN ?='' THEN client_secret ELSE ? END WHERE client_id=?`,
-		name, string(raw), credentialsScopes, newSecret, newSecret, clientID,
+		name, string(raw), credentialsScopes, sealed, sealed, clientID,
 	)
 	return err
 }
@@ -775,7 +914,10 @@ func (c *OIDCClient) ResponseTypes() []oidc.ResponseType {
 	return []oidc.ResponseType{oidc.ResponseTypeCode}
 }
 func (c *OIDCClient) GrantTypes() []oidc.GrantType {
-	grants := []oidc.GrantType{oidc.GrantTypeCode, oidc.GrantTypeRefreshToken}
+	grants := []oidc.GrantType{oidc.GrantTypeCode}
+	if c.secret != "" {
+		grants = append(grants, oidc.GrantTypeRefreshToken)
+	}
 	if c.credentialsScopes != "" {
 		grants = append(grants, oidc.GrantTypeClientCredentials)
 	}
@@ -817,6 +959,9 @@ type authRequest struct {
 	codeChallengeMethod string
 	responseType        string
 	done                bool
+	code                string
+	authTime            time.Time
+	refresh             bool
 }
 
 func (r *authRequest) GetID() string       { return r.id }
@@ -838,10 +983,20 @@ func (r *authRequest) GetState() string                   { return r.state }
 func (r *authRequest) GetSubject() string                 { return r.userID }
 func (r *authRequest) Done() bool                         { return r.done }
 func (r *authRequest) GetAudience() []string              { return []string{r.clientID} }
-func (r *authRequest) GetAuthTime() time.Time             { return time.Now() }
-func (r *authRequest) GetClientSecret() string            { return "" }
-func (r *authRequest) SetCurrentScopes(scopes []string)   { r.scopes = scopes }
-func (r *authRequest) GetCurrentScopes() []string         { return r.scopes }
+func (r *authRequest) GetAuthTime() time.Time {
+	if r.authTime.IsZero() {
+		return time.Now()
+	}
+	return r.authTime
+}
+func (r *authRequest) GetClientSecret() string { return "" }
+func (r *authRequest) SetCurrentScopes(scopes []string) {
+	if r.refresh && !hasScope(scopes, oidc.ScopeOfflineAccess) {
+		scopes = append(scopes, oidc.ScopeOfflineAccess)
+	}
+	r.scopes = scopes
+}
+func (r *authRequest) GetCurrentScopes() []string { return r.scopes }
 
 type signingKey struct {
 	id  string

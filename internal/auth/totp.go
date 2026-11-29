@@ -22,8 +22,7 @@ import (
 )
 
 const (
-	totpMaxFails  = 5
-	totpLockTime  = 10 * time.Minute
+	totpAttempts  = "totp"
 	recoveryLen   = 10
 	recoveryCodes = 8
 )
@@ -171,12 +170,13 @@ func replaceRecoveryCodes(ctx context.Context, tx *sql.Tx, userID string) ([]str
 
 // Validate checks a TOTP code for a user (+-1 window).
 func (t *TOTPStore) Validate(ctx context.Context, userID, code string) error {
-	if err := t.checkTOTPLockout(ctx, userID); err != nil {
+	last, err := countAttempt(ctx, t.db, userID, totpAttempts)
+	if err != nil {
 		return err
 	}
 	table, rowID := totpOwner(userID)
 	var encSecret string
-	err := t.db.QueryRowContext(ctx,
+	err = t.db.QueryRowContext(ctx,
 		`SELECT totp_secret FROM `+table+` WHERE id=? AND totp_enabled=1`,
 		rowID,
 	).Scan(&encSecret)
@@ -200,16 +200,17 @@ func (t *TOTPStore) Validate(ctx context.Context, userID, code string) error {
 
 	step, valid := matchTOTPStep(code, string(raw))
 	if !valid {
-		return t.recordTOTPFail(ctx, userID)
+		return failedAttempt(ctx, t.db, userID, totpAttempts, last)
 	}
 
-	var lastStep int64
-	t.db.QueryRowContext(ctx, `SELECT totp_last_step FROM `+table+` WHERE id=?`, rowID).Scan(&lastStep)
-	if step <= lastStep {
+	res, err := t.db.ExecContext(ctx, `UPDATE `+table+` SET totp_last_step=? WHERE id=? AND totp_last_step<?`, step, rowID, step)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
 		return errors.New("that code has already been used, wait for the next one")
 	}
-	t.db.ExecContext(ctx, `UPDATE `+table+` SET totp_last_step=? WHERE id=?`, step, rowID)
-	t.db.ExecContext(ctx, `DELETE FROM otp_lockouts WHERE user_id=? AND lockout_type='totp'`, userID)
+	clearAttempts(ctx, t.db, userID, totpAttempts)
 	return nil
 }
 
@@ -249,7 +250,8 @@ func (t *TOTPStore) decryptSecret(stored string) ([]byte, bool, error) {
 
 // UseRecoveryCode consumes a recovery code. Returns nil on success.
 func (t *TOTPStore) UseRecoveryCode(ctx context.Context, userID, code string) error {
-	if err := t.checkTOTPLockout(ctx, userID); err != nil {
+	last, err := countAttempt(ctx, t.db, userID, totpAttempts)
+	if err != nil {
 		return err
 	}
 	rows, err := t.db.QueryContext(ctx,
@@ -282,11 +284,11 @@ func (t *TOTPStore) UseRecoveryCode(ctx context.Context, userID, code string) er
 			if n, err := res.RowsAffected(); err != nil || n != 1 {
 				return errors.New("invalid recovery code")
 			}
-			t.db.ExecContext(ctx, `DELETE FROM otp_lockouts WHERE user_id=? AND lockout_type='totp'`, userID)
+			clearAttempts(ctx, t.db, userID, totpAttempts)
 			return nil
 		}
 	}
-	return t.recordTOTPFail(ctx, userID)
+	return failedAttempt(ctx, t.db, userID, totpAttempts, last)
 }
 
 // Revoke removes TOTP enrollment for a user.
@@ -311,49 +313,6 @@ func (t *TOTPStore) RecoveryCodeCount(ctx context.Context, userID string) (int, 
 		userID,
 	).Scan(&n)
 	return n, err
-}
-
-func (t *TOTPStore) checkTOTPLockout(ctx context.Context, userID string) error {
-	var lockedUntil sql.NullInt64
-	err := t.db.QueryRowContext(ctx,
-		`SELECT locked_until FROM otp_lockouts WHERE user_id=? AND lockout_type='totp'`,
-		userID,
-	).Scan(&lockedUntil)
-	if err == sql.ErrNoRows {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if lockedUntil.Valid && time.Now().Unix() < lockedUntil.Int64 {
-		return errors.New("too many failed attempts, try again later")
-	}
-	return nil
-}
-
-func (t *TOTPStore) recordTOTPFail(ctx context.Context, userID string) error {
-	now := time.Now()
-	windowStart := now.Add(-totpLockTime).Unix()
-	t.db.ExecContext(ctx,
-		`INSERT INTO otp_lockouts (user_id, lockout_type, attempts, window_start) VALUES (?,'totp',1,?)
-		 ON CONFLICT(user_id, lockout_type) DO UPDATE SET
-		   attempts = CASE WHEN window_start < ? THEN 1 ELSE attempts+1 END,
-		   window_start = CASE WHEN window_start < ? THEN ? ELSE window_start END`,
-		userID, now.Unix(), windowStart, windowStart, now.Unix(),
-	)
-	var attempts int
-	t.db.QueryRowContext(ctx,
-		`SELECT attempts FROM otp_lockouts WHERE user_id=? AND lockout_type='totp'`,
-		userID,
-	).Scan(&attempts)
-	if attempts >= totpMaxFails {
-		t.db.ExecContext(ctx,
-			`UPDATE otp_lockouts SET locked_until=? WHERE user_id=? AND lockout_type='totp'`,
-			now.Add(totpLockTime).Unix(), userID,
-		)
-		return errors.New("too many failed attempts, account locked for 10 minutes")
-	}
-	return errors.New("invalid code")
 }
 
 func aesGCMEncrypt(plaintext, key []byte) ([]byte, error) {

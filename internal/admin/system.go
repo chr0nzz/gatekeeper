@@ -196,7 +196,7 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 		key.Text, key.State = "Changes in "+plural(max(0, int(time.Until(status.RotatesAt).Hours()/24)), "day"), "on-soft"
 	}
 
-	version := systemTile{"Version", h.version, "", "on-soft"}
+	version := systemTile{"Version", h.version, "/version", "on-soft"}
 	if h.upToDate() {
 		version.Text += ", up to date"
 	}
@@ -290,6 +290,18 @@ func (h *Handlers) PostSetting(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if mode := strings.TrimSpace(r.FormValue("registration_mode")); id == "signup" && r.Form.Has("registration_mode") && signupModes[mode] == "" {
+		http.Redirect(w, r, back+"?err="+url.QueryEscape("Choose how people sign up."), http.StatusSeeOther)
+		return
+	}
+	for _, key := range section.Lists {
+		for _, entry := range auth.ParseHostList(strings.Join(r.Form[key], ",")) {
+			if strings.Trim(entry, "@") == "" {
+				http.Redirect(w, r, back+"?err="+url.QueryEscape(entry+" is not a domain."), http.StatusSeeOther)
+				return
+			}
+		}
+	}
 	for key := range section.Numbers {
 		if r.Form.Has(key) {
 			h.settings.Set(ctx, key, strings.TrimSpace(r.FormValue(key)))
@@ -320,7 +332,9 @@ func (h *Handlers) PostSetting(w http.ResponseWriter, r *http.Request) {
 		h.settings.Set(ctx, "smtp_password", pw)
 	}
 	if days, err := strconv.Atoi(strings.TrimSpace(r.FormValue("audit_retention_days"))); id == "sessions" && err == nil && days > 0 {
-		h.db.ExecContext(ctx, `DELETE FROM audit_log WHERE created_at < ?`, time.Now().AddDate(0, 0, -days).Unix())
+		cutoff := time.Now().AddDate(0, 0, -days).Unix()
+		h.db.ExecContext(ctx, `DELETE FROM audit_log WHERE created_at < ?`, cutoff)
+		h.db.ExecContext(ctx, `DELETE FROM app_opens WHERE at < ?`, cutoff)
 	}
 	h.auditLog.Log(ctx, "settings.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, section.Title)
 	http.Redirect(w, r, back+"?ok=Saved.", http.StatusSeeOther)

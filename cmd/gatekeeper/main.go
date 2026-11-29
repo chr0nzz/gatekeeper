@@ -68,9 +68,13 @@ func main() {
 		os.Exit(1)
 	}
 	defer database.Close()
+	if err := queries.SealStored(context.Background(), database, []byte(cfg.SecretKey)); err != nil {
+		slog.Error("encrypt stored secrets failed", "err", err)
+		os.Exit(1)
+	}
 
 	auditLog := audit.New(database)
-	webhookStore := queries.NewWebhookStore(database)
+	webhookStore := queries.NewWebhookStore(database, []byte(cfg.SecretKey))
 	userStore := queries.NewUserStore(database)
 	adminStore := queries.NewAdminStore(database)
 	adminSessStore := queries.NewAdminSessionStore(database)
@@ -115,13 +119,14 @@ func main() {
 		return time.Duration(cfg.SessionTTLHours) * time.Hour
 	}, cfg.CookieDomain)
 
-	sessionStore.SetMaxAge(func() time.Duration {
+	sessionMaxAge := func() time.Duration {
 		days, err := strconv.Atoi(settingsStore.Get(context.Background(), "session_max_days", "30"))
 		if err != nil {
 			days = 30
 		}
 		return time.Duration(days) * 24 * time.Hour
-	})
+	}
+	sessionStore.SetMaxAge(sessionMaxAge)
 
 	envSMTP := mailer.Settings{
 		Host: cfg.SMTPHost, Port: cfg.SMTPPort,
@@ -180,7 +185,8 @@ func main() {
 		return auth.ParseHostList(settingsStore.Get(context.Background(), "redirect_allowed_hosts", ""))
 	})
 
-	oidcStorage := oidcstore.NewStorage(database, cfg.BaseURL)
+	oidcStorage := oidcstore.NewStorage(database, cfg.BaseURL, []byte(cfg.SecretKey))
+	oidcStorage.SetRefreshLife(sessionMaxAge)
 	if err := oidcStorage.EnsureSigningKey(context.Background()); err != nil {
 		slog.Error("oidc signing key error", "err", err)
 		os.Exit(1)
@@ -232,7 +238,8 @@ func main() {
 	copy(secretKey[:], []byte(cfg.SecretKey))
 	oidcProvider, err := op.NewProvider(
 		&op.Config{
-			CryptoKey: secretKey,
+			CryptoKey:             secretKey,
+			GrantTypeRefreshToken: true,
 		},
 		oidcStorage,
 		op.StaticIssuer(cfg.BaseURL),
@@ -266,18 +273,19 @@ func main() {
 			w.Write(data)
 		}
 	}
-	attachBase := func(r chi.Router) {
-		r.Use(gkmiddleware.TrustedRealIP)
+	attachBase := func(r chi.Router, ownURL string, bypass ...string) {
+		r.Use(gkmiddleware.TrustedRealIP(cfg.TrustedProxyNets))
 		r.Use(chimiddleware.Recoverer)
 		r.Use(gkmiddleware.Timeout(20 * time.Second))
 		r.Use(gkmiddleware.SecureHeaders)
+		r.Use(gkmiddleware.SameOrigin(ownURL, bypass...))
 		r.Use(gkmiddleware.CSRF)
 		r.Handle("/static/*", staticHandler)
 		r.Get("/sw.js", swHandler)
 	}
 
 	pub := chi.NewRouter()
-	attachBase(pub)
+	attachBase(pub, cfg.BaseURL, "/authorize", "/oauth/", "/userinfo", "/revoke", "/device_authorization", "/keys", "/end_session")
 	pub.Get("/manifest.json", serveManifest("manifest.json"))
 	pub.Get("/auth/verify", fwAuth.Verify)
 	appStore := queries.NewAppStore(database)
@@ -299,7 +307,12 @@ func main() {
 	pub.Get("/.well-known/jwks.json", oidc)
 	pub.Get("/end_session", uiHandlers.EndSession)
 	pub.Post("/end_session", uiHandlers.EndSession)
-	for _, p := range []string{"/authorize", "/authorize/callback", "/userinfo", "/revoke", "/device_authorization", "/keys"} {
+	authorize := oidcstore.BindBrowser(oidcProvider)
+	for _, p := range []string{"/authorize", "/authorize/callback"} {
+		pub.Method(http.MethodGet, p, authorize)
+		pub.Method(http.MethodPost, p, authorize)
+	}
+	for _, p := range []string{"/userinfo", "/revoke", "/device_authorization", "/keys"} {
 		pub.Get(p, oidc)
 		pub.Post(p, oidc)
 	}
@@ -311,7 +324,7 @@ func main() {
 	})
 
 	adm := chi.NewRouter()
-	attachBase(adm)
+	attachBase(adm, cfg.AdminURL)
 	adm.Get("/manifest-admin.json", serveManifest("manifest-admin.json"))
 	adm.Get("/app-icon/{key}", serveAppIcon)
 	adm.Get("/oidc/icon/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -373,6 +386,7 @@ func main() {
 			}
 			cutoff := time.Now().AddDate(0, 0, -n).Unix()
 			database.ExecContext(context.Background(), `DELETE FROM audit_log WHERE created_at < ?`, cutoff)
+			database.ExecContext(context.Background(), `DELETE FROM app_opens WHERE at < ?`, cutoff)
 		}
 		purgeAuditLog()
 		ticker := time.NewTicker(24 * time.Hour)

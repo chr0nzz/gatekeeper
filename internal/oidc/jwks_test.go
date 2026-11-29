@@ -19,7 +19,7 @@ func TestKeySetServesOnlyPublicKeyMaterial(t *testing.T) {
 	}
 	defer conn.Close()
 
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	if err := s.EnsureSigningKey(ctx); err != nil {
 		t.Fatalf("ensure signing key: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestSigningKeyStillCarriesThePrivateKeyForSigning(t *testing.T) {
 	}
 	defer conn.Close()
 
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	if err := s.EnsureSigningKey(ctx); err != nil {
 		t.Fatalf("ensure signing key: %v", err)
 	}

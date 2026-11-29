@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"testing"
 
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 
@@ -23,7 +24,7 @@ func TestOIDCSignInRecordsTheClientName(t *testing.T) {
 
 	u.db.Exec(`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, created_at)
 		VALUES ('c1','immich-client','x','["https://photos.example.com/cb"]','Immich',0)`)
-	req, err := u.h.oidcStorage.CreateAuthRequest(ctx, &oidc.AuthRequest{
+	req, err := u.h.oidcStorage.CreateAuthRequest(testBrowser(ctx), &oidc.AuthRequest{
 		ClientID:     "immich-client",
 		RedirectURI:  "https://photos.example.com/cb",
 		ResponseType: oidc.ResponseTypeCode,
@@ -59,7 +60,7 @@ func TestForwardAuthSignInRecordsTheSiteHost(t *testing.T) {
 	cookie := uiAuthCookie(rec, "gk_session")
 
 	u.db.Exec(`DELETE FROM otps WHERE user_id=?`, id)
-	code, _ := u.otps.Issue(ctx, id)
+	code, _ := u.otps.Issue(ctx, id, auth.OTPAlone)
 	u.postForm("/login/otp", url.Values{"code": {code}}, cookie)
 
 	if actor := actorOfLatest(t, u, "login.success"); actor != "radarr.example.com" {

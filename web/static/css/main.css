@@ -1106,3 +1106,12 @@ a.hour-row:hover { border-color: var(--ac); }
 @media (max-width: 980px) { .dial-wrap { max-width: 460px; } }
 @media (max-width: 560px) { .hour { width: 58%; max-height: 72%; gap: 4px; font-size: 12.5px; line-height: 1.25; } .hour > b { font-size: 17px; } .hour-row { gap: 7px; padding: 1px 8px 1px 2px; border-width: 1.5px; border-radius: 11px; } .hour-row .app-tile { width: 25px; height: 25px; border-radius: 8px; font-size: 12px; } .hour-row > span:not(.app-tile) { line-height: 1.15; } .hour-row b { font-size: 12.5px; } .hour-row small, .hour-row time { font-size: 10.5px; } }
 .host-hint { margin: 2px 0 18px; }
+.release-notes { max-width: 720px; display: block; line-height: 1.6; overflow-wrap: anywhere; }
+.release-notes h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; margin: 0 0 14px; }
+.release-notes h3 { font-size: 19px; font-weight: 700; margin: 28px 0 10px; }
+.release-notes p { margin: 0 0 12px; color: var(--tx-2); }
+.release-notes ul { margin: 0 0 12px; padding-left: 20px; list-style: disc; color: var(--tx-2); }
+.release-notes li { margin: 5px 0; }
+.release-notes strong { color: var(--tx-1); }
+.release-notes a { color: var(--ac); }
+.release-notes code { font-family: var(--font-mono); font-size: 0.88em; background: var(--bg-3); padding: 1px 6px; border-radius: 6px; }

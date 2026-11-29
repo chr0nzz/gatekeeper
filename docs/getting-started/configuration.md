@@ -11,7 +11,7 @@ Environment variables are read when GateKeeper starts, so a change needs a resta
 | Variable | Example | Description |
 |---|---|---|
 | `BASE_URL` | `https://auth.example.com` | Public URL. Used as the OIDC issuer and WebAuthn origin. No trailing slash. |
-| `SECRET_KEY` | 64 hex chars | At least 32 characters. Encrypts TOTP secrets and signs sessions. Do not change after first run without revoking all sessions. |
+| `SECRET_KEY` | 64 hex chars | At least 32 characters. Encrypts every secret in the database. Do not change it: stored secrets and authenticators stop working. |
 
 Generate a secret key:
 
@@ -28,6 +28,7 @@ openssl rand -hex 32
 | `ADMIN_URL` | - | Public URL of the admin panel when it runs on its own subdomain, e.g. `https://admin.auth.example.com`. Enables admin passkeys. |
 | `ADMIN_BASE_PATH` | - | Serve the admin under a path prefix (e.g. `/admin`) instead of the root. Leave empty when the admin has its own domain. |
 | `REDIRECT_ALLOWED_HOSTS` | - | Comma-separated hosts (or `.domain` suffixes) users may be redirected to after login, for apps outside `COOKIE_DOMAIN` |
+| `TRUSTED_PROXIES` | - | Comma-separated addresses or ranges of your proxies. Visitor addresses are only read from them. Empty trusts any private address. |
 | `DB_PATH` | `/data/gatekeeper.db` | SQLite database path. Mount a volume here. |
 | `COOKIE_DOMAIN` | - | Cookie domain for cross-subdomain session sharing, e.g. `.example.com` |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error` |

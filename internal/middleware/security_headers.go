@@ -80,7 +80,7 @@ func (n *nonceWriter) finish() {
 	if !n.buffering {
 		return
 	}
-	body := bytes.ReplaceAll(n.buf.Bytes(), []byte(NoncePlaceholder), []byte(n.nonce))
+	body := bytes.ReplaceAll(n.buf.Bytes(), []byte(`nonce="`+NoncePlaceholder+`"`), []byte(`nonce="`+n.nonce+`"`))
 	n.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	n.ResponseWriter.WriteHeader(n.status)
 	n.ResponseWriter.Write(body)

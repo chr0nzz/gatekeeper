@@ -15,7 +15,7 @@ func lcAuthRequest(t *testing.T, u *uiHarness, policyID string) string {
 	t.Helper()
 	u.db.Exec(`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, created_at, policy_id)
 		VALUES ('c1','eng-client','x','["https://eng.example.com/cb"]','Eng',0,?)`, policyID)
-	req, err := u.h.oidcStorage.CreateAuthRequest(context.Background(), &oidc.AuthRequest{
+	req, err := u.h.oidcStorage.CreateAuthRequest(testBrowser(context.Background()), &oidc.AuthRequest{
 		ClientID:     "eng-client",
 		RedirectURI:  "https://eng.example.com/cb",
 		ResponseType: oidc.ResponseTypeCode,
@@ -70,9 +70,9 @@ func TestSecondaryLoginAllowsPolicyMember(t *testing.T) {
 func TestSecondaryLoginEnforcesForcedPasswordChange(t *testing.T) {
 	u := newUIHarness(t)
 	id := u.addUser(t, "forced@example.com", "correct horse battery")
-	u.db.Exec(`UPDATE users SET force_password_change=1 WHERE id=?`, id)
+	force := func() { u.db.Exec(`UPDATE users SET force_password_change=1 WHERE id=?`, id) }
 
-	if target := lcQRLogin(t, u, id, "", nil); !strings.HasPrefix(target, "/profile/password?forced=1") {
+	if target := lcQRLogin(t, u, id, "", force); !strings.HasPrefix(target, "/profile/password?forced=1") {
 		t.Fatalf("redirect = %q, want the forced password change page", target)
 	}
 }

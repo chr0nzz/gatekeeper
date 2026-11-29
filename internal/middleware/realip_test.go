@@ -3,6 +3,7 @@ package middleware
 import (
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 )
 
@@ -65,7 +66,7 @@ func TestTrustedRealIP(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := ""
-			handler := TrustedRealIP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			handler := TrustedRealIP(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				got = r.RemoteAddr
 			}))
 			req := httptest.NewRequest(http.MethodGet, "/", nil)
@@ -78,5 +79,48 @@ func TestTrustedRealIP(t *testing.T) {
 				t.Fatalf("RemoteAddr = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestTrustedProxies(t *testing.T) {
+	proxies := []netip.Prefix{netip.MustParsePrefix("10.0.0.2/32"), netip.MustParsePrefix("203.0.113.0/24"), netip.MustParsePrefix("fd00::/64")}
+	for _, tt := range []struct {
+		name, peer string
+		forwarded  []string
+		want       string
+	}{
+		{"listed proxy", "10.0.0.2:1", []string{"198.51.100.9"}, "198.51.100.9:0"},
+		{"mapped address of a listed proxy", "[::ffff:10.0.0.2]:1", []string{"198.51.100.9"}, "198.51.100.9:0"},
+		{"private peer that is not listed", "10.0.0.3:1", []string{"198.51.100.9"}, "10.0.0.3:1"},
+		{"listed public proxy is passed over", "10.0.0.2:1", []string{"192.0.2.1, 198.51.100.9, 203.0.113.7"}, "198.51.100.9:0"},
+		{"private client behind a listed proxy", "10.0.0.2:1", []string{"198.51.100.9, 192.168.1.4"}, "192.168.1.4:0"},
+		{"header sent in two lines", "10.0.0.2:1", []string{"192.0.2.1", "198.51.100.9"}, "198.51.100.9:0"},
+		{"broken entry", "10.0.0.2:1", []string{"192.0.2.1, junk"}, "10.0.0.2:1"},
+		{"IPv6 proxy", "[fd00::1]:1", []string{"2001:db8::5"}, "[2001:db8::5]:0"},
+		{"no header", "10.0.0.2:1", nil, "10.0.0.2:1"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ""
+			handler := TrustedRealIP(proxies)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = r.RemoteAddr }))
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.RemoteAddr = tt.peer
+			req.Header["X-Forwarded-For"] = tt.forwarded
+			handler.ServeHTTP(httptest.NewRecorder(), req)
+			if got != tt.want {
+				t.Errorf("RemoteAddr = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestForwardedLinesAreJoinedWithoutAList(t *testing.T) {
+	got := ""
+	handler := TrustedRealIP(nil)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = r.RemoteAddr }))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "172.18.0.2:1"
+	req.Header["X-Forwarded-For"] = []string{"192.0.2.1", "198.51.100.9"}
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	if got != "198.51.100.9:0" {
+		t.Errorf("RemoteAddr = %q, want the last line", got)
 	}
 }

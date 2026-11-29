@@ -19,6 +19,7 @@ Caddy's `forward_auth` directive sends each incoming request to an authenticatio
 ```text
 # GateKeeper
 auth.example.com {
+    respond /auth/verify 404
     reverse_proxy localhost:8282
 }
 
@@ -58,18 +59,16 @@ GateKeeper sets the following response headers on a successful 200:
 |---|---|
 | `X-Auth-User` | The user's internal UUID |
 | `X-Auth-Email` | The user's email address |
-| `X-Auth-Groups` | Comma-separated group names (omitted when the user has no groups) |
+| `X-Auth-Groups` | Comma-separated group names (empty when the user has no groups) |
 
 The `copy_headers` directive forwards these to your backend automatically.
 
 ## Logout
 
-Add a logout link in your app that posts to GateKeeper's logout endpoint:
+Add a link in your app:
 
 ```html
-<form method="POST" action="https://auth.example.com/logout">
-  <button type="submit">Sign out</button>
-</form>
+<a href="https://auth.example.com/end_session">Sign out</a>
 ```
 
 ## Protecting GateKeeper itself

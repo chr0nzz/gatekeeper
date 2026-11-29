@@ -31,16 +31,48 @@ func insertUser(t *testing.T, conn *sql.DB, id, email string) {
 	}
 }
 
+func handoffStore(t *testing.T) (*HandoffStore, *sql.DB) {
+	t.Helper()
+	conn := testDB(t)
+	insertUser(t, conn, "user-1", "u@example.com")
+	if _, err := conn.Exec(`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen) VALUES ('session-1','user-1','{}',1000,9999999999,0)`); err != nil {
+		t.Fatal(err)
+	}
+	return NewHandoffStore(conn), conn
+}
+
+func TestHandoffKeepsTheSessionStart(t *testing.T) {
+	ctx := context.Background()
+	store, conn := handoffStore(t)
+	token, _ := store.Create(ctx, "user-1", "session-1", "app.example.com")
+	if _, started, err := store.Redeem(ctx, token, "app.example.com"); err != nil || started.Unix() != 1000 {
+		t.Fatalf("redeem = %v, %v, want the session start", started, err)
+	}
+	if _, err := store.Create(ctx, "user-1", "other", "app.example.com"); err == nil {
+		t.Error("a handoff was made without a session")
+	}
+	token, _ = store.Create(ctx, "user-1", "session-1", "app.example.com")
+	conn.Exec(`UPDATE sessions SET id='moved'`)
+	if _, _, err := store.Redeem(ctx, token, "app.example.com"); err == nil {
+		t.Error("a handoff outlived its session")
+	}
+	conn.Exec(`UPDATE sessions SET id='session-1'`)
+	conn.Exec(`UPDATE users SET disabled=1`)
+	if _, _, err := store.Redeem(ctx, token, "app.example.com"); err == nil {
+		t.Error("a disabled user redeemed a handoff")
+	}
+}
+
 func TestHandoffTokenIsSingleUse(t *testing.T) {
 	ctx := context.Background()
-	store := NewHandoffStore(testDB(t))
+	store, _ := handoffStore(t)
 
-	token, err := store.Create(ctx, "user-1", "app.example.com")
+	token, err := store.Create(ctx, "user-1", "session-1", "app.example.com")
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
 
-	userID, err := store.Redeem(ctx, token, "app.example.com")
+	userID, _, err := store.Redeem(ctx, token, "app.example.com")
 	if err != nil {
 		t.Fatalf("first redeem failed: %v", err)
 	}
@@ -48,47 +80,45 @@ func TestHandoffTokenIsSingleUse(t *testing.T) {
 		t.Fatalf("got user %q, want user-1", userID)
 	}
 
-	if _, err := store.Redeem(ctx, token, "app.example.com"); err == nil {
+	if _, _, err := store.Redeem(ctx, token, "app.example.com"); err == nil {
 		t.Fatal("second redeem succeeded, token must be single-use")
 	}
 }
 
 func TestHandoffTokenIsHostBound(t *testing.T) {
 	ctx := context.Background()
-	store := NewHandoffStore(testDB(t))
+	store, _ := handoffStore(t)
 
-	token, _ := store.Create(ctx, "user-1", "app.example.com")
+	token, _ := store.Create(ctx, "user-1", "session-1", "app.example.com")
 
-	if _, err := store.Redeem(ctx, token, "evil.com"); err == nil {
+	if _, _, err := store.Redeem(ctx, token, "evil.com"); err == nil {
 		t.Fatal("token redeemed by the wrong host")
 	}
-	if _, err := store.Redeem(ctx, token, "app.example.com"); err != nil {
+	if _, _, err := store.Redeem(ctx, token, "app.example.com"); err != nil {
 		t.Fatalf("legitimate redeem failed after wrong-host attempt: %v", err)
 	}
 }
 
 func TestHandoffTokenRejectsUnknownAndExpired(t *testing.T) {
 	ctx := context.Background()
-	conn := testDB(t)
-	store := NewHandoffStore(conn)
+	store, conn := handoffStore(t)
 
-	if _, err := store.Redeem(ctx, "not-a-real-token", "app.example.com"); err == nil {
+	if _, _, err := store.Redeem(ctx, "not-a-real-token", "app.example.com"); err == nil {
 		t.Error("unknown token was accepted")
 	}
 
-	token, _ := store.Create(ctx, "user-1", "app.example.com")
+	token, _ := store.Create(ctx, "user-1", "session-1", "app.example.com")
 	conn.Exec(`UPDATE handoff_tokens SET expires_at=? WHERE user_id='user-1'`, time.Now().Add(-time.Minute).Unix())
-	if _, err := store.Redeem(ctx, token, "app.example.com"); err == nil {
+	if _, _, err := store.Redeem(ctx, token, "app.example.com"); err == nil {
 		t.Error("expired token was accepted")
 	}
 }
 
 func TestHandoffTokenStoredHashed(t *testing.T) {
 	ctx := context.Background()
-	conn := testDB(t)
-	store := NewHandoffStore(conn)
+	store, conn := handoffStore(t)
 
-	token, _ := store.Create(ctx, "user-1", "app.example.com")
+	token, _ := store.Create(ctx, "user-1", "session-1", "app.example.com")
 
 	var count int
 	conn.QueryRow(`SELECT COUNT(*) FROM handoff_tokens WHERE id=?`, token).Scan(&count)

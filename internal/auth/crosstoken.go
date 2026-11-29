@@ -24,29 +24,17 @@ func NewHandoffStore(db *sql.DB) *HandoffStore {
 	return &HandoffStore{db: db}
 }
 
-// Create issues a handoff token for userID that only the given host may redeem.
-func (h *HandoffStore) Create(ctx context.Context, userID, targetHost string) (string, error) {
+// Create issues a handoff token that only the given host may redeem, for the user of a session.
+func (h *HandoffStore) Create(ctx context.Context, userID, sessionID, targetHost string) (string, error) {
 	raw, err := randomToken(32)
 	if err != nil {
 		return "", err
 	}
 	now := time.Now()
-	_, err = h.db.ExecContext(ctx,
-		`INSERT INTO handoff_tokens (id, user_id, target_host, created_at, expires_at) VALUES (?,?,?,?,?)`,
-		hashToken(raw), userID, targetHost, now.Unix(), now.Add(handoffTTL).Unix(),
-	)
-	if err != nil {
-		return "", err
-	}
-	return raw, nil
-}
-
-// Redeem consumes a handoff token exactly once and returns the user it belongs to.
-func (h *HandoffStore) Redeem(ctx context.Context, raw, host string) (string, error) {
-	id := hashToken(raw)
 	res, err := h.db.ExecContext(ctx,
-		`UPDATE handoff_tokens SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>? AND target_host=?`,
-		time.Now().Unix(), id, time.Now().Unix(), host,
+		`INSERT INTO handoff_tokens (id, user_id, target_host, created_at, expires_at, session_id)
+		 SELECT ?, user_id, ?, ?, ?, id FROM sessions WHERE id=? AND user_id=?`,
+		hashToken(raw), targetHost, now.Unix(), now.Add(handoffTTL).Unix(), sessionID, userID,
 	)
 	if err != nil {
 		return "", err
@@ -54,14 +42,25 @@ func (h *HandoffStore) Redeem(ctx context.Context, raw, host string) (string, er
 	if n, err := res.RowsAffected(); err != nil || n != 1 {
 		return "", ErrHandoffInvalid
 	}
+	return raw, nil
+}
+
+// Redeem consumes a handoff token exactly once and returns its user and when their session started.
+func (h *HandoffStore) Redeem(ctx context.Context, raw, host string) (string, time.Time, error) {
+	now := time.Now().Unix()
 	var userID string
-	if err := h.db.QueryRowContext(ctx, `SELECT user_id FROM handoff_tokens WHERE id=?`, id).Scan(&userID); err != nil {
-		return "", ErrHandoffInvalid
+	var started int64
+	err := h.db.QueryRowContext(ctx,
+		`UPDATE handoff_tokens SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>? AND target_host=?
+		   AND EXISTS (SELECT 1 FROM users u WHERE u.id=handoff_tokens.user_id AND u.disabled=0)
+		   AND EXISTS (SELECT 1 FROM sessions s WHERE s.id=handoff_tokens.session_id AND s.expires_at>?)
+		 RETURNING user_id, (SELECT created_at FROM sessions s WHERE s.id=handoff_tokens.session_id)`,
+		now, hashToken(raw), now, host, now,
+	).Scan(&userID, &started)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", time.Time{}, ErrHandoffInvalid
 	}
-	if userID == "" {
-		return "", ErrHandoffInvalid
-	}
-	return userID, nil
+	return userID, time.Unix(started, 0), err
 }
 
 // CleanExpired removes handoff tokens that are expired or already redeemed.

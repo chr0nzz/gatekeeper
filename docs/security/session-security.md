@@ -29,6 +29,10 @@ Sessions expire after `SESSION_TTL_HOURS` hours (default 8) of inactivity. Every
 
 Sessions also record a `last_seen` timestamp. The database cleanup job runs every 15 minutes and removes sessions where `expires_at` is in the past.
 
+## Apps on another domain
+
+A session made for a [protected app on another domain](/integrations/cross-domain) only works on that app's address, and ends when the session it came from would reach its longest age.
+
 ## Session invalidation
 
 Sessions are revoked (deleted from the database) in these situations:

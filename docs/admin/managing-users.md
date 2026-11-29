@@ -34,7 +34,7 @@ Click a name to see the apps they can open, how they sign in, and where they are
 | Groups | Adds or removes [groups](/admin/groups) |
 | Email a reset | Sends a link to set a new password. It works for 30 minutes. |
 | Set a password | Signs them out everywhere. They choose a new password at the next sign-in. |
-| Sign in without a password | Lets an email code be enough on its own |
+| Sign in without a password | Lets an email code be enough on its own. Someone with an authenticator enters that code too. |
 | Ask for a passkey | Emails them a link to add one |
 | Make an admin | Makes a separate admin account with its own password |
 | Remove a passkey or authenticator | They can set up a new one |

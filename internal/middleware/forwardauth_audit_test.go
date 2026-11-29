@@ -34,7 +34,12 @@ func TestHandoffRedemptionAndPolicyDenialAreAudited(t *testing.T) {
 		t.Fatalf("create user: %v", err)
 	}
 
-	token, err := handoff.Create(ctx, uid, "radarr.example.com")
+	ownRec := httptest.NewRecorder()
+	sessID, err := sessions.Create(ownRec, httptest.NewRequest(http.MethodGet, "/", nil), auth.SessionData{UserID: uid})
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	token, err := handoff.Create(ctx, uid, sessID, "radarr.example.com")
 	if err != nil {
 		t.Fatalf("create handoff: %v", err)
 	}

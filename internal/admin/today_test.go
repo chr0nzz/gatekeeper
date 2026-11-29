@@ -75,7 +75,6 @@ func TestTodayPage(t *testing.T) {
 	now := time.Now()
 	todayEvent(a, "1", "login.passkey", id, "immich.example.com", "", now)
 	todayEvent(a, "2", "login.failure", id, "", "wrong password", now)
-	todayEvent(a, "3", "admin.login", a.adminID, "", "password", now)
 	todayEvent(a, "4", "login.success", id, "", "passwordless", now.AddDate(0, 0, -1))
 	a.h.apps.Touch(ctx, id, key)
 
@@ -87,6 +86,10 @@ func TestTodayPage(t *testing.T) {
 	}
 	if strings.Contains(b, "ZgotmplZ") {
 		t.Error("a value was blocked by the template")
+	}
+	todayEvent(a, "3", "admin.login.passkey", a.adminID, "", "", now)
+	if b = body("/"); !strings.Contains(b, "2 sign-ins.") || !strings.Contains(b, "to the admin panel with a passkey") {
+		t.Error("an admin sign-in is not on the ring")
 	}
 	yesterday := now.AddDate(0, 0, -1).Format(dayFormat)
 	b = body("/?day=" + yesterday)
@@ -137,5 +140,47 @@ func TestTodoListGroupsPeople(t *testing.T) {
 	a.users.CreatePending(ctx, "kim@example.com", "x")
 	if !has("2 people want accounts") {
 		t.Error("pending accounts are not counted")
+	}
+}
+
+func TestOpenedAppsLightTheirHour(t *testing.T) {
+	a := newAdminHarness(t)
+	ctx := context.Background()
+	id := a.addUser(t, "sarah@example.com")
+	key, _ := a.h.apps.Discover(ctx, "sonarr.example.com")
+	apps, _ := a.h.apps.List(ctx)
+	day := time.Date(2026, 11, 28, 0, 0, 0, 0, time.Local)
+	open := func(at time.Time) {
+		a.db.Exec(`INSERT INTO app_opens (user_id, app_key, slot, at) VALUES (?,?,?,?)`, id, key, at.Unix()/900, at.Unix())
+	}
+	open(day.Add(3 * time.Hour))
+	open(day.Add(3*time.Hour + 20*time.Minute))
+	open(day.Add(8 * time.Hour))
+	open(day.Add(9 * time.Hour))
+	open(day.Add(25 * time.Hour))
+	todayEvent(a, "1", "login.success", id, "sonarr.example.com", "sso", day.Add(8*time.Hour+time.Minute))
+	entries, err := a.h.dayEntries(ctx, day, day.AddDate(0, 0, 1), apps)
+	if err != nil || len(entries) != 3 {
+		t.Fatalf("entries = %+v, %v", entries, err)
+	}
+	dial := buildDial(entries, -1)
+	for hour, want := range map[int]string{3: "on", 8: "on", 9: "on", 4: ""} {
+		if dial[hour].Class != want {
+			t.Errorf("hour %d = %q, want %q", hour, dial[hour].Class, want)
+		}
+	}
+	if dial[3].Opens != 1 || dial[3].In != 0 || dial[8].In != 1 || dial[8].Opens != 0 {
+		t.Errorf("3:00 %+v 8:00 %+v", dial[3], dial[8])
+	}
+	a.h.apps.Touch(ctx, id, key)
+	a.h.apps.Touch(ctx, id, key)
+	a.h.apps.Touch(ctx, id, "oidc:x")
+	var n int
+	a.db.QueryRow(`SELECT COUNT(*) FROM app_opens WHERE at>?`, time.Now().Add(-time.Minute).Unix()).Scan(&n)
+	if n != 1 {
+		t.Errorf("two visits made %d rows", n)
+	}
+	if b := a.get("/", a.signIn(t)).Body.String(); !strings.Contains(b, "1 app opened.") || !strings.Contains(b, "1 opened") {
+		t.Error("an opened app is not on the page")
 	}
 }

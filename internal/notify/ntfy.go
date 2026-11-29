@@ -24,7 +24,7 @@ func sendNtfy(baseURL, topic, username, password, event, msg string, local bool)
 	}
 	resp, err := client(local).Do(req)
 	if err != nil {
-		return err
+		return withoutURL(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {

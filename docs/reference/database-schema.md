@@ -91,6 +91,7 @@ Email codes, as a keyed hash.
 | `created_at` | INTEGER |
 | `expires_at` | INTEGER |
 | `used` | INTEGER |
+| `kind` | TEXT |
 
 ## totp_recovery_codes
 
@@ -150,7 +151,7 @@ OIDC apps. `redirect_uris` is a JSON list.
 |---|---|
 | `id` | TEXT, key |
 | `client_id` | TEXT |
-| `client_secret` | TEXT |
+| `client_secret` | TEXT, encrypted |
 | `redirect_uris` | TEXT |
 | `name` | TEXT |
 | `created_at` | INTEGER |
@@ -178,6 +179,8 @@ OIDC apps. `redirect_uris` is a JSON list.
 | `done` | INTEGER |
 | `created_at` | INTEGER |
 | `expires_at` | INTEGER |
+| `code` | TEXT, a hash |
+| `browser` | TEXT, a hash |
 
 ## oidc_signing_keys
 
@@ -186,7 +189,7 @@ OIDC apps. `redirect_uris` is a JSON list.
 | Column | Type |
 |---|---|
 | `id` | TEXT, key |
-| `private_key` | TEXT |
+| `private_key` | TEXT, encrypted |
 | `algorithm` | TEXT |
 | `created_at` | INTEGER |
 | `rotated_at` | INTEGER |
@@ -288,7 +291,7 @@ People in a rule.
 
 ## webhooks
 
-Notifications.
+Notifications. `url`, `token`, `password` and `topic` are encrypted.
 
 | Column | Type |
 |---|---|
@@ -406,6 +409,7 @@ Notifications that were sent.
 | `created_at` | INTEGER |
 | `expires_at` | INTEGER |
 | `used_at` | INTEGER |
+| `session_id` | TEXT |
 
 ## oidc_tokens
 
@@ -415,12 +419,13 @@ Notifications that were sent.
 | `auth_request_id` | TEXT |
 | `client_id` | TEXT |
 | `user_id` | TEXT |
-| `access_token` | TEXT |
-| `refresh_token` | TEXT |
+| `access_token` | TEXT, a hash |
+| `refresh_token` | TEXT, a hash |
 | `scopes` | TEXT |
 | `created_at` | INTEGER |
 | `access_expires` | INTEGER |
 | `refresh_expires` | INTEGER |
+| `auth_time` | INTEGER |
 
 ## forward_apps
 
@@ -447,6 +452,17 @@ When someone last opened an app.
 | `user_id` | TEXT, key |
 | `app_key` | TEXT, key |
 | `last_at` | INTEGER |
+
+## app_opens
+
+When someone opened a forward-auth app, at most once every 15 minutes.
+
+| Column | Type |
+|---|---|
+| `user_id` | TEXT, key |
+| `app_key` | TEXT, key |
+| `slot` | INTEGER, key |
+| `at` | INTEGER |
 
 ## key_requests
 

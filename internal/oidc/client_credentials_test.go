@@ -14,7 +14,7 @@ import (
 func oidcTestServer(t *testing.T) (*httptest.Server, *Storage) {
 	t.Helper()
 	conn := oidcTestDB(t)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	if err := s.EnsureSigningKey(t.Context()); err != nil {
 		t.Fatalf("signing key: %v", err)
 	}

@@ -164,10 +164,17 @@ func (s *AppStore) Discover(ctx context.Context, host string) (string, error) {
 
 // Touch records that a user opened an app.
 func (s *AppStore) Touch(ctx context.Context, userID, key string) error {
-	_, err := s.db.ExecContext(ctx,
+	now := time.Now().Unix()
+	if _, err := s.db.ExecContext(ctx,
 		`INSERT INTO app_access (user_id, app_key, last_at) VALUES (?,?,?)
 		 ON CONFLICT(user_id, app_key) DO UPDATE SET last_at=excluded.last_at`,
-		userID, key, time.Now().Unix())
+		userID, key, now); err != nil || !strings.HasPrefix(key, "fa:") {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO app_opens (user_id, app_key, slot, at) VALUES (?,?,?,?)
+		 ON CONFLICT(user_id, app_key, slot) DO UPDATE SET at=excluded.at`,
+		userID, key, now/900, now)
 	return err
 }
 
@@ -296,6 +303,7 @@ func (s *AppStore) Icon(ctx context.Context, key string) (data []byte, mime stri
 func (s *AppStore) DeleteForward(ctx context.Context, id string) error {
 	for _, q := range []string{
 		`DELETE FROM app_access WHERE app_key='fa:'||?`,
+		`DELETE FROM app_opens WHERE app_key='fa:'||?`,
 		`DELETE FROM key_requests WHERE app_key='fa:'||?`,
 		`DELETE FROM forward_apps WHERE id=?`,
 	} {

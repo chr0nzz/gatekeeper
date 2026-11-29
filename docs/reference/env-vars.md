@@ -9,7 +9,7 @@ description: Everything you can set in the compose file.
 | Variable | Example | Description |
 |---|---|---|
 | `BASE_URL` | `https://auth.example.com` | Public URL. Used as the OIDC issuer, WebAuthn origin, and in all links. No trailing slash. |
-| `SECRET_KEY` | 64 hex chars | Minimum 32 characters. Signs sessions and TOTP secrets. Do not change after first run without revoking all sessions. |
+| `SECRET_KEY` | 64 hex chars | Minimum 32 characters. Encrypts every secret in the database. Do not change it: stored secrets and authenticators stop working. |
 
 Generate a secret key:
 
@@ -26,6 +26,7 @@ openssl rand -hex 32
 | `ADMIN_URL` | _(empty)_ | Full public URL of the admin panel, e.g. `https://admin.auth.example.com`. Set this when the admin runs on its own subdomain so that admin passkeys work - GateKeeper adds this origin to the WebAuthn allowed origins list. The admin subdomain must be under the same registrable domain as `BASE_URL`. |
 | `ADMIN_BASE_PATH` | _(empty)_ | Serve the admin panel under a path prefix instead of the root. Leave empty (default) when the admin has its own domain - the panel is then served at `/`. Set to `/admin` only if you route the admin port under a `/admin` subpath without stripping the prefix. |
 | `REDIRECT_ALLOWED_HOSTS` | _(empty)_ | Comma-separated hosts a user may be redirected to after signing in, for ForwardAuth apps outside `COOKIE_DOMAIN`. Each entry covers that domain and its subdomains, so `example.com` allows `app.example.com`. The `BASE_URL` host, `ADMIN_URL` host, and `COOKIE_DOMAIN` are always allowed. Usually set in the admin panel instead, under System, Allowed redirects. Both are used. |
+| `TRUSTED_PROXIES` | _(empty)_ | Comma-separated IP addresses or ranges of the proxies in front of GateKeeper, e.g. `172.18.0.0/16`. When set, the visitor address in `X-Forwarded-For` is only read from these proxies. When empty, any private address is trusted. List every proxy a request passes through, or all visitors share one address and one sign-in limit. |
 | `DB_PATH` | `/data/gatekeeper.db` | SQLite database path. Mount a volume at `/data`. |
 | `COOKIE_DOMAIN` | _(empty)_ | Cookie domain for cross-subdomain session sharing, e.g. `.example.com`. Leave empty if all apps share the same domain. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |

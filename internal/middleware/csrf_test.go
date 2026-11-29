@@ -21,7 +21,7 @@ func TestCSRFIssuesTokenAndCookie(t *testing.T) {
 
 	var cookie *http.Cookie
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == "gk_csrf" {
+		if c.Name == "__Host-gk_csrf" {
 			cookie = c
 		}
 	}
@@ -34,8 +34,8 @@ func TestCSRFIssuesTokenAndCookie(t *testing.T) {
 	if !cookie.Secure {
 		t.Error("CSRF cookie is not Secure")
 	}
-	if cookie.HttpOnly {
-		t.Error("CSRF cookie must be readable by scripts to be submitted in forms")
+	if !cookie.HttpOnly {
+		t.Error("CSRF cookie is readable by scripts")
 	}
 }
 
@@ -46,7 +46,7 @@ func TestCSRFReusesExistingCookie(t *testing.T) {
 	}))
 
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: "gk_csrf", Value: "existing-token"})
+	req.AddCookie(&http.Cookie{Name: "__Host-gk_csrf", Value: "existing-token"})
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 
@@ -54,7 +54,7 @@ func TestCSRFReusesExistingCookie(t *testing.T) {
 		t.Errorf("token = %q, want the existing cookie value", token)
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == "gk_csrf" {
+		if c.Name == "__Host-gk_csrf" {
 			t.Error("a new CSRF cookie was issued despite one already being present")
 		}
 	}

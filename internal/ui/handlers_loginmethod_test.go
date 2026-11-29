@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"testing"
+
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 )
 
 func lmAuditDetail(t *testing.T, u *uiHarness, event string) string {
@@ -50,7 +52,7 @@ func TestPasswordlessLoginIsNotRecordedAsAPasswordLogin(t *testing.T) {
 	}
 
 	u.db.Exec(`DELETE FROM otps WHERE user_id=?`, id)
-	code, err := u.otps.Issue(ctx, id)
+	code, err := u.otps.Issue(ctx, id, auth.OTPAlone)
 	if err != nil {
 		t.Fatalf("issue otp: %v", err)
 	}
@@ -79,7 +81,7 @@ func TestPasswordPlusOTPLoginIsRecordedAsPassword(t *testing.T) {
 	}
 
 	u.db.Exec(`DELETE FROM otps WHERE user_id=?`, id)
-	code, _ := u.otps.Issue(ctx, id)
+	code, _ := u.otps.Issue(ctx, id, auth.OTPAfterPassword)
 	u.postForm("/login/otp", url.Values{"code": {code}}, cookie)
 
 	if detail := lmAuditDetail(t, u, "login.success"); detail != "password" {

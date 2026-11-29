@@ -13,6 +13,8 @@ Open **System**, then **Sign-up**.
 | Open to everyone | Anyone can make an account at `/register` |
 | By approval | Anyone can ask. An admin approves or declines on the People page. |
 
+Someone who signs up gets a code by email and is signed in once they enter it, so [email](/admin/settings) must work. An [invite](/admin/invites) locked to an email address needs no code.
+
 Invites always work.
 
 ## Email domains

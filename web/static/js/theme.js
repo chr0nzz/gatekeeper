@@ -96,10 +96,6 @@ document.addEventListener('click', function (e) {
     if (typeof fn === 'function') fn(el, m);
     return;
   }
-  if (e.target.closest('[data-open-update-modal]')) {
-    if (typeof window.openUpdateModal === 'function') window.openUpdateModal();
-    return;
-  }
   if ((el = e.target.closest('[data-copy-invite]'))) {
     if (typeof window.copyInviteLink === 'function') window.copyInviteLink(el);
   }

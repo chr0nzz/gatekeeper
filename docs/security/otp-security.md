@@ -24,7 +24,7 @@ A user can request at most 3 new OTP codes within any 10-minute window. If they 
 
 To prevent an attacker from guessing a 6-digit code:
 
-- After 5 failed OTP attempts within a 10-minute window, the account is locked for 10 minutes.
+- After 5 failed OTP attempts within a 10-minute window, this way of signing in is locked for 10 minutes.
 - The lockout window slides: it resets when 10 minutes have passed since the first failed attempt.
 
 This limits an attacker to roughly 5 guesses per 10 minutes, making systematic brute-force impractical for the duration the code is valid.

@@ -11,7 +11,8 @@ Passwordless mode lets a user log in without a password. They enter their email,
 1. The person chooses **Email code** on the sign-in page and enters their email.
 2. If the account has passwordless mode enabled, GateKeeper accepts this and sends an OTP to their email.
 3. The user enters the OTP at `/login/otp`.
-4. On success, the session is established.
+4. Someone with an [authenticator](/auth/totp) enters a code from it too, unless the device is remembered.
+5. On success, the session is established.
 
 If passwordless mode is not enabled for the account, a missing password is treated as an incorrect password and the login fails.
 

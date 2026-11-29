@@ -321,7 +321,7 @@ func TestSocialLoginRemembersWhereToGo(t *testing.T) {
 	} {
 		rec := u.get("/auth/social/google/begin?redirect_uri=" + url.QueryEscape(target))
 		got := ""
-		if c := uiAuthCookie(rec, "gk_oauth_redirect"); c != nil {
+		if c := uiAuthCookie(rec, "__Host-gk_oauth_redirect"); c != nil {
 			got, _ = url.QueryUnescape(c.Value)
 		}
 		if got != want {

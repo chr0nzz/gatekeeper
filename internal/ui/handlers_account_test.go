@@ -89,7 +89,7 @@ func TestProfileNameUpdatePersists(t *testing.T) {
 	cookie := h.signIn(t, id)
 	rec = h.postForm("/profile/name", url.Values{"display_name": {"  Ada Lovelace  "}}, cookie)
 	if rec.Code != http.StatusFound || location(rec) != "/?success=name" {
-		t.Fatalf("rename = %d %q, want 302 /", rec.Code, location(rec))
+		t.Fatalf("rename = %d %q, want 302 /login/otp", rec.Code, location(rec))
 	}
 	if got := uiAcctUser(t, h, id).DisplayName; got != "Ada Lovelace" {
 		t.Fatalf("display name = %q, want trimmed %q", got, "Ada Lovelace")
@@ -206,7 +206,7 @@ func TestSessionRevokeEndsOnlyTheTargetSession(t *testing.T) {
 
 	rec := h.postForm("/session/"+dropID+"/revoke", nil, keep)
 	if rec.Code != http.StatusFound || location(rec) != "/devices" {
-		t.Fatalf("revoke = %d %q, want 302 /", rec.Code, location(rec))
+		t.Fatalf("revoke = %d %q, want 302 /login/otp", rec.Code, location(rec))
 	}
 
 	if rec := h.get("/", drop); rec.Code != http.StatusFound || location(rec) != "/login" {
@@ -284,8 +284,8 @@ func TestRegisterOpenModeCreatesAccount(t *testing.T) {
 	const password = "a-perfectly-fine-secret"
 
 	rec := h.postForm("/register", uiAcctRegisterForm("New.User@Example.com", password))
-	if rec.Code != http.StatusFound || location(rec) != "/" {
-		t.Fatalf("register = %d %q, want 302 /", rec.Code, location(rec))
+	if rec.Code != http.StatusFound || location(rec) != "/login/otp" {
+		t.Fatalf("register = %d %q, want 302 /login/otp", rec.Code, location(rec))
 	}
 
 	user, err := h.users.GetByEmail(context.Background(), "new.user@example.com")

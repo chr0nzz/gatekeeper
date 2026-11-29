@@ -33,10 +33,10 @@ Short-lived tokens limit the window an attacker has if a token is stolen.
 | Token | Lifetime |
 |---|---|
 | Access token | 15 minutes |
-| Refresh token | 30 days |
+| Refresh token | 30 days from the sign-in, or less if people must [sign in again](/admin/settings#sessions) sooner |
 | ID token | 15 minutes |
 
-Refresh tokens are stored server-side and each one works once. Using it issues a new access and refresh token and ends the old pair, so apps must save the new refresh token.
+Only a hash (a one-way fingerprint) of each token is stored. Each refresh token works once and needs the client secret. It ends when the person is disabled, signed out everywhere, changes their password or loses the key. Using it issues a new access and refresh token and ends the old pair, so apps must save the new refresh token.
 
 Disabling a user or revoking their sessions deletes their tokens right away. The userinfo and introspection endpoints stop accepting them immediately. An app that checks a token itself, without calling GateKeeper, keeps accepting it until it expires.
 

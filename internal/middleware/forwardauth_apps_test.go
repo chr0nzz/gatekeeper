@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/chr0nzz/gatekeeper/internal/db/queries"
@@ -168,5 +169,75 @@ func TestDeniedPage(t *testing.T) {
 	writeDenied(plain, httptest.NewRequest(http.MethodGet, "/", nil), deniedData{})
 	if plain.Code != http.StatusForbidden || strings.Contains(plain.Body.String(), "<html") {
 		t.Error("an API client got a web page")
+	}
+}
+
+func TestUnreadablePolicyIsRefused(t *testing.T) {
+	h := newAppsHarness(t)
+	h.rule(t, "in", true)
+	h.rule(t, "out", false)
+	for query, want := range map[string]int{
+		"": 200, "?policy=in": 200, "?policy=out": 403, "?policy=": 403, "?policy": 403, "?policy=in&policy=out": 403,
+		"?policy=out%zz": 403, "?a;b&policy=out": 403, "?policy=out;x": 403, "?policy=%": 403,
+	} {
+		if rec := h.verify(t, "radarr.example.com", query); rec.Code != want {
+			t.Errorf("%q = %d, want %d", query, rec.Code, want)
+		}
+	}
+}
+
+func TestInjectedLoginIsOnlyForApps(t *testing.T) {
+	h := newAppsHarness(t)
+	in := h.rule(t, "in", true)
+	enc, _ := auth.EncryptSecret([]byte("pw"), []byte("0123456789abcdef0123456789abcdef"))
+	h.conn.Exec(`UPDATE policies SET inject_username='guest', inject_password=? WHERE id=?`, enc, in)
+	own := strings.TrimPrefix(h.fa.baseURL, "https://")
+	for host, want := range map[string]bool{"radarr.example.com": true, "": false, own: false, strings.ToUpper(own) + ":443": false, own + ".": false, "bad host": false} {
+		if got := h.verify(t, host, "?policy=in").Header().Get("Authorization") != ""; got != want {
+			t.Errorf("host %q got the login = %v, want %v", host, got, want)
+		}
+	}
+}
+
+func TestInjectedLoginIsNotForThePublicAddress(t *testing.T) {
+	h := newAppsHarness(t)
+	in := h.rule(t, "in", true)
+	enc, _ := auth.EncryptSecret([]byte("pw"), []byte("0123456789abcdef0123456789abcdef"))
+	h.conn.Exec(`UPDATE policies SET inject_username='guest', inject_password=? WHERE id=?`, enc, in)
+	login := httptest.NewRecorder()
+	h.sessions.Create(login, httptest.NewRequest(http.MethodGet, "/", nil), auth.SessionData{UserID: h.user})
+	own := strings.TrimPrefix(h.fa.baseURL, "https://")
+	for host, want := range map[string]bool{own: false, strings.ToUpper(own): false, own + ":443": false, own + ".": false, own + ".:443": false, own + ":80": false, "gatekeeper:8282": true, own + ":8282": true} {
+		req := httptest.NewRequest(http.MethodGet, "http://"+host+"/auth/verify?policy=in", nil)
+		req.Header.Set("X-Forwarded-Host", "radarr.example.com")
+		req.AddCookie(login.Result().Cookies()[0])
+		rec := httptest.NewRecorder()
+		h.fa.Verify(rec, req)
+		if got := rec.Header().Get("Authorization") != ""; got != want {
+			t.Errorf("sent to %q got the login = %v, want %v", host, got, want)
+		}
+	}
+}
+
+func TestGroupsHeaderIsAlwaysSet(t *testing.T) {
+	h := newAppsHarness(t)
+	if _, ok := h.verify(t, "radarr.example.com", "").Header()["X-Auth-Groups"]; !ok {
+		t.Error("X-Auth-Groups is missing for a user without groups")
+	}
+}
+
+func TestHandoffSessionOnlyWorksOnItsHost(t *testing.T) {
+	h := newAppsHarness(t)
+	login := httptest.NewRecorder()
+	h.sessions.CreateForHost(login, httptest.NewRequest(http.MethodGet, "/", nil), auth.SessionData{UserID: h.user}, "radarr.example.com", time.Now())
+	for host, want := range map[string]int{"radarr.example.com": 200, "Radarr.example.com": 200, "sonarr.example.com": 302, "": 302} {
+		req := httptest.NewRequest(http.MethodGet, "/auth/verify", nil)
+		req.Header.Set("X-Forwarded-Host", host)
+		req.AddCookie(login.Result().Cookies()[0])
+		rec := httptest.NewRecorder()
+		h.fa.Verify(rec, req)
+		if rec.Code != want {
+			t.Errorf("%q = %d, want %d", host, rec.Code, want)
+		}
 	}
 }

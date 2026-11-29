@@ -34,7 +34,7 @@ Authorization code with PKCE (an extra check that stops a stolen code from being
 | `openid` | `sub` (user ID) |
 | `profile` | `preferred_username` (email) |
 | `email` | `email`, `email_verified` |
-| `offline_access` | Enables refresh tokens |
+| `offline_access` | A refresh token, so the app can stay signed in. The app must have a client secret. |
 
 ## Add an app
 
@@ -87,7 +87,7 @@ It shows the name and icon of the app people come from.
 | Token | Lifetime |
 |---|---|
 | Access token | 15 minutes |
-| Refresh token | 30 days |
+| Refresh token | 30 days from the sign-in, or less if people must [sign in again](/admin/settings#sessions) sooner |
 | ID token | 15 minutes |
 
 ## Phone and desktop apps

@@ -66,11 +66,14 @@ func NewSettingsCipher(key []byte) *SettingsCipher {
 
 // EncryptSecret encrypts a setting value for storage.
 func (c *SettingsCipher) EncryptSecret(plaintext string) (string, error) {
-	return EncryptSecret([]byte(plaintext), c.key)
+	return Seal(plaintext, c.key)
 }
 
 // DecryptSecret decrypts a stored setting value.
 func (c *SettingsCipher) DecryptSecret(ciphertext string) (string, error) {
+	if IsSealed(ciphertext) {
+		return Unseal(ciphertext, c.key)
+	}
 	pt, err := DecryptSecret(ciphertext, c.key)
 	if err != nil {
 		return "", err

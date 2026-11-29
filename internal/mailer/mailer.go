@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"html"
 	"html/template"
 	"strconv"
 	"time"
@@ -347,7 +348,7 @@ func (m *Mailer) SendTest(ctx context.Context, to string) error {
 
 // SendRaw sends a plain-text email with the given subject and body.
 func (m *Mailer) SendRaw(to, subject, body string) error {
-	return m.send(context.Background(), to, subject, "<pre>"+body+"</pre>")
+	return m.send(context.Background(), to, subject, "<pre>"+html.EscapeString(body)+"</pre>")
 }
 
 // PortFromString converts a string port to int, returning 587 on failure.

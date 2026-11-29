@@ -50,13 +50,13 @@ func newAdminHarness(t *testing.T) *adminHarness {
 	users := queries.NewUserStore(conn)
 	admins := queries.NewAdminStore(conn)
 	adminSess := queries.NewAdminSessionStore(conn)
-	webhooks := queries.NewWebhookStore(conn)
+	webhooks := queries.NewWebhookStore(conn, []byte("0123456789abcdef0123456789abcdef"))
 
 	renderer, err := gktemplates.New(gatekeeper.Assets, "web/templates")
 	if err != nil {
 		t.Fatalf("renderer: %v", err)
 	}
-	oidcStorage := oidcstore.NewStorage(conn, "https://auth.example.com")
+	oidcStorage := oidcstore.NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	if err := oidcStorage.EnsureSigningKey(context.Background()); err != nil {
 		t.Fatalf("signing key: %v", err)
 	}
@@ -151,7 +151,7 @@ func (a *adminHarness) postForm(path string, form url.Values, cookies ...*http.C
 	}
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "gk_csrf", Value: csrf})
+	req.AddCookie(&http.Cookie{Name: "__Host-gk_csrf", Value: csrf})
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
@@ -163,7 +163,7 @@ func (a *adminHarness) postForm(path string, form url.Values, cookies ...*http.C
 func (a *adminHarness) postWithoutCSRF(path string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(""))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "gk_csrf", Value: "test-csrf-token"})
+	req.AddCookie(&http.Cookie{Name: "__Host-gk_csrf", Value: "test-csrf-token"})
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}

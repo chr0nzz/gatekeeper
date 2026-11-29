@@ -2,6 +2,8 @@ package admin
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -9,6 +11,7 @@ import (
 	"strconv"
 
 	gkbackup "github.com/chr0nzz/gatekeeper/internal/backup"
+	"github.com/chr0nzz/gatekeeper/internal/db/queries"
 	"github.com/go-chi/chi/v5"
 )
 
@@ -95,6 +98,27 @@ func (h *Handlers) PostBackupNow(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, h.adminBase+"/backups?ok=Backup+completed+successfully", http.StatusSeeOther)
 }
 
+// openBackup fetches a stored backup and returns it encrypted and decrypted.
+func (h *Handlers) openBackup(ctx context.Context, rec *queries.Backup) (encrypted, plain []byte, err error) {
+	storage := gkbackup.BuildStorage(h.settings)
+	if storage == nil {
+		return nil, nil, errors.New("storage is not configured")
+	}
+	if storage.StorageType() != rec.Storage {
+		return nil, nil, errors.New("this backup is in a storage that is no longer configured")
+	}
+	if encrypted, err = storage.Download(ctx, rec.Name); err != nil {
+		return nil, nil, err
+	}
+	if plain, err = gkbackup.Decrypt(encrypted, []byte(h.secretKey)); err != nil {
+		return nil, nil, errors.New("the file is corrupt or was made with another SECRET_KEY")
+	}
+	if !bytes.HasPrefix(plain, []byte(sqliteHeader)) {
+		return nil, nil, errors.New("the file is not a valid GateKeeper database")
+	}
+	return encrypted, plain, nil
+}
+
 func (h *Handlers) GetBackupDownload(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	rec, err := h.backups.GetByID(r.Context(), id)
@@ -103,15 +127,9 @@ func (h *Handlers) GetBackupDownload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	storage := gkbackup.BuildStorage(h.settings)
-	if storage == nil {
-		http.Error(w, "storage not configured", http.StatusServiceUnavailable)
-		return
-	}
-
-	data, err := storage.Download(r.Context(), rec.Name)
+	data, _, err := h.openBackup(r.Context(), rec)
 	if err != nil {
-		http.Error(w, "download failed: "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "Download failed: "+err.Error(), http.StatusBadGateway)
 		return
 	}
 
@@ -134,26 +152,9 @@ func (h *Handlers) PostBackupRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	storage := gkbackup.BuildStorage(h.settings)
-	if storage == nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err=Storage+not+configured", http.StatusSeeOther)
-		return
-	}
-
-	encrypted, err := storage.Download(r.Context(), rec.Name)
+	_, plain, err := h.openBackup(r.Context(), rec)
 	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Download failed: "+err.Error()), http.StatusSeeOther)
-		return
-	}
-
-	plain, err := gkbackup.Decrypt(encrypted, []byte(h.secretKey))
-	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Decrypt failed - wrong SECRET_KEY or corrupt backup"), http.StatusSeeOther)
-		return
-	}
-
-	if !bytes.HasPrefix(plain, []byte(sqliteHeader)) {
-		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("This backup is not a valid GateKeeper database"), http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Restore failed: "+err.Error()), http.StatusSeeOther)
 		return
 	}
 
@@ -230,7 +231,7 @@ func (h *Handlers) PostBackupDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	storage := gkbackup.BuildStorage(h.settings)
-	if storage != nil {
+	if storage != nil && storage.StorageType() == rec.Storage {
 		storage.Delete(r.Context(), rec.Name)
 	}
 

@@ -23,6 +23,7 @@ type SessionData struct {
 	RedirectURI   string
 	OIDCRequestID string
 	LoginMethod   string
+	Host          string `json:",omitempty"`
 }
 
 // SessionStore manages server-side sessions backed by SQLite.
@@ -60,15 +61,16 @@ func (s *SessionStore) maxAge() time.Duration {
 
 // Create starts a session and sets its cookie across the configured cookie domain.
 func (s *SessionStore) Create(w http.ResponseWriter, r *http.Request, data SessionData) (string, error) {
-	return s.create(w, r, data, s.cookieDomain)
+	return s.create(w, r, data, s.cookieDomain, time.Now())
 }
 
-// CreateForHost starts a session whose cookie is scoped to the requesting host.
-func (s *SessionStore) CreateForHost(w http.ResponseWriter, r *http.Request, data SessionData) (string, error) {
-	return s.create(w, r, data, "")
+// CreateForHost starts a session that only works on one host and counts its age from when the user signed in.
+func (s *SessionStore) CreateForHost(w http.ResponseWriter, r *http.Request, data SessionData, host string, started time.Time) (string, error) {
+	data.Host = host
+	return s.create(w, r, data, "", started)
 }
 
-func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data SessionData, domain string) (string, error) {
+func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data SessionData, domain string, started time.Time) (string, error) {
 	token, err := randomToken(32)
 	if err != nil {
 		return "", err
@@ -84,7 +86,7 @@ func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data Sessi
 	ua := r.UserAgent()
 	_, err = s.db.ExecContext(r.Context(),
 		`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen, ip, user_agent) VALUES (?,?,?,?,?,?,?,?)`,
-		id, data.UserID, string(raw), now.Unix(), expires.Unix(), now.Unix(), ip, ua,
+		id, data.UserID, string(raw), started.Unix(), expires.Unix(), now.Unix(), ip, ua,
 	)
 	if err != nil {
 		return "", fmt.Errorf("create session: %w", err)
@@ -102,8 +104,13 @@ func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data Sessi
 	return id, nil
 }
 
-// Get retrieves and renews a session from the request cookie.
+// Get retrieves and renews a session from the request cookie. Sessions made for another host are refused.
 func (s *SessionStore) Get(r *http.Request) (*SessionData, string, error) {
+	return s.GetForHost(r, "")
+}
+
+// GetForHost is Get for a request to a protected app, which may carry a session made for that app's host.
+func (s *SessionStore) GetForHost(r *http.Request, host string) (*SessionData, string, error) {
 	cookie, err := r.Cookie(sessionCookieName)
 	if err != nil {
 		return nil, "", nil
@@ -125,6 +132,9 @@ func (s *SessionStore) Get(r *http.Request) (*SessionData, string, error) {
 	var data SessionData
 	if err := json.Unmarshal([]byte(raw), &data); err != nil {
 		return nil, "", err
+	}
+	if data.Host != "" && data.Host != host {
+		return nil, "", nil
 	}
 	expires := now.Add(s.getTTL())
 	if limit := s.maxAge(); limit > 0 {
@@ -248,8 +258,16 @@ func (s *SessionStore) RevokeSession(ctx context.Context, userID, sessionID stri
 	return err
 }
 
-// RevokeUser deletes all sessions for a user except the given one.
+// RevokeUser deletes all sessions for a user except the given one, and every unused way to start another.
 func (s *SessionStore) RevokeUser(ctx context.Context, userID, exceptID string) error {
+	for _, q := range []string{
+		`DELETE FROM handoff_tokens WHERE user_id=?`,
+		`DELETE FROM qr_login_tokens WHERE user_id=?`,
+	} {
+		if _, err := s.db.ExecContext(ctx, q, userID); err != nil {
+			return err
+		}
+	}
 	_, err := s.db.ExecContext(ctx,
 		`DELETE FROM sessions WHERE user_id=? AND id!=?`,
 		userID, exceptID,
@@ -259,8 +277,7 @@ func (s *SessionStore) RevokeUser(ctx context.Context, userID, exceptID string) 
 
 // RevokeAll deletes every session for a user.
 func (s *SessionStore) RevokeAll(ctx context.Context, userID string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=?`, userID)
-	return err
+	return s.RevokeUser(ctx, userID, "")
 }
 
 // CleanExpired removes expired sessions.

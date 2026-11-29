@@ -163,15 +163,19 @@ func fetchGoogle(ctx context.Context, token string) (*Profile, error) {
 		return nil, err
 	}
 	var u struct {
-		ID    string `json:"id"`
-		Email string `json:"email"`
-		Name  string `json:"name"`
+		ID       string `json:"id"`
+		Email    string `json:"email"`
+		Verified bool   `json:"verified_email"`
+		Name     string `json:"name"`
 	}
 	if err := json.Unmarshal(body, &u); err != nil {
 		return nil, err
 	}
 	if u.ID == "" {
 		return nil, errors.New("google: missing user id")
+	}
+	if !u.Verified {
+		u.Email = ""
 	}
 	return &Profile{ProviderID: u.ID, Email: u.Email, Name: u.Name}, nil
 }
@@ -185,12 +189,16 @@ func fetchDiscord(ctx context.Context, token string) (*Profile, error) {
 		ID       string `json:"id"`
 		Username string `json:"username"`
 		Email    string `json:"email"`
+		Verified bool   `json:"verified"`
 	}
 	if err := json.Unmarshal(body, &u); err != nil {
 		return nil, err
 	}
 	if u.ID == "" {
 		return nil, errors.New("discord: missing user id")
+	}
+	if !u.Verified {
+		u.Email = ""
 	}
 	return &Profile{ProviderID: u.ID, Email: u.Email, Name: u.Username}, nil
 }

@@ -104,7 +104,7 @@ func (h *Handlers) GetQRApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess, _, _ := h.sessions.Get(r)
-	if sess == nil || sess.UserID == "" || sess.PendingOTP || sess.PendingTOTP {
+	if step := h.nextStep(r.Context(), sess); step != "" {
 		http.Redirect(w, r, "/login?redirect_uri=/login/qr/approve%3Ftoken%3D"+id, http.StatusFound)
 		return
 	}
@@ -129,8 +129,8 @@ func (h *Handlers) PostQRApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess, _, _ := h.sessions.Get(r)
-	if sess == nil || sess.UserID == "" || sess.PendingOTP || sess.PendingTOTP {
-		http.Redirect(w, r, "/login", http.StatusFound)
+	if step := h.nextStep(r.Context(), sess); step != "" {
+		http.Redirect(w, r, step, http.StatusFound)
 		return
 	}
 	id := r.FormValue("token")

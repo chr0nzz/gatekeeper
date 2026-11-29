@@ -1,4 +1,3 @@
-BEGIN;
 CREATE TABLE oidc_tokens_new (
     id              TEXT PRIMARY KEY,
     auth_request_id TEXT NOT NULL,
@@ -17,4 +16,3 @@ DROP TABLE oidc_tokens;
 ALTER TABLE oidc_tokens_new RENAME TO oidc_tokens;
 CREATE INDEX oidc_tokens_refresh ON oidc_tokens(refresh_token);
 CREATE INDEX oidc_tokens_access ON oidc_tokens(access_token);
-COMMIT;

@@ -2,6 +2,8 @@ package social
 
 import (
 	"context"
+	"io"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -182,6 +184,26 @@ func TestFetchProfileReturnsNoProfileWhenTheCallFails(t *testing.T) {
 		}
 		if profile != nil {
 			t.Errorf("provider %q: got profile %+v alongside error", provider, profile)
+		}
+	}
+}
+
+type socProfile string
+
+func (p socProfile) RoundTrip(*http.Request) (*http.Response, error) {
+	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(string(p)))}, nil
+}
+
+func TestUnverifiedEmailsAreDropped(t *testing.T) {
+	old := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = old })
+	for provider, field := range map[string]string{"google": "verified_email", "discord": "verified"} {
+		for verified, want := range map[string]string{"true": "a@example.com", "false": ""} {
+			http.DefaultTransport = socProfile(`{"id":"1","email":"a@example.com","` + field + `":` + verified + `}`)
+			p, err := FetchProfile(context.Background(), provider, "t")
+			if err != nil || p.Email != want {
+				t.Errorf("%s verified=%s gave %+v, %v", provider, verified, p, err)
+			}
 		}
 	}
 }

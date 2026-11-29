@@ -49,7 +49,7 @@ Phone and desktop apps use their own kind of address, such as `app.immich:///oau
 
 ## Delete an app
 
-Nobody can sign in to it any more. Tokens it already has end by themselves: access tokens after 15 minutes, refresh tokens after 30 days.
+Nobody can sign in to it any more. Its tokens stop working at once.
 
 ## Machine access
 

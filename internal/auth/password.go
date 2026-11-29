@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/crypto/argon2"
@@ -114,6 +115,16 @@ func VerifyPassword(password, stored string) error {
 		return ErrInvalidPassword
 	}
 	return nil
+}
+
+var noPasswordHash = sync.OnceValue(func() string {
+	hash, _ := HashPassword("")
+	return hash
+})
+
+// VerifyNoPassword takes as long as VerifyPassword, for a sign-in to an account that does not exist.
+func VerifyNoPassword(password string) {
+	VerifyPassword(password, noPasswordHash())
 }
 
 func parseStoredHash(stored string) (salt, hash []byte, mem, iters uint32, par uint8, err error) {

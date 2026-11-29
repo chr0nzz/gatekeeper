@@ -18,8 +18,12 @@ import (
 
 // Create takes an encrypted snapshot of the database and returns it with its name.
 func Create(ctx context.Context, db *sql.DB, dbPath string, secretKey []byte) (data []byte, name string, err error) {
-	tmp := filepath.Join(os.TempDir(), fmt.Sprintf("gk-backup-%d.db", time.Now().UnixNano()))
-	defer os.Remove(tmp)
+	dir, err := os.MkdirTemp("", "gk-backup-")
+	if err != nil {
+		return nil, "", fmt.Errorf("create temp dir: %w", err)
+	}
+	defer os.RemoveAll(dir)
+	tmp := filepath.Join(dir, "snapshot.db")
 
 	snap, err := gkdb.OpenSnapshot(dbPath)
 	if err != nil {

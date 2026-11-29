@@ -75,6 +75,17 @@ func TestPendingRestoreIsApplied(t *testing.T) {
 	src.Exec(`INSERT INTO settings (key, value) VALUES ('marker','restored')`)
 	src.Exec(`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen) VALUES ('s','u','{}',1,9999999999,1)`)
 	src.Exec(`INSERT INTO admin_sessions (id, admin_id, created_at, expires_at) VALUES ('s','a',1,9999999999)`)
+	for _, q := range []string{
+		`INSERT INTO oidc_tokens (id, auth_request_id, client_id, access_token, scopes, created_at, access_expires) VALUES ('t','a','c','v','[]',1,9999999999)`,
+		`INSERT INTO oidc_auth_requests (id, client_id, redirect_uri, state, scopes, response_type, created_at, expires_at) VALUES ('r','c','','','[]','code',1,9999999999)`,
+		`INSERT INTO handoff_tokens (id, user_id, target_host, created_at, expires_at) VALUES ('h','u','a',1,9999999999)`,
+		`INSERT INTO otps (id, user_id, code, created_at, expires_at) VALUES ('o','u','c',1,9999999999)`,
+		`DROP TABLE admin_pending_totp`,
+	} {
+		if _, err := src.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
 	src.Close()
 
 	restoreBytes, err := os.ReadFile(restoreSrc)
@@ -107,6 +118,12 @@ func TestPendingRestoreIsApplied(t *testing.T) {
 	reopened.QueryRow(`SELECT (SELECT COUNT(*) FROM sessions) + (SELECT COUNT(*) FROM admin_sessions)`).Scan(&sessions)
 	if sessions != 0 {
 		t.Errorf("restore kept %d sessions", sessions)
+	}
+	for _, table := range []string{"oidc_tokens", "oidc_auth_requests", "handoff_tokens", "otps"} {
+		var n int
+		if err := reopened.QueryRow(`SELECT COUNT(*) FROM ` + table).Scan(&n); err != nil || n != 0 {
+			t.Errorf("restore kept %d rows in %s, %v", n, table, err)
+		}
 	}
 	leftovers, _ := filepath.Glob(path + ".restore*")
 	if len(leftovers) != 0 {

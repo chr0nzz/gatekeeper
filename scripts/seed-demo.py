@@ -32,7 +32,7 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
     admin_session = str(uuid.uuid4())
     conn.execute(
         "INSERT INTO admin_sessions (id,admin_id,created_at,expires_at) VALUES (?,?,?,?)",
-        (admin_session, admin_id, now, now + 8 * 3600),
+        (hashlib.sha256(admin_session.encode()).hexdigest(), admin_id, now, now + 8 * 3600),
     )
 
     people = [

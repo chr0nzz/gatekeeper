@@ -14,6 +14,7 @@
       <button type="button" class="way" data-mode="password">Password</button>
     </div>
     <form method="POST" action="{{$.AdminBase}}/login" id="login-form" hidden>
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label class="field"><span class="field-label">Email</span><input class="input" type="email" name="email" value="{{.Email}}" required autocomplete="username"></label>
       <label class="field"><span class="field-label">Password</span><input class="input" type="password" name="password" required autocomplete="current-password"></label>
       <button type="submit" class="btn btn-primary">Sign in</button>

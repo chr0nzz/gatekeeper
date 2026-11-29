@@ -15,7 +15,7 @@
     </form>
     {{end}}
     <a href="/" class="btn btn-ghost">Go to your apps</a>
-    <form method="POST" action="/logout" class="gate-foot"><button type="submit" class="link">Sign in as someone else</button></form>
+    <form method="POST" action="/logout" class="gate-foot"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="link">Sign in as someone else</button></form>
   </main>
 </div>
 <script src="/static/js/theme.js"></script>

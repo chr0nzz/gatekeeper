@@ -36,6 +36,7 @@ type dialHour struct {
 	Rows   []dayEntry
 	More   int
 	In     int
+	Opens  int
 	Out    int
 }
 
@@ -54,6 +55,7 @@ type dayEntry struct {
 	Method  string
 	At      time.Time
 	Refused bool
+	Opened  bool
 }
 
 func dialPerimeter() float64 {
@@ -84,13 +86,16 @@ func dialPoint(distance, out float64) (x, y float64) {
 }
 
 func buildDial(entries []dayEntry, alarmHour int) []dialHour {
-	var in, refused [24]int
+	var in, opens, refused [24]int
 	var rows [24][]dayEntry
 	for _, e := range slices.Backward(entries) {
 		rows[e.At.Hour()] = append(rows[e.At.Hour()], e)
-		if e.Refused {
+		switch {
+		case e.Refused:
 			refused[e.At.Hour()]++
-		} else {
+		case e.Opened:
+			opens[e.At.Hour()]++
+		default:
 			in[e.At.Hour()]++
 		}
 	}
@@ -105,12 +110,16 @@ func buildDial(entries []dayEntry, alarmHour int) []dialHour {
 			Rows:   rows[i][:min(dialRows, len(rows[i]))],
 			More:   max(0, len(rows[i])-dialRows),
 			In:     in[i],
+			Opens:  opens[i],
 			Out:    refused[i],
+		}
+		if opens[i] > 0 {
+			h.Title += fmt.Sprintf(", %d opened", opens[i])
 		}
 		switch {
 		case i == alarmHour:
 			h.Class = "bad"
-		case in[i] > 0:
+		case in[i]+opens[i] > 0:
 			h.Class = "on"
 		case refused[i] > 0:
 			h.Class = "bad"
@@ -145,6 +154,10 @@ func signInPhrase(event, detail, actor string) string {
 	switch event {
 	case audit.EventLoginPasskey:
 		return "with a passkey"
+	case audit.EventAdminLogin:
+		return "to the admin panel"
+	case audit.EventAdminLoginPasskey:
+		return "to the admin panel with a passkey"
 	case "login.qr":
 		return "by phone"
 	case "login.social":
@@ -179,7 +192,7 @@ func (h *Handlers) dayEntries(ctx context.Context, start, end time.Time, apps []
 		`SELECT a.event, COALESCE(u.id,''), COALESCE(NULLIF(u.display_name,''), u.email, NULLIF(au.display_name,''), au.email, ''), COALESCE(a.actor_id,''), COALESCE(a.detail,''), a.created_at
 		 FROM audit_log a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN admin_users au ON au.id=a.user_id
 		 WHERE a.created_at>=? AND a.created_at<?
-		   AND a.event IN ('login.success','login.passkey','login.social','login.qr','login.failure','otp.failed','totp.failed','forwardauth.denied','admin.login_failed')
+		   AND a.event IN ('login.success','login.passkey','login.social','login.qr','admin.login','admin.login.passkey','login.failure','otp.failed','totp.failed','forwardauth.denied','admin.login_failed')
 		 ORDER BY a.created_at`, start.Unix(), end.Unix())
 	if err != nil {
 		return nil, err
@@ -209,7 +222,53 @@ func (h *Handlers) dayEntries(ctx context.Context, start, end time.Time, apps []
 		}
 		out = append(out, e)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return h.addOpens(ctx, out, start, end, apps)
+}
+
+// addOpens adds the forward-auth apps people opened without signing in again, once for each hour.
+func (h *Handlers) addOpens(ctx context.Context, entries []dayEntry, start, end time.Time, apps []queries.App) ([]dayEntry, error) {
+	type visit struct {
+		user, app string
+		hour      int
+	}
+	seen := map[visit]bool{}
+	for _, e := range entries {
+		if !e.Refused {
+			seen[visit{e.UserID, e.App, e.At.Hour()}] = true
+		}
+	}
+	byKey := map[string]*queries.App{}
+	for i := range apps {
+		byKey[apps[i].Key] = &apps[i]
+	}
+	rows, err := h.db.QueryContext(ctx,
+		`SELECT u.id, COALESCE(NULLIF(u.display_name,''), u.email), o.app_key, o.at FROM app_opens o JOIN users u ON u.id=o.user_id
+		 WHERE o.at>=? AND o.at<? ORDER BY o.at DESC`, start.Unix(), end.Unix())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, name, key string
+		var at int64
+		if err := rows.Scan(&id, &name, &key, &at); err != nil {
+			return nil, err
+		}
+		app := byKey[key]
+		if app == nil {
+			continue
+		}
+		e := dayEntry{UserID: id, Name: firstName(name), App: app.Name, Icon: app, Method: "already signed in", At: time.Unix(at, 0), Opened: true}
+		if v := (visit{id, app.Name, e.At.Hour()}); !seen[v] {
+			seen[v] = true
+			entries = append(entries, e)
+		}
+	}
+	sort.SliceStable(entries, func(i, j int) bool { return entries[i].At.Before(entries[j].At) })
+	return entries, rows.Err()
 }
 
 func joinNames(names []string) string {
@@ -310,23 +369,32 @@ func (h *Handlers) GetDashboard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in, refused int
+	openedApps := map[string]bool{}
 	var last, lastRefused *dayEntry
 	for i := range entries {
 		if entries[i].Refused {
 			refused++
 			lastRefused = &entries[i]
+			continue
+		}
+		last = &entries[i]
+		if entries[i].Opened {
+			openedApps[entries[i].App] = true
 		} else {
 			in++
-			last = &entries[i]
 		}
+	}
+	inText := plural(in, "sign-in")
+	if in == 0 && len(openedApps) > 0 {
+		inText = plural(len(openedApps), "app") + " opened"
 	}
 	data := map[string]interface{}{
 		"DayLabel":    day.Format("Monday 2 January"),
 		"IsToday":     isToday,
 		"PrevDay":     day.AddDate(0, 0, -1).Format(dayFormat),
 		"NextDay":     day.AddDate(0, 0, 1).Format(dayFormat),
-		"In":          in,
-		"InText":      plural(in, "sign-in"),
+		"Quiet":       in == 0 && len(openedApps) == 0 && refused == 0,
+		"InText":      inText,
 		"Refused":     refused,
 		"Last":        last,
 		"LastRefused": lastRefused,

@@ -44,7 +44,7 @@
       <div class="slot-box {{if .HasPassword}}on{{end}}"><b>Password</b><span>{{if .HasPassword}}Set{{else}}Not set{{end}}</span></div>
       <div class="slot-box {{if .Passkeys}}on{{end}}"><b>Passkeys</b><span>{{if .Passkeys}}{{len .Passkeys}} added{{else}}None{{end}}</span></div>
       <div class="slot-box {{if .User.TOTPEnabled}}on{{end}}"><b>Authenticator</b><span>{{if .User.TOTPEnabled}}{{.RecoveryCodes}} recovery codes left{{else}}Off{{end}}</span></div>
-      <div class="slot-box {{if .User.PasswordlessEnabled}}on{{end}}"><b>Email code</b><span>{{if .User.PasswordlessEnabled}}Enough on its own{{else if .User.TOTPEnabled}}Not used{{else}}After the password{{end}}</span></div>
+      <div class="slot-box {{if .User.PasswordlessEnabled}}on{{end}}"><b>Email code</b><span>{{if and .User.PasswordlessEnabled .User.TOTPEnabled}}With the authenticator{{else if .User.PasswordlessEnabled}}Enough on its own{{else if .User.TOTPEnabled}}Not used{{else}}After the password{{end}}</span></div>
     </div>
     {{if or .Passkeys .User.TOTPEnabled}}
     <div class="todo">

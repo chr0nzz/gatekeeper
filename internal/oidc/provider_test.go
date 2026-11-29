@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/chr0nzz/gatekeeper/internal/db"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
@@ -37,10 +38,13 @@ func seedUserAndToken(t *testing.T, conn *sql.DB, verified int, scopes interface
 		b, _ := json.Marshal(v)
 		scopeRaw = string(b)
 	}
+	if _, err := conn.Exec(`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, created_at) VALUES ('c1','client1','x','[]','App',0)`); err != nil {
+		t.Fatalf("insert client: %v", err)
+	}
 	_, err = conn.Exec(
 		`INSERT INTO oidc_tokens (id, auth_request_id, client_id, user_id, access_token, scopes, created_at, access_expires)
-		 VALUES ('tok1','ar1','client1','u1','at-value',?,?,?)`,
-		scopeRaw, now.Unix(), now.Add(time.Hour).Unix(),
+		 VALUES ('tok1','ar1','client1','u1',?,?,?,?)`,
+		auth.HashToken("at-value"), scopeRaw, now.Unix(), now.Add(time.Hour).Unix(),
 	)
 	if err != nil {
 		t.Fatalf("insert token: %v", err)
@@ -51,7 +55,7 @@ func seedUserAndToken(t *testing.T, conn *sql.DB, verified int, scopes interface
 func TestUserinfoReturnsClaimsWhenScopesUnknown(t *testing.T) {
 	conn := oidcTestDB(t)
 	tokenID := seedUserAndToken(t, conn, 1, nil)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 	var info oidc.UserInfo
 	if err := s.SetUserinfoFromToken(context.Background(), &info, tokenID, "u1", ""); err != nil {
@@ -71,7 +75,7 @@ func TestUserinfoReturnsClaimsWhenScopesUnknown(t *testing.T) {
 func TestUserinfoHonoursRecordedScopes(t *testing.T) {
 	conn := oidcTestDB(t)
 	tokenID := seedUserAndToken(t, conn, 1, []string{"openid", "email", "profile"})
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 	var info oidc.UserInfo
 	if err := s.SetUserinfoFromToken(context.Background(), &info, tokenID, "u1", ""); err != nil {
@@ -85,7 +89,7 @@ func TestUserinfoHonoursRecordedScopes(t *testing.T) {
 func TestUserinfoOmitsEmailWithoutEmailScope(t *testing.T) {
 	conn := oidcTestDB(t)
 	tokenID := seedUserAndToken(t, conn, 1, []string{"openid"})
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 	var info oidc.UserInfo
 	if err := s.SetUserinfoFromToken(context.Background(), &info, tokenID, "u1", ""); err != nil {
@@ -103,7 +107,7 @@ func TestEmailVerifiedReflectsStoredState(t *testing.T) {
 	for _, verified := range []int{0, 1} {
 		conn := oidcTestDB(t)
 		tokenID := seedUserAndToken(t, conn, verified, nil)
-		s := NewStorage(conn, "https://auth.example.com")
+		s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 		var info oidc.UserInfo
 		if err := s.SetUserinfoFromToken(context.Background(), &info, tokenID, "u1", ""); err != nil {
@@ -123,7 +127,7 @@ func TestIsRegisteredRedirect(t *testing.T) {
 		`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, created_at) VALUES ('c1','client1','secret',?,'App',?)`,
 		string(uris), time.Now().Unix(),
 	)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 	for _, ok := range []string{"https://app.example.com/callback", "https://app.example.com/logged-out"} {
 		if !s.IsRegisteredRedirect(ctx, ok) {
@@ -169,7 +173,7 @@ func activeKeyID(t *testing.T, conn *sql.DB) string {
 func TestSigningKeyStatusReportsSchedule(t *testing.T) {
 	ctx := context.Background()
 	conn := oidcTestDB(t)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	if err := s.EnsureSigningKey(ctx); err != nil {
 		t.Fatalf("ensure key: %v", err)
 	}
@@ -192,7 +196,7 @@ func TestSigningKeyStatusReportsSchedule(t *testing.T) {
 func TestSigningKeyNotRotatedBeforeDue(t *testing.T) {
 	ctx := context.Background()
 	conn := oidcTestDB(t)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	s.EnsureSigningKey(ctx)
 	before := activeKeyID(t, conn)
 
@@ -211,7 +215,7 @@ func TestSigningKeyNotRotatedBeforeDue(t *testing.T) {
 func TestSigningKeyRotatesWhenDue(t *testing.T) {
 	ctx := context.Background()
 	conn := oidcTestDB(t)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	s.EnsureSigningKey(ctx)
 	old := activeKeyID(t, conn)
 
@@ -262,7 +266,7 @@ func TestSigningKeyRotatesWhenDue(t *testing.T) {
 func TestRetiredSigningKeysArePrunedAfterGrace(t *testing.T) {
 	ctx := context.Background()
 	conn := oidcTestDB(t)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	s.EnsureSigningKey(ctx)
 	old := activeKeyID(t, conn)
 
@@ -292,7 +296,7 @@ func TestRetiredSigningKeysArePrunedAfterGrace(t *testing.T) {
 func TestRepeatedRotationKeepsExactlyOneActiveKey(t *testing.T) {
 	ctx := context.Background()
 	conn := oidcTestDB(t)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	s.EnsureSigningKey(ctx)
 
 	for i := 0; i < 3; i++ {

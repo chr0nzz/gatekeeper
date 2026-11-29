@@ -35,6 +35,8 @@ Point `address` **directly at the GateKeeper container** on its public port (`82
 
 The reason: a ForwardAuth request routed back through the `auth.example.com` router gets its `X-Forwarded-Host` header rewritten to `auth.example.com`. GateKeeper then builds the post-login redirect back to itself, and people land on their home page instead of the app they were trying to reach. Hitting the container directly preserves the real app host. GateKeeper still reads `X-Forwarded-Proto: https` (set by Traefik) to build correct `https://` redirects, so a plain `http://` address to the container is fine on a private network.
 
+Keep `/auth/verify` off the public internet: add `` && !Path(`/auth/verify`) `` to the rule of your `auth.example.com` router.
+
 Traefik hot-reloads the dynamic config directory, so no restart is needed after adding this file.
 
 ## Step 2 - apply it to a service
@@ -69,7 +71,7 @@ When authentication succeeds, GateKeeper sets headers that Traefik forwards to y
 
 - `X-Auth-User` - the user's internal UUID
 - `X-Auth-Email` - the user's email address
-- `X-Auth-Groups` - comma-separated list of group names the user belongs to (omitted if the user has no groups)
+- `X-Auth-Groups` - comma-separated list of group names the user belongs to (empty when the user has no groups)
 
 Your app can read these to identify who is logged in and what roles they have, without any SDK or API call.
 
@@ -112,12 +114,10 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 ## Logout
 
-Add a logout link in your app that posts to GateKeeper's logout endpoint:
+Add a link in your app:
 
 ```html
-<form method="POST" action="https://auth.example.com/logout">
-  <button type="submit">Sign out</button>
-</form>
+<a href="https://auth.example.com/end_session">Sign out</a>
 ```
 
 ## Protecting GateKeeper itself

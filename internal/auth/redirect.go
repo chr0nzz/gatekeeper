@@ -65,7 +65,7 @@ func normalizeEntry(entry string) string {
 
 // Allowed reports whether target is a permitted redirect destination.
 func (p *RedirectPolicy) Allowed(target string) bool {
-	if target == "" {
+	if target == "" || hasUnsafeChar(target) {
 		return false
 	}
 	if isRelativePath(target) {
@@ -130,13 +130,15 @@ func matchesSuffix(host, suffix string) bool {
 }
 
 func isRelativePath(target string) bool {
-	if !strings.HasPrefix(target, "/") {
+	if !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") {
 		return false
 	}
-	if strings.HasPrefix(target, "//") || strings.HasPrefix(target, "/\\") {
-		return false
-	}
-	return true
+	u, err := url.Parse(target)
+	return err == nil && u.Scheme == "" && u.Host == ""
+}
+
+func hasUnsafeChar(target string) bool {
+	return strings.ContainsFunc(target, func(r rune) bool { return r < 0x20 || r == 0x7f || r == '\\' })
 }
 
 func hostOf(raw string) string {

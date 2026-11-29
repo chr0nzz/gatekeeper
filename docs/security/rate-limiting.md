@@ -20,9 +20,25 @@ The limit is enforced before any database lookup, so it also slows credential-st
 
 The window is in-memory and resets when the server restarts. There is no persistent block - the window is rolling.
 
+The address of the visitor comes from your proxy. Set [`TRUSTED_PROXIES`](/reference/env-vars) to choose which proxies may give it.
+
+## Code requests and sign-up - IP-based limit
+
+| Limit | Window | Action on breach |
+|---|---|---|
+| 20 requests for a code without a password, or new accounts | 15 minutes | Error returned; password sign-in still works |
+
+Codes that are used to sign in do not count.
+
+## Admin login - IP-based limit
+
+| Limit | Window | Action on breach |
+|---|---|---|
+| 10 failed attempts | 15 minutes | All further attempts from that IP return an error until the window resets |
+
 ## OTP - issuance limit
 
-To prevent OTP spam and mail server abuse, each user can request at most 3 new OTP codes within a 10-minute window.
+To prevent OTP spam and mail server abuse, each user can request at most 3 new OTP codes within a 10-minute window. Codes after a password and codes for signing in without one are counted apart.
 
 | Limit | Window | Action on breach |
 |---|---|---|
@@ -30,7 +46,7 @@ To prevent OTP spam and mail server abuse, each user can request at most 3 new O
 
 ## OTP and TOTP - verification lockout
 
-After too many wrong codes are submitted, the account is temporarily locked.
+After too many wrong codes are submitted, that way of signing in is temporarily locked. Wrong codes after a password and wrong codes for signing in without one are counted apart.
 
 | Limit | Window | Lockout duration |
 |---|---|---|
@@ -56,4 +72,3 @@ When the limit is hit, the endpoint still responds as if an email was sent - it 
 
 - Password change (already requires the current password, TOTP if enrolled, and an active session)
 - Passkey registration (requires an active session)
-- Admin login (protected by the same argon2id hashing cost; consider deploying admin behind an IP allowlist)

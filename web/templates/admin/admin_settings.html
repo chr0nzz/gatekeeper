@@ -13,8 +13,7 @@
   </section>
   <section class="stage tiles">
     {{range .Tiles}}
-    {{if .URL}}<a class="slot-box tile {{.State}}" href="{{$.AdminBase}}{{.URL}}"><b>{{.Name}}</b><span>{{.Text}}</span></a>
-    {{else}}<button type="button" class="slot-box tile {{.State}}" data-open-update-modal="1"><b>{{.Name}}</b><span>{{.Text}}</span></button>{{end}}
+    <a class="slot-box tile {{.State}}" href="{{$.AdminBase}}{{.URL}}"><b>{{.Name}}</b><span>{{.Text}}</span></a>
     {{end}}
   </section>
 </div>

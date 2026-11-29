@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/chr0nzz/gatekeeper/internal/db/queries"
 )
 
@@ -26,7 +27,11 @@ func admSetClientSecret(t *testing.T, a *adminHarness, clientID string) string {
 	if err := a.db.QueryRow(`SELECT client_secret FROM oidc_clients WHERE client_id=?`, clientID).Scan(&v); err != nil {
 		t.Fatalf("read client secret %s: %v", clientID, err)
 	}
-	return v
+	plain, err := auth.Unseal(v, []byte(adminTestSecret))
+	if err != nil || (v != "" && !auth.IsSealed(v)) {
+		t.Fatalf("stored secret %q is not encrypted: %v", v, err)
+	}
+	return plain
 }
 
 func admSetIDFromLocation(t *testing.T, location, prefix string) string {

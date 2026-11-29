@@ -452,7 +452,7 @@ func TestClaimStoreIsScopedToItsClient(t *testing.T) {
 
 func TestWebhookStoreLifecycle(t *testing.T) {
 	ctx := context.Background()
-	store := NewWebhookStore(queriesTestDB(t))
+	store := NewWebhookStore(queriesTestDB(t), []byte("0123456789abcdef0123456789abcdef"))
 
 	if err := store.CreateWebhook(ctx, Webhook{Name: "ops", Type: "slack", URL: "https://hooks.example.com/a", Events: "all"}); err != nil {
 		t.Fatalf("create: %v", err)
@@ -510,7 +510,7 @@ func TestWebhookStoreLifecycle(t *testing.T) {
 
 func TestWebhookDispatchRespectsSubscriptionAndEnabledFlag(t *testing.T) {
 	ctx := context.Background()
-	store := NewWebhookStore(queriesTestDB(t))
+	store := NewWebhookStore(queriesTestDB(t), []byte("0123456789abcdef0123456789abcdef"))
 
 	store.CreateWebhook(ctx, Webhook{Name: "everything", Type: "generic", Events: "all"})
 	store.CreateWebhook(ctx, Webhook{Name: "logins", Type: "generic", Events: "user.login, user.deleted"})
@@ -552,7 +552,7 @@ func TestWebhookDispatchRespectsSubscriptionAndEnabledFlag(t *testing.T) {
 
 func TestWebhookNotificationLogAndUnreadCount(t *testing.T) {
 	ctx := context.Background()
-	store := NewWebhookStore(queriesTestDB(t))
+	store := NewWebhookStore(queriesTestDB(t), []byte("0123456789abcdef0123456789abcdef"))
 
 	since := time.Now().Unix() - 1
 	for _, status := range []string{"ok", "error", "ok"} {

@@ -15,7 +15,7 @@ Open **Add**, then **Invite**.
 
 Copy the link when it appears. GateKeeper only keeps a hash (a one-way fingerprint) of it and cannot show it again.
 
-They open the link, choose a password that follows your [password rules](/security/password-policy), and are signed in. Invites work even when [sign-up](/admin/registration) is closed.
+They open the link, choose a password that follows your [password rules](/security/password-policy), and are signed in. If the invite has no email, they first enter a code sent to the address they chose. Invites work even when [sign-up](/admin/registration) is closed.
 
 ## Delete an invite
 

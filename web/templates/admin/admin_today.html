@@ -26,9 +26,9 @@
     </div>
     <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/integrations">Setup guides</a></div>
     {{else}}
-    {{if and (eq .In 0) (eq .Refused 0)}}<h1>All quiet.<br><span>{{if .IsToday}}Nobody yet today.{{else}}Nobody came in.{{end}}</span></h1>
+    {{if .Quiet}}<h1>All quiet.<br><span>{{if .IsToday}}Nobody yet today.{{else}}Nobody came in.{{end}}</span></h1>
     {{else}}<h1>{{.InText}}.<br><span>{{if eq .Refused 0}}Nobody turned away.{{else}}{{.Refused}} turned away.{{end}}</span></h1>{{end}}
-    <p class="lede">Each dash is an hour. It lights up when someone signs in. Point at one, or tap it, to see who.</p>
+    <p class="lede">Each dash is an hour. It lights up when someone signs in or opens an app. Point at one, or tap it, to see who.</p>
     {{if .IsToday}}
     {{if .Todo}}
     <div class="todo">
@@ -61,7 +61,7 @@
     </svg>
     {{range $i, $h := .Dial}}<div class="hour" data-info="{{$i}}" hidden>
       <b>{{.Label}}</b>
-      <span class="dim">{{if .Rows}}{{if .In}}{{.In}} {{if eq .In 1}}sign-in{{else}}sign-ins{{end}}{{end}}{{if and .In .Out}}, {{end}}{{if .Out}}<span class="bad">{{.Out}} refused</span>{{end}}{{else if .Later}}Not yet{{else}}Nobody{{end}}</span>
+      <span class="dim">{{if .Rows}}{{if .In}}{{.In}} {{if eq .In 1}}sign-in{{else}}sign-ins{{end}}{{end}}{{if and .In .Opens}}, {{end}}{{if .Opens}}{{.Opens}} opened{{end}}{{if and .Out (or .In .Opens)}}, {{end}}{{if .Out}}<span class="bad">{{.Out}} refused</span>{{end}}{{else if .Later}}Not yet{{else}}Nobody{{end}}</span>
       {{range .Rows}}{{if .UserID}}<a class="hour-row" href="{{$.AdminBase}}/users/{{.UserID}}">{{else}}<div class="hour-row">{{end}}{{if .Icon}}{{template "app-icon" .Icon}}{{else}}<span class="app-tile hour-lock" aria-hidden="true"></span>{{end}}<span><b {{if .Refused}}class="bad"{{end}}>{{.Name}}</b><small>{{if .Refused}}refused{{if .App}} at {{.App}}{{end}}{{else}}{{.App}}{{if and .App (eq .Method "already signed in")}},{{end}} {{.Method}}{{end}}</small></span><time>{{.At.Format "15:04"}}</time>{{if .UserID}}</a>{{else}}</div>{{end}}{{end}}
       {{if .More}}<span class="dim">and {{.More}} more</span>{{end}}
     </div>{{end}}

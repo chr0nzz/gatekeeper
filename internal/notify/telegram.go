@@ -1,6 +1,9 @@
 package notify
 
-import "fmt"
+import (
+	"fmt"
+	"html"
+)
 
 func sendTelegram(token, chatID, msg string) error {
 	if token == "" || chatID == "" {
@@ -9,7 +12,7 @@ func sendTelegram(token, chatID, msg string) error {
 	url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", token)
 	payload := map[string]interface{}{
 		"chat_id":    chatID,
-		"text":       msg,
+		"text":       html.EscapeString(msg),
 		"parse_mode": "HTML",
 	}
 	return postJSON(client(false), url, payload)

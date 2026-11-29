@@ -7,16 +7,76 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/chr0nzz/gatekeeper/internal/httpguard"
 )
 
-var s3HTTP = &http.Client{Timeout: 10 * time.Minute}
+const maxBackupSize = 1 << 30
+
+var s3HTTP = httpguard.StorageClient(10 * time.Minute)
+
+var bucketName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+var s3Codes = []string{
+	"AccessDenied", "NoSuchBucket", "NoSuchKey", "InvalidAccessKeyId", "SignatureDoesNotMatch",
+	"RequestTimeTooSkewed", "PermanentRedirect", "AuthorizationHeaderMalformed",
+}
+
+func (c *s3Client) do(req *http.Request) (*http.Response, error) {
+	if err := checkEndpoint(c.endpoint); err != nil {
+		return nil, err
+	}
+	if !bucketName.MatchString(c.bucket) {
+		return nil, errors.New("the S3 bucket name can only have letters, numbers, dots, dashes and underscores")
+	}
+	if req.URL.Fragment != "" || (req.URL.RawQuery != "" && !strings.HasPrefix(req.URL.RawQuery, "list-type=2")) {
+		return nil, errors.New("the S3 prefix must not have ? or #")
+	}
+	resp, err := s3HTTP.Do(req)
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		err = urlErr.Err
+	}
+	return resp, err
+}
+
+func checkEndpoint(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return errors.New("the S3 endpoint must be an http or https address")
+	}
+	if u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.Contains(raw, "#") {
+		return errors.New("the S3 endpoint must not have a login, a query or a fragment")
+	}
+	return nil
+}
+
+func s3Error(action string, resp *http.Response) error {
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	for _, code := range s3Codes {
+		if bytes.Contains(body, []byte("<Code>"+code+"</Code>")) {
+			return fmt.Errorf("s3 %s: %d %s", action, resp.StatusCode, code)
+		}
+	}
+	return fmt.Errorf("s3 %s: %d", action, resp.StatusCode)
+}
+
+func readLimited(r io.Reader) ([]byte, error) {
+	body, err := io.ReadAll(io.LimitReader(r, maxBackupSize+1))
+	if err == nil && len(body) > maxBackupSize {
+		err = errors.New("s3: the file is too large")
+	}
+	return body, err
+}
 
 type s3Client struct {
 	endpoint  string
@@ -74,14 +134,13 @@ func (c *s3Client) Put(ctx context.Context, key string, body []byte) error {
 
 	c.sign(req, now, payloadHash)
 
-	resp, err := s3HTTP.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("s3 put %d: %s", resp.StatusCode, b)
+		return s3Error("put", resp)
 	}
 	return nil
 }
@@ -100,16 +159,15 @@ func (c *s3Client) Get(ctx context.Context, key string) ([]byte, error) {
 
 	c.sign(req, now, payloadHash)
 
-	resp, err := s3HTTP.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("s3 get %d: %s", resp.StatusCode, b)
+		return nil, s3Error("get", resp)
 	}
-	return io.ReadAll(resp.Body)
+	return readLimited(resp.Body)
 }
 
 func (c *s3Client) Delete(ctx context.Context, key string) error {
@@ -126,14 +184,13 @@ func (c *s3Client) Delete(ctx context.Context, key string) error {
 
 	c.sign(req, now, payloadHash)
 
-	resp, err := s3HTTP.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 && resp.StatusCode != 404 {
-		b, _ := io.ReadAll(resp.Body)
-		return fmt.Errorf("s3 delete %d: %s", resp.StatusCode, b)
+		return s3Error("delete", resp)
 	}
 	return nil
 }
@@ -166,14 +223,17 @@ func (c *s3Client) List(ctx context.Context, prefix string) ([]s3Object, error) 
 
 	c.sign(req, now, payloadHash)
 
-	resp, err := s3HTTP.Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("s3 list %d: %s", resp.StatusCode, body)
+		return nil, s3Error("list", resp)
+	}
+	body, err := readLimited(resp.Body)
+	if err != nil {
+		return nil, err
 	}
 	var result s3ListResult
 	if err := xml.Unmarshal(body, &result); err != nil {

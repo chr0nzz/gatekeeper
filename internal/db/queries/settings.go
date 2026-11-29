@@ -71,9 +71,11 @@ func (s *SettingsStore) Get(ctx context.Context, key, fallback string) string {
 func (s *SettingsStore) Set(ctx context.Context, key, value string) error {
 	stored := value
 	if s.cipher != nil && IsSecretKey(key) && value != "" {
-		if enc, err := s.cipher.EncryptSecret(value); err == nil {
-			stored = enc
+		enc, err := s.cipher.EncryptSecret(value)
+		if err != nil {
+			return err
 		}
+		stored = enc
 	}
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,

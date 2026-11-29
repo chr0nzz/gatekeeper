@@ -28,7 +28,7 @@ func ntfOpenDB(t *testing.T) *sql.DB {
 func ntfNewService(t *testing.T) (*Service, *sql.DB, *queries.WebhookStore) {
 	t.Helper()
 	database := ntfOpenDB(t)
-	store := queries.NewWebhookStore(database)
+	store := queries.NewWebhookStore(database, []byte("0123456789abcdef0123456789abcdef"))
 	return New(database, store, nil), database, store
 }
 
@@ -243,7 +243,7 @@ func TestEventSubscriptionRequiresAnExactMatch(t *testing.T) {
 func TestFailedDeliveryIsRecordedWithContext(t *testing.T) {
 	svc, database, _ := ntfNewService(t)
 	id := ntfAddWebhook(t, database, queries.Webhook{Name: "broken", Type: "generic", Enabled: true, URL: "http://127.0.0.1:9/hook"})
-	wh, err := queries.NewWebhookStore(database).GetWebhook(context.Background(), id)
+	wh, err := queries.NewWebhookStore(database, []byte("0123456789abcdef0123456789abcdef")).GetWebhook(context.Background(), id)
 	if err != nil || wh == nil {
 		t.Fatalf("get webhook: %v", err)
 	}

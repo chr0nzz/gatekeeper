@@ -21,14 +21,14 @@ func socialUser(t *testing.T) (*uiHarness, string, func() string) {
 	u.set(t, "social_google_client_id", "c")
 	u.set(t, "social_google_client_secret", "s")
 	return u, id, func() string {
-		return location(u.get("/auth/social/google/callback?state=s&code=c", &http.Cookie{Name: "gk_oauth_state", Value: "s"}))
+		return location(u.get("/auth/social/google/callback?state=s&code=c", &http.Cookie{Name: "__Host-gk_oauth_state", Value: "s"}))
 	}
 }
 
 func TestSocialSignInAsksForTheAuthenticator(t *testing.T) {
 	u, id, _ := socialUser(t)
 	secret := uiAcctEnrollTOTP(t, u, id)
-	rec := u.get("/auth/social/google/callback?state=s&code=c", &http.Cookie{Name: "gk_oauth_state", Value: "s"})
+	rec := u.get("/auth/social/google/callback?state=s&code=c", &http.Cookie{Name: "__Host-gk_oauth_state", Value: "s"})
 	if location(rec) != "/login/totp" {
 		t.Fatalf("social sign-in went to %q, want /login/totp", location(rec))
 	}

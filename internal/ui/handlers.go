@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"strings"
 	"sync"
@@ -22,6 +23,7 @@ import (
 	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/chr0nzz/gatekeeper/internal/auth/social"
 	"github.com/chr0nzz/gatekeeper/internal/db/queries"
+	"github.com/chr0nzz/gatekeeper/internal/httpguard"
 	"github.com/chr0nzz/gatekeeper/internal/mailer"
 	gkmiddleware "github.com/chr0nzz/gatekeeper/internal/middleware"
 	oidcstore "github.com/chr0nzz/gatekeeper/internal/oidc"
@@ -91,6 +93,14 @@ func (l *loginLimiter) record(ip string) {
 	e.fails++
 }
 
+func (l *loginLimiter) release(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if e, ok := l.entries[ip]; ok && e.fails > 0 {
+		e.fails--
+	}
+}
+
 // Handlers holds all user-facing handler dependencies.
 type Handlers struct {
 	db             *sql.DB
@@ -113,6 +123,7 @@ type Handlers struct {
 	handoff        *auth.HandoffStore
 	redirects      *auth.RedirectPolicy
 	limiter        *loginLimiter
+	codeLimiter    *loginLimiter
 	apps           *queries.AppStore
 	baseURL        string
 	issuer         string
@@ -150,7 +161,7 @@ func New(
 		auditLog: auditLog, renderer: renderer, oidcStorage: oidcStorage,
 		policies: policies, invites: invites, socialAccounts: socialAccounts,
 		qrTokens: qrTokens, handoff: handoff, redirects: redirects,
-		limiter: newLoginLimiter(),
+		limiter: newLoginLimiter(), codeLimiter: newLoginLimiter(),
 		apps:    queries.NewAppStore(db),
 		baseURL: baseURL, issuer: issuer,
 		secretKey: secretKey, cookieDomain: cookieDomain,
@@ -211,7 +222,7 @@ func (h *Handlers) nextStep(ctx context.Context, data *auth.SessionData) string 
 		return step
 	}
 	user, err := h.users.GetByID(ctx, data.UserID)
-	if err != nil || user == nil {
+	if err != nil || user == nil || user.Disabled {
 		return "/login"
 	}
 	if user.ForcePasswordChange {
@@ -393,6 +404,7 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 
 	user, err := h.users.GetByEmail(r.Context(), email)
 	if err != nil || user == nil {
+		auth.VerifyNoPassword(password)
 		h.limiter.record(ip)
 		h.auditLog.Log(r.Context(), audit.EventLoginFailure, "", "", r.RemoteAddr, "unknown email: "+orBlank(email))
 		loginErr("Invalid credentials")
@@ -412,6 +424,12 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if (password == "" || loginMode == "passwordless") && user.PasswordlessEnabled {
+		if !h.codeLimiter.allow(ip) {
+			h.auditLog.Log(r.Context(), audit.EventLoginFailure, user.ID, "", r.RemoteAddr, "rate limited: "+email)
+			loginErr("Too many login attempts. Please try again later.")
+			return
+		}
+		h.codeLimiter.record(ip)
 		if msg := h.handleOTPDispatch(w, r, user, redirectURI, oidcRequest, "passwordless"); msg != "" {
 			loginErr(msg)
 		}
@@ -454,8 +472,15 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func otpKind(method string) string {
+	if method == "passwordless" {
+		return auth.OTPAlone
+	}
+	return auth.OTPAfterPassword
+}
+
 func (h *Handlers) handleOTPDispatch(w http.ResponseWriter, r *http.Request, user *queries.User, redirectURI, oidcRequest, method string) string {
-	code, err := h.otps.Issue(r.Context(), user.ID)
+	code, err := h.otps.Issue(r.Context(), user.ID, otpKind(method))
 	if errors.Is(err, auth.ErrOTPLimit) {
 		return "Too many codes or wrong attempts. Try again in 10 minutes."
 	}
@@ -497,14 +522,31 @@ func (h *Handlers) PostOTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := strings.TrimSpace(r.FormValue("code"))
-	if err := h.otps.Verify(r.Context(), data.UserID, code); err != nil {
+	if err := h.otps.Verify(r.Context(), data.UserID, otpKind(data.LoginMethod), code); err != nil {
 		h.auditLog.Log(r.Context(), audit.EventOTPFailed, data.UserID, "", r.RemoteAddr, "wrong email code")
 		h.renderCSRF(w, r, "otp.html", map[string]interface{}{"Error": err.Error()})
 		return
 	}
 
+	if otpKind(data.LoginMethod) == auth.OTPAlone {
+		h.codeLimiter.release(remoteIP(r))
+	}
 	h.users.MarkEmailVerified(r.Context(), data.UserID)
 	h.auditLog.Log(r.Context(), audit.EventOTPVerified, data.UserID, "", r.RemoteAddr, "")
+	enabled, err := h.totp.Enabled(r.Context(), data.UserID)
+	if err != nil {
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+	if enabled && !h.trustedDevices.IsTrusted(r, data.UserID) {
+		data.PendingOTP, data.PendingTOTP = false, true
+		if err := h.sessions.Update(r.Context(), sessID, *data); err != nil {
+			http.Error(w, "Internal error", http.StatusInternalServerError)
+			return
+		}
+		http.Redirect(w, r, "/login/totp", http.StatusFound)
+		return
+	}
 	if rememberDevice(r) {
 		h.trustedDevices.Trust(w, r, data.UserID)
 	}
@@ -639,28 +681,31 @@ func (h *Handlers) finishLogin(w http.ResponseWriter, r *http.Request, sessID st
 	}
 
 	if data.OIDCRequestID != "" && h.oidcStorage != nil {
-		req, reqErr := h.oidcStorage.AuthRequestByID(r.Context(), data.OIDCRequestID)
-		if reqErr == nil && req != nil {
-			var policyID string
-			h.db.QueryRowContext(r.Context(), `SELECT policy_id FROM oidc_clients WHERE client_id=?`, req.GetClientID()).Scan(&policyID)
-			if policyID != "" {
-				ok, _ := h.policies.IsUserInPolicyByID(r.Context(), policyID, data.UserID)
-				if !ok {
-					return "", req.GetClientID()
-				}
+		browser := oidcstore.Browser(r)
+		req, err := h.oidcStorage.AuthRequestByID(oidcstore.WithBrowser(r.Context(), browser), data.OIDCRequestID)
+		if err != nil {
+			slog.Warn("app sign-in not finished", "id", data.OIDCRequestID, "err", err)
+			return "/", ""
+		}
+		var policyID string
+		if err := h.db.QueryRowContext(r.Context(), `SELECT policy_id FROM oidc_clients WHERE client_id=?`, req.GetClientID()).Scan(&policyID); err != nil {
+			slog.Error("find app rule failed", "client_id", req.GetClientID(), "err", err)
+			return "", req.GetClientID()
+		}
+		if policyID != "" {
+			if ok, err := h.policies.IsUserInPolicyByID(r.Context(), policyID, data.UserID); err != nil || !ok {
+				return "", req.GetClientID()
 			}
 		}
-		if err := h.oidcStorage.AuthRequestDone(r.Context(), data.OIDCRequestID, data.UserID); err != nil {
-			slog.Error("oidc auth request done failed", "id", data.OIDCRequestID, "err", err)
-		} else {
-			if req != nil {
-				h.apps.Touch(r.Context(), data.UserID, "oidc:"+req.GetClientID())
-			}
-			return "/authorize/callback?id=" + url.QueryEscape(data.OIDCRequestID), ""
+		if err := h.oidcStorage.AuthRequestDone(r.Context(), data.OIDCRequestID, data.UserID, browser); err != nil {
+			slog.Warn("app sign-in not finished", "id", data.OIDCRequestID, "err", err)
+			return "/", ""
 		}
+		h.apps.Touch(r.Context(), data.UserID, "oidc:"+req.GetClientID())
+		return "/authorize/callback?id=" + url.QueryEscape(data.OIDCRequestID), ""
 	}
 
-	return h.redirectURL(r.Context(), data.UserID, data.RedirectURI), ""
+	return h.redirectURL(r.Context(), data.UserID, sessID, data.RedirectURI), ""
 }
 
 func (h *Handlers) GetLoginDenied(w http.ResponseWriter, r *http.Request) {
@@ -717,7 +762,7 @@ func (h *Handlers) confirmSocialLink(w http.ResponseWriter, r *http.Request, use
 	h.auditLog.Log(r.Context(), "social.linked", userID, link.Provider, r.RemoteAddr, "confirmed")
 }
 
-func (h *Handlers) redirectURL(ctx context.Context, userID, target string) string {
+func (h *Handlers) redirectURL(ctx context.Context, userID, sessID, target string) string {
 	target = h.redirects.Sanitize(target)
 	cross := h.needsCrossDomain(target)
 	slog.Debug("login redirect", "cross_domain", cross, "cookie_domain", h.cookieDomain)
@@ -728,7 +773,7 @@ func (h *Handlers) redirectURL(ctx context.Context, userID, target string) strin
 	if err != nil {
 		return "/"
 	}
-	token, err := h.handoff.Create(ctx, userID, u.Host)
+	token, err := h.handoff.Create(ctx, userID, sessID, u.Host)
 	if err != nil {
 		slog.Error("handoff token create failed", "err", err)
 		return "/"
@@ -738,8 +783,8 @@ func (h *Handlers) redirectURL(ctx context.Context, userID, target string) strin
 		"&redirect=" + url.QueryEscape(u.RequestURI())
 }
 
-func (h *Handlers) redirect(w http.ResponseWriter, r *http.Request, userID, target string) {
-	http.Redirect(w, r, h.redirectURL(r.Context(), userID, target), http.StatusFound)
+func (h *Handlers) redirect(w http.ResponseWriter, r *http.Request, userID, sessID, target string) {
+	http.Redirect(w, r, h.redirectURL(r.Context(), userID, sessID, target), http.StatusFound)
 }
 
 func (h *Handlers) needsCrossDomain(target string) bool {
@@ -944,6 +989,10 @@ func (h *Handlers) PostResetPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) PostLogout(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
 	_, sessID, _ := h.sessions.Get(r)
 	if sessID != "" {
 		h.sessions.Destroy(w, r, sessID)
@@ -1019,7 +1068,7 @@ func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
 	}
 	hash := md5.Sum([]byte(strings.ToLower(strings.TrimSpace(user.Email))))
 	gravatarURL := fmt.Sprintf("https://www.gravatar.com/avatar/%x?s=160&d=404", hash)
-	resp, err := http.Get(gravatarURL) //nolint
+	resp, err := httpguard.Client(10 * time.Second).Get(gravatarURL)
 	if err != nil || resp.StatusCode != 200 {
 		http.Redirect(w, r, "/profile?avatar_err=not_found", http.StatusFound)
 		return
@@ -1033,6 +1082,10 @@ func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
 	mime := resp.Header.Get("Content-Type")
 	if idx := strings.Index(mime, ";"); idx > 0 {
 		mime = mime[:idx]
+	}
+	if !strings.HasPrefix(mime, "image/") || mime == "image/svg+xml" {
+		http.Redirect(w, r, "/profile?avatar_err=fetch_failed", http.StatusFound)
+		return
 	}
 	h.users.SetAvatar(r.Context(), sess.UserID, imgData, mime)
 	http.Redirect(w, r, "/profile?success=picture", http.StatusFound)
@@ -1124,7 +1177,7 @@ func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if redirectURI != "" {
-		h.redirect(w, r, user.ID, redirectURI)
+		h.redirect(w, r, user.ID, sessID, redirectURI)
 		return
 	}
 	http.Redirect(w, r, "/security?success=password", http.StatusSeeOther)
@@ -1191,6 +1244,7 @@ func (h *Handlers) PostTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 		h.renderTOTPEnroll(w, r, key, err.Error())
 		return
 	}
+	h.trustedDevices.RevokeAll(r.Context(), data.UserID)
 	h.auditLog.Log(r.Context(), audit.EventTOTPEnrolled, data.UserID, "", r.RemoteAddr, "")
 	h.renderCSRF(w, r, "totp_recovery_display.html", map[string]interface{}{"Codes": codes})
 }
@@ -1376,7 +1430,7 @@ func (h *Handlers) PostRevokeOtherSessions(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "invalid request", http.StatusForbidden)
 		return
 	}
-	h.sessions.RevokeUser(r.Context(), data.UserID, currentID)
+	h.revokeUserAccess(r.Context(), data.UserID, currentID)
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, data.UserID, "", r.RemoteAddr, "")
 	http.Redirect(w, r, "/devices", http.StatusFound)
 }
@@ -1460,8 +1514,8 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 		return d
 	}
 
-	if email == "" {
-		h.renderCSRF(w, r, "register.html", errData("Email is required."))
+	if addr, err := mail.ParseAddress(email); err != nil || addr.Address != email {
+		h.renderCSRF(w, r, "register.html", errData("Enter a valid email address."))
 		return
 	}
 	if !h.registrationDomainAllowed(r, email) {
@@ -1476,6 +1530,12 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 		h.renderCSRF(w, r, "register.html", errData("Passwords do not match."))
 		return
 	}
+	ip := remoteIP(r)
+	if !h.codeLimiter.allow(ip) {
+		h.renderCSRF(w, r, "register.html", errData("Too many attempts. Please try again later."))
+		return
+	}
+	h.codeLimiter.record(ip)
 	if existing, _ := h.users.GetByEmail(r.Context(), email); existing != nil {
 		h.auditLog.Log(r.Context(), "user.register_duplicate", existing.ID, "", r.RemoteAddr, email)
 		h.mailer.SendDuplicateRegistration(r.Context(), email)
@@ -1517,8 +1577,27 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.auditLog.Log(r.Context(), "user.registered", userID, "", r.RemoteAddr, email)
-	h.sessions.Create(w, r, auth.SessionData{UserID: userID})
-	http.Redirect(w, r, "/", http.StatusFound)
+	if invLockedEmail != "" {
+		data := auth.SessionData{UserID: userID}
+		sessID, err := h.sessions.Create(w, r, data)
+		if err != nil {
+			http.Error(w, "Internal error", http.StatusInternalServerError)
+			return
+		}
+		h.completeLogin(w, r, sessID, &data, "")
+		return
+	}
+	user, err := h.users.GetByID(r.Context(), userID)
+	if err != nil || user == nil {
+		http.Error(w, "Internal error", http.StatusInternalServerError)
+		return
+	}
+	if msg := h.handleOTPDispatch(w, r, user, "", "", "password"); msg != "" {
+		d := h.loginPage(r.Context(), "", "")
+		d["Error"] = "Your account is ready. " + msg
+		d["Email"] = email
+		h.renderCSRF(w, r, "login.html", d)
+	}
 }
 
 func (h *Handlers) registrationDomainAllowed(r *http.Request, email string) bool {
@@ -1600,9 +1679,28 @@ func socialErrMsg(code string) string {
 	}
 }
 
+const oauthCookiePrefix = "__Host-gk_oauth_"
+
+func setOAuthCookie(w http.ResponseWriter, name, value string) {
+	maxAge := 600
+	if value == "" {
+		maxAge = -1
+	}
+	http.SetCookie(w, &http.Cookie{Name: oauthCookiePrefix + name, Value: value, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: maxAge})
+}
+
+func takeOAuthCookie(w http.ResponseWriter, r *http.Request, name string) string {
+	c, err := r.Cookie(oauthCookiePrefix + name)
+	if err != nil {
+		return ""
+	}
+	setOAuthCookie(w, name, "")
+	value, _ := url.QueryUnescape(c.Value)
+	return value
+}
+
 func (h *Handlers) GetSocialBegin(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
-	isLink := r.URL.Query().Get("link") == "1"
 
 	clientID := h.settings.Get(r.Context(), "social_"+provider+"_client_id", "")
 	clientSecret := h.settings.Get(r.Context(), "social_"+provider+"_client_secret", "")
@@ -1616,27 +1714,23 @@ func (h *Handlers) GetSocialBegin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_state", Value: state, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
-	if isLink {
+	linkUser := ""
+	if r.URL.Query().Get("link") == "1" {
 		data, _, _ := h.sessions.Get(r)
 		if step := h.nextStep(r.Context(), data); step != "" {
 			http.Redirect(w, r, step, http.StatusFound)
 			return
 		}
-		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_link", Value: "1", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
-	} else {
-		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_link", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
+		linkUser = data.UserID
 	}
-	if oidcReq := r.URL.Query().Get("oidc_request"); oidcReq != "" {
-		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_oidc", Value: oidcReq, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
-	} else {
-		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_oidc", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
+	returnTo := ""
+	if target := h.redirects.Sanitize(r.URL.Query().Get("redirect_uri")); linkUser == "" && target != "/" {
+		returnTo = url.QueryEscape(target)
 	}
-	if target := h.redirects.Sanitize(r.URL.Query().Get("redirect_uri")); !isLink && target != "/" {
-		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_redirect", Value: url.QueryEscape(target), Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
-	} else {
-		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_redirect", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
-	}
+	setOAuthCookie(w, "state", state)
+	setOAuthCookie(w, "link", linkUser)
+	setOAuthCookie(w, "oidc", url.QueryEscape(r.URL.Query().Get("oidc_request")))
+	setOAuthCookie(w, "redirect", returnTo)
 
 	redirectURI := h.baseURL + "/auth/social/" + provider + "/callback"
 	authURL, err := social.AuthURL(provider, clientID, redirectURI, state)
@@ -1650,38 +1744,26 @@ func (h *Handlers) GetSocialBegin(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 	provider := chi.URLParam(r, "provider")
 
-	stateCookie, _ := r.Cookie("gk_oauth_state")
-	if stateCookie == nil || stateCookie.Value == "" || stateCookie.Value != r.URL.Query().Get("state") {
+	state := takeOAuthCookie(w, r, "state")
+	linkUser := takeOAuthCookie(w, r, "link")
+	oidcReq := takeOAuthCookie(w, r, "oidc")
+	returnTo := takeOAuthCookie(w, r, "redirect")
+	if state == "" || state != r.URL.Query().Get("state") {
 		http.Redirect(w, r, "/login?social_err=failed", http.StatusFound)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_state", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 
-	isLink := false
-	if c, _ := r.Cookie("gk_oauth_link"); c != nil && c.Value == "1" {
-		isLink = true
-	}
-	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_link", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
-
-	var sessData *auth.SessionData
-	if isLink {
-		sessData, _, _ = h.sessions.Get(r)
+	if linkUser != "" {
+		sessData, _, _ := h.sessions.Get(r)
 		if step := h.nextStep(r.Context(), sessData); step != "" {
 			http.Redirect(w, r, step, http.StatusFound)
 			return
 		}
+		if sessData.UserID != linkUser {
+			http.Redirect(w, r, "/devices?social_err=failed", http.StatusFound)
+			return
+		}
 	}
-
-	oidcReq := ""
-	if c, _ := r.Cookie("gk_oauth_oidc"); c != nil {
-		oidcReq = c.Value
-	}
-	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_oidc", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
-	returnTo := ""
-	if c, _ := r.Cookie("gk_oauth_redirect"); c != nil {
-		returnTo, _ = url.QueryUnescape(c.Value)
-	}
-	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_redirect", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 
 	clientID := h.settings.Get(r.Context(), "social_"+provider+"_client_id", "")
 	clientSecret := h.settings.Get(r.Context(), "social_"+provider+"_client_secret", "")
@@ -1699,20 +1781,16 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login?social_err=failed", http.StatusFound)
 		return
 	}
-	if profile.Email == "" {
-		http.Redirect(w, r, "/login?social_err=email_required", http.StatusFound)
-		return
-	}
 
-	if isLink {
+	if linkUser != "" {
 		existing, _ := h.socialAccounts.FindByProvider(r.Context(), provider, profile.ProviderID)
-		if existing != nil && existing.UserID != sessData.UserID {
+		if existing != nil && existing.UserID != linkUser {
 			http.Redirect(w, r, "/devices?social_err=already_linked", http.StatusFound)
 			return
 		}
 		if existing == nil {
-			h.socialAccounts.Create(r.Context(), sessData.UserID, provider, profile.ProviderID, profile.Email)
-			h.auditLog.Log(r.Context(), "social.linked", sessData.UserID, provider, r.RemoteAddr, "")
+			h.socialAccounts.Create(r.Context(), linkUser, provider, profile.ProviderID, profile.Email)
+			h.auditLog.Log(r.Context(), "social.linked", linkUser, provider, r.RemoteAddr, "")
 		}
 		http.Redirect(w, r, "/devices", http.StatusFound)
 		return
@@ -1722,6 +1800,9 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 	var userID string
 	if account != nil {
 		userID = account.UserID
+	} else if profile.Email == "" {
+		http.Redirect(w, r, "/login?social_err=email_required", http.StatusFound)
+		return
 	} else {
 		existing, _ := h.users.GetByEmail(r.Context(), strings.ToLower(profile.Email))
 		if existing != nil {
@@ -1741,7 +1822,7 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 			return
 		} else {
 			mode := h.settings.Get(r.Context(), "registration_mode", "disabled")
-			if mode == "disabled" || mode == "invite_only" {
+			if mode != "open" && mode != "approval" {
 				http.Redirect(w, r, "/login?social_err=no_account", http.StatusFound)
 				return
 			}

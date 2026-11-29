@@ -61,7 +61,7 @@ func newUIHarness(t *testing.T) *uiHarness {
 	}
 	smtpPort := new(int)
 	*smtpPort = startFakeSMTP(t)
-	oidcStorage := oidcstore.NewStorage(conn, "https://auth.example.com")
+	oidcStorage := oidcstore.NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	if err := oidcStorage.EnsureSigningKey(context.Background()); err != nil {
 		t.Fatalf("signing key: %v", err)
 	}
@@ -184,8 +184,15 @@ func (u *uiHarness) signIn(t *testing.T, userID string) *http.Cookie {
 	return nil
 }
 
+const testBrowserValue = "test-browser"
+
+func testBrowser(ctx context.Context) context.Context {
+	return oidcstore.WithBrowser(ctx, auth.HashToken(testBrowserValue))
+}
+
 func (u *uiHarness) get(path string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.AddCookie(&http.Cookie{Name: "__Host-gk_oidc", Value: testBrowserValue})
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}
@@ -204,7 +211,8 @@ func (u *uiHarness) postForm(path string, form url.Values, cookies ...*http.Cook
 	}
 	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.AddCookie(&http.Cookie{Name: "gk_csrf", Value: csrf})
+	req.AddCookie(&http.Cookie{Name: "__Host-gk_csrf", Value: csrf})
+	req.AddCookie(&http.Cookie{Name: "__Host-gk_oidc", Value: testBrowserValue})
 	for _, c := range cookies {
 		req.AddCookie(c)
 	}

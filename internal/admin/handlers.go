@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -243,7 +244,7 @@ func activePageFor(name string) string {
 		return "invites"
 	case "admin_audit.html":
 		return "audit"
-	case "admin_settings.html", "admin_setting.html":
+	case "admin_settings.html", "admin_setting.html", "admin_version.html":
 		return "settings"
 	case "admin_profile.html":
 		return "profile"
@@ -270,6 +271,16 @@ func (h *Handlers) checkCSRF(r *http.Request) bool {
 	return token != "" && r.FormValue("csrf_token") == token
 }
 
+func (h *Handlers) requireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if user, err := h.users.GetByID(r.Context(), chi.URLParam(r, "id")); err != nil || user == nil {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 // Mount registers all admin routes on the given router.
 func (h *Handlers) Mount(r chi.Router) {
 	r.Get("/setup", h.GetSetup)
@@ -290,33 +301,37 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/api/dashboard-stats", h.GetDashboardStats)
 		r.Get("/api/search", h.GetSearch)
 		r.Get("/api/version-check", h.GetVersionCheck)
+		r.Get("/version", h.GetVersion)
 		r.Get("/users", h.GetUsers)
 		r.Get("/users/new", h.GetNewUser)
 		r.Post("/users", h.PostCreateUser)
-		r.Get("/users/{id}", h.GetUser)
-		r.Post("/users/{id}/password", h.PostSetPassword)
-		r.Get("/users/{id}/name", h.getUserForm("user-name"))
-		r.Get("/users/{id}/groups", h.getUserForm("user-groups"))
-		r.Get("/users/{id}/password", h.getUserForm("user-password"))
-		r.Get("/users/{id}/make-admin", h.getUserForm("user-admin"))
-		r.Post("/users/{id}/reset-email", h.PostSendReset)
-		r.Post("/users/{id}/disable", h.PostDisableUser)
-		r.Post("/users/{id}/enable", h.PostEnableUser)
-		r.Post("/users/{id}/delete", h.PostDeleteUser)
-		r.Post("/users/{id}/revoke-sessions", h.PostRevokeSessions)
-		r.Post("/users/{id}/revoke-totp", h.PostRevokeTOTP)
-		r.Post("/users/{id}/passwordless", h.PostTogglePasswordless)
-		r.Post("/users/{id}/approve", h.PostApproveUser)
-		r.Post("/users/{id}/reject", h.PostRejectUser)
-		r.Post("/users/{id}/make-admin", h.PostMakeUserAdmin)
-		r.Post("/users/{id}/groups/{groupID}/add", h.PostAddUserToGroup)
-		r.Post("/users/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
-		r.Post("/users/{id}/ask-passkey", h.PostAskForPasskey)
-		r.Post("/users/{id}/name", h.PostUserName)
-		r.Post("/users/{id}/unlock", h.PostUserUnlock)
-		r.Post("/users/{id}/forget-devices", h.PostUserForgetDevices)
-		r.Post("/users/{id}/sessions/{session}/revoke", h.PostUserSessionRevoke)
-		r.Post("/users/{id}/passkeys/{passkey}/delete", h.PostUserPasskeyDelete)
+		r.Group(func(r chi.Router) {
+			r.Use(h.requireUser)
+			r.Get("/users/{id}", h.GetUser)
+			r.Post("/users/{id}/password", h.PostSetPassword)
+			r.Get("/users/{id}/name", h.getUserForm("user-name"))
+			r.Get("/users/{id}/groups", h.getUserForm("user-groups"))
+			r.Get("/users/{id}/password", h.getUserForm("user-password"))
+			r.Get("/users/{id}/make-admin", h.getUserForm("user-admin"))
+			r.Post("/users/{id}/reset-email", h.PostSendReset)
+			r.Post("/users/{id}/disable", h.PostDisableUser)
+			r.Post("/users/{id}/enable", h.PostEnableUser)
+			r.Post("/users/{id}/delete", h.PostDeleteUser)
+			r.Post("/users/{id}/revoke-sessions", h.PostRevokeSessions)
+			r.Post("/users/{id}/revoke-totp", h.PostRevokeTOTP)
+			r.Post("/users/{id}/passwordless", h.PostTogglePasswordless)
+			r.Post("/users/{id}/approve", h.PostApproveUser)
+			r.Post("/users/{id}/reject", h.PostRejectUser)
+			r.Post("/users/{id}/make-admin", h.PostMakeUserAdmin)
+			r.Post("/users/{id}/groups/{groupID}/add", h.PostAddUserToGroup)
+			r.Post("/users/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
+			r.Post("/users/{id}/ask-passkey", h.PostAskForPasskey)
+			r.Post("/users/{id}/name", h.PostUserName)
+			r.Post("/users/{id}/unlock", h.PostUserUnlock)
+			r.Post("/users/{id}/forget-devices", h.PostUserForgetDevices)
+			r.Post("/users/{id}/sessions/{session}/revoke", h.PostUserSessionRevoke)
+			r.Post("/users/{id}/passkeys/{passkey}/delete", h.PostUserPasskeyDelete)
+		})
 		r.Get("/apps", h.GetApps)
 		r.Post("/apps/edit", h.PostAppEdit)
 		r.Post("/apps/machine", h.PostAppMachine)
@@ -418,6 +433,10 @@ func (h *Handlers) PostSetup(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
 		return
 	}
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
 	confirm := r.FormValue("confirm")
@@ -451,6 +470,10 @@ func (h *Handlers) GetLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
 	email := strings.TrimSpace(r.FormValue("email"))
 	password := r.FormValue("password")
 	ip := adminRemoteIP(r)
@@ -462,6 +485,9 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	admin, err := h.admins.GetByEmail(r.Context(), email)
+	if err == nil && admin == nil {
+		auth.VerifyNoPassword(password)
+	}
 	if err != nil || admin == nil || auth.VerifyPassword(password, admin.PasswordHash) != nil {
 		h.limiter.Record(ip)
 		h.auditLog.Log(r.Context(), audit.EventAdminLoginFailed, "", "", r.RemoteAddr, email)
@@ -667,6 +693,10 @@ func (h *Handlers) PostLoginPasskeyFinish(w http.ResponseWriter, r *http.Request
 }
 
 func (h *Handlers) PostLogout(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
 	cookie, err := r.Cookie(adminCookieName)
 	if err == nil {
 		adminID, _ := h.adminSess.Get(r.Context(), cookie.Value)
@@ -1436,20 +1466,18 @@ func (h *Handlers) GetAuditExport(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/csv")
 	w.Header().Set("Content-Disposition", `attachment; filename="audit.csv"`)
-	fmt.Fprintf(w, "date,time,event,user,actor,ip,detail\n")
+	out := csv.NewWriter(w)
+	out.Write([]string{"date", "time", "event", "user", "actor", "ip", "detail"})
 	for _, e := range entries {
-		fmt.Fprintf(w, "%s,%s,%s,%s,%s,%s,%s\n",
-			csvEscape(e.Date), csvEscape(e.Time),
-			csvEscape(e.Event), csvEscape(e.User),
-			csvEscape(e.Actor), csvEscape(e.IP),
-			csvEscape(e.Detail),
-		)
+		out.Write([]string{csvCell(e.Date), csvCell(e.Time), csvCell(e.Event), csvCell(e.User), csvCell(e.Actor), csvCell(e.IP), csvCell(e.Detail)})
 	}
+	out.Flush()
 }
 
-func csvEscape(s string) string {
-	if strings.ContainsAny(s, ",\"\n\r") {
-		return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+// csvCell keeps a spreadsheet from running a value as a formula.
+func csvCell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r\n", rune(s[0])) {
+		return "'" + s
 	}
 	return s
 }
@@ -2277,6 +2305,11 @@ func (h *Handlers) cachedHasUpdate(ctx context.Context) bool {
 		return h.updateCache.result.HasUpdate
 	}
 	return false
+}
+
+// GetVersion shows the running version and what is new in the latest release.
+func (h *Handlers) GetVersion(w http.ResponseWriter, r *http.Request) {
+	h.render(w, r, "admin_version.html", nil)
 }
 
 // GetVersionCheck returns the current and latest release versions, cached for 1 hour.

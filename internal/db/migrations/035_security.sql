@@ -1,0 +1,10 @@
+ALTER TABLE oidc_auth_requests ADD COLUMN code TEXT;
+ALTER TABLE oidc_auth_requests ADD COLUMN browser TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS oidc_auth_requests_code ON oidc_auth_requests(code);
+ALTER TABLE handoff_tokens ADD COLUMN session_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE otps ADD COLUMN kind TEXT NOT NULL DEFAULT 'otp';
+DELETE FROM sessions;
+DELETE FROM handoff_tokens;
+DELETE FROM oidc_auth_requests;
+DELETE FROM oidc_tokens WHERE client_id NOT IN (SELECT client_id FROM oidc_clients);
+DELETE FROM client_claims WHERE client_id NOT IN (SELECT client_id FROM oidc_clients);

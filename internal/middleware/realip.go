@@ -3,19 +3,40 @@ package middleware
 import (
 	"net"
 	"net/http"
+	"net/netip"
+	"slices"
 	"strings"
 )
 
-// TrustedRealIP rewrites RemoteAddr from forwarding headers only for private peers.
-func TrustedRealIP(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if peerIsTrusted(r.RemoteAddr) {
-			if ip := forwardedClientIP(r); ip != "" {
-				r.RemoteAddr = net.JoinHostPort(ip, "0")
+// TrustedRealIP rewrites RemoteAddr from forwarding headers sent by the listed proxies, or by private peers when none are listed.
+func TrustedRealIP(proxies []netip.Prefix) func(http.Handler) http.Handler {
+	trusted := peerIsTrusted
+	if len(proxies) > 0 {
+		trusted = func(addr string) bool { return listedProxy(proxies, addr) }
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if trusted(r.RemoteAddr) {
+				if ip := forwardedClientIP(r, trusted, len(proxies) > 0); ip != "" {
+					r.RemoteAddr = net.JoinHostPort(ip, "0")
+				}
 			}
-		}
-		next.ServeHTTP(w, r)
-	})
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func listedProxy(proxies []netip.Prefix, addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		host = addr
+	}
+	ip, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap().WithZone("")
+	return slices.ContainsFunc(proxies, func(p netip.Prefix) bool { return p.Contains(ip) })
 }
 
 func peerIsTrusted(remoteAddr string) bool {
@@ -53,15 +74,15 @@ func isCloudflare(ip net.IP) bool {
 	return false
 }
 
-func forwardedClientIP(r *http.Request) string {
-	fwd := r.Header.Get("X-Forwarded-For")
-	if fwd == "" {
-		return ""
-	}
-	parts := strings.Split(fwd, ",")
+func forwardedClientIP(r *http.Request, trusted func(string) bool, strict bool) string {
+	parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
 	for i := len(parts) - 1; i >= 0; i-- {
 		candidate := strings.TrimSpace(parts[i])
-		if ip := net.ParseIP(candidate); ip != nil && !peerIsTrusted(candidate) {
+		ip := net.ParseIP(candidate)
+		if ip == nil && strict {
+			return ""
+		}
+		if ip != nil && !trusted(candidate) {
 			if client := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); isCloudflare(ip) && net.ParseIP(client) != nil {
 				return client
 			}

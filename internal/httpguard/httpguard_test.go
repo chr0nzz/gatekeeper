@@ -105,3 +105,38 @@ func TestLocalClientDoesNotFollowRedirects(t *testing.T) {
 		t.Errorf("CheckRedirect = %v", err)
 	}
 }
+
+func TestReservedAndEmbeddedAddresses(t *testing.T) {
+	for _, ip := range []string{
+		"168.63.129.16", "192.0.0.192", "0.1.2.3", "198.18.0.1", "198.19.255.255", "240.0.0.1", "255.255.255.255", "fec0::1",
+		"64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "64:ff9b::a00:1", "64:ff9b:1::a9fe:a9fe", "2002:7f00:1::", "2002:c0a8:101::1", "::127.0.0.1", "::ffff:0:127.0.0.1", "fd20:ce::254", "::10.0.0.1",
+		"2001:0:808:808:0:0:80ff:fffe",
+	} {
+		if !IsBlockedIP(net.ParseIP(ip)) {
+			t.Errorf("IsBlockedIP(%s) = false", ip)
+		}
+	}
+	for _, ip := range []string{"64:ff9b::101:101", "2002:101:101::1", "2606:4700::1111", "8.8.8.8"} {
+		if IsBlockedIP(net.ParseIP(ip)) {
+			t.Errorf("IsBlockedIP(%s) = true", ip)
+		}
+	}
+	for _, ip := range []string{"168.63.129.16", "64:ff9b::a9fe:a9fe", "64:ff9b::7f00:1", "198.18.0.1"} {
+		if !IsBlockedLocalIP(net.ParseIP(ip)) {
+			t.Errorf("IsBlockedLocalIP(%s) = false", ip)
+		}
+	}
+}
+
+func TestStorageAddresses(t *testing.T) {
+	for _, ip := range []string{"127.0.0.1", "::1", "192.168.1.4", "10.0.0.1", "100.64.0.9", "fd00::9", "1.1.1.1"} {
+		if IsBlockedStorageIP(net.ParseIP(ip)) {
+			t.Errorf("IsBlockedStorageIP(%s) = true", ip)
+		}
+	}
+	for _, ip := range []string{"169.254.169.254", "::ffff:169.254.169.254", "fe80::1", "fd00:ec2::254", "168.63.129.16", "100.100.100.200", "0.0.0.0", "64:ff9b::a9fe:a9fe"} {
+		if !IsBlockedStorageIP(net.ParseIP(ip)) {
+			t.Errorf("IsBlockedStorageIP(%s) = false", ip)
+		}
+	}
+}

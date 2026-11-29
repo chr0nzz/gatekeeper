@@ -122,14 +122,14 @@ func TestHandoffTokenIsSingleUse(t *testing.T) {
 	token := uiRedirHandoff(t, loc).Query().Get("token")
 
 	ctx := context.Background()
-	userID, err := u.handoff.Redeem(ctx, token, uiRedirAllowedHost)
+	userID, _, err := u.handoff.Redeem(ctx, token, uiRedirAllowedHost)
 	if err != nil {
 		t.Fatalf("first redeem: %v", err)
 	}
 	if userID == "" {
 		t.Fatal("first redeem returned an empty user id")
 	}
-	if _, err := u.handoff.Redeem(ctx, token, uiRedirAllowedHost); !errors.Is(err, auth.ErrHandoffInvalid) {
+	if _, _, err := u.handoff.Redeem(ctx, token, uiRedirAllowedHost); !errors.Is(err, auth.ErrHandoffInvalid) {
 		t.Fatalf("second redeem err = %v, want %v", err, auth.ErrHandoffInvalid)
 	}
 }
@@ -142,10 +142,10 @@ func TestHandoffTokenRejectedFromForeignHost(t *testing.T) {
 	token := uiRedirHandoff(t, loc).Query().Get("token")
 
 	ctx := context.Background()
-	if _, err := u.handoff.Redeem(ctx, token, "evil.example.net"); !errors.Is(err, auth.ErrHandoffInvalid) {
+	if _, _, err := u.handoff.Redeem(ctx, token, "evil.example.net"); !errors.Is(err, auth.ErrHandoffInvalid) {
 		t.Fatalf("foreign host redeem err = %v, want %v", err, auth.ErrHandoffInvalid)
 	}
-	if _, err := u.handoff.Redeem(ctx, token, uiRedirAllowedHost); err != nil {
+	if _, _, err := u.handoff.Redeem(ctx, token, uiRedirAllowedHost); err != nil {
 		t.Fatalf("a rejected foreign redemption must not burn the token: %v", err)
 	}
 }

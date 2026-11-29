@@ -2,6 +2,9 @@ package config
 
 import (
 	"fmt"
+	"log/slog"
+	"net/netip"
+	"strings"
 
 	"github.com/caarlos0/env/v11"
 )
@@ -16,6 +19,9 @@ type Config struct {
 	AdminBasePath string `env:"ADMIN_BASE_PATH"`
 
 	RedirectAllowedHosts []string `env:"REDIRECT_ALLOWED_HOSTS"`
+
+	TrustedProxies   []string `env:"TRUSTED_PROXIES"`
+	TrustedProxyNets []netip.Prefix
 
 	SecretKey string `env:"SECRET_KEY,required"`
 
@@ -54,10 +60,40 @@ func Load() (*Config, error) {
 	if len(cfg.SecretKey) < 32 {
 		return nil, fmt.Errorf("SECRET_KEY must be at least 32 characters")
 	}
+	for _, entry := range cfg.TrustedProxies {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		prefix, err := parseProxy(entry)
+		if err != nil {
+			return nil, fmt.Errorf("TRUSTED_PROXIES: %q is not an IP address or range", entry)
+		}
+		cfg.TrustedProxyNets = append(cfg.TrustedProxyNets, prefix)
+	}
+	switch cfg.RegistrationMode {
+	case "disabled", "open", "approval", "invite_only":
+	default:
+		slog.Warn("REGISTRATION_MODE is not a known mode, using disabled", "value", cfg.RegistrationMode)
+		cfg.RegistrationMode = "disabled"
+	}
 	switch cfg.SMTPTLS {
 	case "starttls", "tls", "none":
 	default:
 		return nil, fmt.Errorf("SMTP_TLS must be starttls, tls, or none")
 	}
 	return cfg, nil
+}
+
+func parseProxy(entry string) (netip.Prefix, error) {
+	if strings.Contains(entry, "/") {
+		p, err := netip.ParsePrefix(entry)
+		return p.Masked(), err
+	}
+	ip, err := netip.ParseAddr(entry)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	ip = ip.Unmap().WithZone("")
+	return netip.PrefixFrom(ip, ip.BitLen()), nil
 }

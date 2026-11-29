@@ -123,6 +123,7 @@ func (r *Renderer) Render(w http.ResponseWriter, name string, data interface{}) 
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
 	if err := tmpl.ExecuteTemplate(w, name, data); err != nil {
 		http.Error(w, "template render error: "+err.Error(), http.StatusInternalServerError)
 	}

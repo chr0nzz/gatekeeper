@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 
@@ -29,7 +30,7 @@ func TestUserinfoRejectsTokensThatAreNoLongerValid(t *testing.T) {
 					t.Fatalf("mutate: %v", err)
 				}
 			}
-			s := NewStorage(conn, "https://auth.example.com")
+			s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 			var info oidc.UserInfo
 			if err := s.SetUserinfoFromToken(context.Background(), &info, tokenID, tc.subject, ""); err == nil {
@@ -42,7 +43,7 @@ func TestUserinfoRejectsTokensThatAreNoLongerValid(t *testing.T) {
 func TestUserinfoAcceptsRawAccessTokenValue(t *testing.T) {
 	conn := oidcTestDB(t)
 	seedUserAndToken(t, conn, 1, nil)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 	var info oidc.UserInfo
 	if err := s.SetUserinfoFromToken(context.Background(), &info, "at-value", "u1", ""); err != nil {
@@ -56,7 +57,7 @@ func TestUserinfoAcceptsRawAccessTokenValue(t *testing.T) {
 func TestGetUserinfoRefusesDisabledUser(t *testing.T) {
 	conn := oidcTestDB(t)
 	seedUserAndToken(t, conn, 1, nil)
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 	if _, err := s.GetUserinfo(context.Background(), "u1", "client1", []string{"email"}); err != nil {
 		t.Fatalf("GetUserinfo for active user: %v", err)
@@ -71,7 +72,7 @@ func seedRefreshToken(t *testing.T, s *Storage, refresh string) {
 	t.Helper()
 	if _, err := s.db.Exec(
 		`UPDATE oidc_tokens SET refresh_token=?, refresh_expires=? WHERE id='tok1'`,
-		refresh, time.Now().Add(time.Hour).Unix(),
+		auth.HashToken(refresh), time.Now().Add(time.Hour).Unix(),
 	); err != nil {
 		t.Fatalf("seed refresh token: %v", err)
 	}
@@ -84,7 +85,7 @@ func TestRefreshRefusedForDisabledOrDeletedUser(t *testing.T) {
 	} {
 		conn := oidcTestDB(t)
 		seedUserAndToken(t, conn, 1, []string{"openid"})
-		s := NewStorage(conn, "https://auth.example.com")
+		s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 		seedRefreshToken(t, s, "rt-value")
 
 		if _, err := s.TokenRequestByRefreshToken(context.Background(), "rt-value"); err != nil {
@@ -101,7 +102,7 @@ func TestRefreshTokenCanOnlyBeRedeemedOnce(t *testing.T) {
 	ctx := context.Background()
 	conn := oidcTestDB(t)
 	seedUserAndToken(t, conn, 1, []string{"openid"})
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 	seedRefreshToken(t, s, "rt-old")
 
 	req, err := s.TokenRequestByRefreshToken(ctx, "rt-old")
@@ -143,7 +144,7 @@ func TestRefreshTokenCanOnlyBeRedeemedOnce(t *testing.T) {
 func TestIntrospectionReportsActiveToken(t *testing.T) {
 	conn := oidcTestDB(t)
 	tokenID := seedUserAndToken(t, conn, 1, []string{"openid", "email"})
-	s := NewStorage(conn, "https://auth.example.com")
+	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 	var resp oidc.IntrospectionResponse
 	if err := s.SetIntrospectionFromToken(context.Background(), &resp, tokenID, "u1", "rs1"); err != nil {
@@ -175,7 +176,7 @@ func TestIntrospectionReportsInactiveToken(t *testing.T) {
 		conn := oidcTestDB(t)
 		tokenID := seedUserAndToken(t, conn, 1, nil)
 		conn.Exec(mutate)
-		s := NewStorage(conn, "https://auth.example.com")
+		s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
 		var resp oidc.IntrospectionResponse
 		if err := s.SetIntrospectionFromToken(context.Background(), &resp, tokenID, "u1", "rs1"); err == nil {

@@ -35,9 +35,9 @@ func sessionCookie(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
 	return nil
 }
 
-func socialLinkCallback(u *uiHarness, session *http.Cookie) *httptest.ResponseRecorder {
+func socialLinkCallback(u *uiHarness, userID string, session *http.Cookie) *httptest.ResponseRecorder {
 	return u.get("/auth/social/google/callback?state=s&code=c", session,
-		&http.Cookie{Name: "gk_oauth_state", Value: "s"}, &http.Cookie{Name: "gk_oauth_link", Value: "1"})
+		&http.Cookie{Name: "__Host-gk_oauth_state", Value: "s"}, &http.Cookie{Name: "__Host-gk_oauth_link", Value: userID})
 }
 
 func TestSocialLinkNeedsAFinishedSignIn(t *testing.T) {
@@ -59,7 +59,7 @@ func TestSocialLinkNeedsAFinishedSignIn(t *testing.T) {
 	pendingOTP := sessionCookie(t, u.postForm("/login", url.Values{"email": {"victim@example.com"}}))
 	pendingTOTP := secPendingCookie(t, u, id, auth.SessionData{UserID: id, PendingTOTP: true})
 	for want, c := range map[string]*http.Cookie{"/login/otp": pendingOTP, "/login/totp": pendingTOTP} {
-		if rec := socialLinkCallback(u, c); location(rec) != want {
+		if rec := socialLinkCallback(u, id, c); location(rec) != want {
 			t.Errorf("callback went to %q, want %q", location(rec), want)
 		}
 		if rec := u.get("/auth/social/google/begin?link=1", c); location(rec) != want {
@@ -73,7 +73,10 @@ func TestSocialLinkNeedsAFinishedSignIn(t *testing.T) {
 	if rec := u.get("/auth/social/google/begin?link=1", full); !strings.HasPrefix(location(rec), "https://accounts.google.com/") {
 		t.Errorf("begin for a signed-in user went to %q", location(rec))
 	}
-	socialLinkCallback(u, full)
+	if socialLinkCallback(u, "someone-else", full); links() != 0 {
+		t.Fatal("a link started by one account was finished on another")
+	}
+	socialLinkCallback(u, id, full)
 	if links() != 1 {
 		t.Fatal("a signed-in user could not link")
 	}
@@ -165,10 +168,11 @@ func TestForcedPasswordChange(t *testing.T) {
 	u := newUIHarness(t)
 	id := u.addUser(t, "a@example.com", old)
 	u.db.Exec(`UPDATE users SET force_password_change=1 WHERE id=?`, id)
-	if _, err := u.db.Exec(`INSERT INTO oidc_auth_requests (id, client_id, redirect_uri, state, nonce, scopes, code_challenge, code_challenge_method, response_type, created_at, expires_at)
-		VALUES ('req','app','https://app.example.com/cb','','','[]','','','code',1,?)`, time.Now().Add(time.Minute).Unix()); err != nil {
+	if _, err := u.db.Exec(`INSERT INTO oidc_auth_requests (id, browser, client_id, redirect_uri, state, nonce, scopes, code_challenge, code_challenge_method, response_type, created_at, expires_at)
+		VALUES ('req','`+auth.HashToken(testBrowserValue)+`','app','https://app.example.com/cb','','','[]','','','code',1,?)`, time.Now().Add(time.Minute).Unix()); err != nil {
 		t.Fatal(err)
 	}
+	u.db.Exec(`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, created_at) VALUES ('c','app','x','[]','App',0)`)
 	cookie := secPendingCookie(t, u, id, auth.SessionData{UserID: id, OIDCRequestID: "req"})
 
 	for _, path := range []string{"/", "/register/passkey", "/profile/totp/enroll"} {

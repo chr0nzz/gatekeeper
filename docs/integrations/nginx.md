@@ -47,6 +47,11 @@ server {
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host  $host;
+    }
+
+    location = /auth/verify {
+        return 404;
     }
 }
 
@@ -119,18 +124,16 @@ GateKeeper sets the following response headers on a successful 200:
 |---|---|
 | `X-Auth-User` | The user's internal UUID |
 | `X-Auth-Email` | The user's email address |
-| `X-Auth-Groups` | Comma-separated group names (omitted when the user has no groups) |
+| `X-Auth-Groups` | Comma-separated group names (empty when the user has no groups) |
 
 The `auth_request_set` directives in the config above capture these and `proxy_set_header` forwards them to your backend.
 
 ## Logout
 
-Add a logout link in your app that posts to GateKeeper's logout endpoint:
+Add a link in your app:
 
 ```html
-<form method="POST" action="https://auth.example.com/logout">
-  <button type="submit">Sign out</button>
-</form>
+<a href="https://auth.example.com/end_session">Sign out</a>
 ```
 
 ## Protecting GateKeeper itself

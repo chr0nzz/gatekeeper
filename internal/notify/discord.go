@@ -3,8 +3,10 @@ package notify
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	neturl "net/url"
 	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/httpguard"
@@ -58,6 +60,15 @@ func containsStr(s, sub string) bool {
 	return false
 }
 
+// withoutURL drops the address from an error, because it can hold a token.
+func withoutURL(err error) error {
+	var urlErr *neturl.Error
+	if errors.As(err, &urlErr) {
+		return urlErr.Err
+	}
+	return err
+}
+
 func postJSON(c *http.Client, url string, payload interface{}) error {
 	b, err := json.Marshal(payload)
 	if err != nil {
@@ -68,7 +79,7 @@ func postJSON(c *http.Client, url string, payload interface{}) error {
 	}
 	resp, err := c.Post(url, "application/json", bytes.NewReader(b))
 	if err != nil {
-		return err
+		return withoutURL(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {

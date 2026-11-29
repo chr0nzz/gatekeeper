@@ -17,7 +17,7 @@ func TestOTPIssueAndVerify(t *testing.T) {
 	ctx := context.Background()
 	store, _ := otpStoreWithUser(t)
 
-	code, err := store.Issue(ctx, "u1")
+	code, err := store.Issue(ctx, "u1", OTPAfterPassword)
 	if err != nil {
 		t.Fatalf("issue: %v", err)
 	}
@@ -30,10 +30,10 @@ func TestOTPIssueAndVerify(t *testing.T) {
 		}
 	}
 
-	if err := store.Verify(ctx, "u1", code); err != nil {
+	if err := store.Verify(ctx, "u1", OTPAfterPassword, code); err != nil {
 		t.Errorf("correct code rejected: %v", err)
 	}
-	if err := store.Verify(ctx, "u1", code); err == nil {
+	if err := store.Verify(ctx, "u1", OTPAfterPassword, code); err == nil {
 		t.Error("code accepted twice")
 	}
 }
@@ -42,7 +42,7 @@ func TestOTPCodeStoredHashed(t *testing.T) {
 	ctx := context.Background()
 	store, conn := otpStoreWithUser(t)
 
-	code, _ := store.Issue(ctx, "u1")
+	code, _ := store.Issue(ctx, "u1", OTPAfterPassword)
 
 	var count int
 	conn.QueryRow(`SELECT COUNT(*) FROM otps WHERE code=?`, code).Scan(&count)
@@ -58,19 +58,19 @@ func TestOTPCodeStoredHashed(t *testing.T) {
 func TestOTPRejectsWrongCode(t *testing.T) {
 	ctx := context.Background()
 	store, _ := otpStoreWithUser(t)
-	store.Issue(ctx, "u1")
+	store.Issue(ctx, "u1", OTPAfterPassword)
 
-	if err := store.Verify(ctx, "u1", "000000"); err == nil {
+	if err := store.Verify(ctx, "u1", OTPAfterPassword, "000000"); err == nil {
 		t.Error("wrong code accepted")
 	}
-	if err := store.Verify(ctx, "u1", ""); err == nil {
+	if err := store.Verify(ctx, "u1", OTPAfterPassword, ""); err == nil {
 		t.Error("empty code accepted")
 	}
 }
 
 func TestOTPVerifyWithoutIssuedCode(t *testing.T) {
 	store, _ := otpStoreWithUser(t)
-	if err := store.Verify(context.Background(), "u1", "123456"); err == nil {
+	if err := store.Verify(context.Background(), "u1", OTPAfterPassword, "123456"); err == nil {
 		t.Error("verification succeeded with no issued code")
 	}
 }
@@ -78,12 +78,12 @@ func TestOTPVerifyWithoutIssuedCode(t *testing.T) {
 func TestOTPLockoutAfterRepeatedFailures(t *testing.T) {
 	ctx := context.Background()
 	store, _ := otpStoreWithUser(t)
-	code, _ := store.Issue(ctx, "u1")
+	code, _ := store.Issue(ctx, "u1", OTPAfterPassword)
 
 	for i := 0; i < 6; i++ {
-		store.Verify(ctx, "u1", "000000")
+		store.Verify(ctx, "u1", OTPAfterPassword, "000000")
 	}
-	if err := store.Verify(ctx, "u1", code); err == nil {
+	if err := store.Verify(ctx, "u1", OTPAfterPassword, code); err == nil {
 		t.Error("correct code accepted while the account should be locked out")
 	}
 }
@@ -93,8 +93,8 @@ func TestOTPIsolatedPerUser(t *testing.T) {
 	store, conn := otpStoreWithUser(t)
 	insertUser(t, conn, "u2", "b@example.com")
 
-	code1, _ := store.Issue(ctx, "u1")
-	if err := store.Verify(ctx, "u2", code1); err == nil {
+	code1, _ := store.Issue(ctx, "u1", OTPAfterPassword)
+	if err := store.Verify(ctx, "u2", OTPAfterPassword, code1); err == nil {
 		t.Error("one user's code verified for another user")
 	}
 }

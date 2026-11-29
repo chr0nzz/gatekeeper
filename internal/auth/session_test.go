@@ -72,9 +72,16 @@ func TestCreateForHostOmitsCookieDomain(t *testing.T) {
 	}
 
 	scoped := httptest.NewRecorder()
-	store.CreateForHost(scoped, httptest.NewRequest(http.MethodGet, "/", nil), SessionData{UserID: "u"})
+	store.CreateForHost(scoped, httptest.NewRequest(http.MethodGet, "/", nil), SessionData{UserID: "u"}, "app.example.net", time.Now())
 	if got := sessionCookie(t, scoped).Domain; got != "" {
 		t.Errorf("CreateForHost cookie domain = %q, want empty", got)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(sessionCookie(t, scoped))
+	for host, want := range map[string]bool{"app.example.net": true, "other.example.net": false, "app.example.net:8443": false, "": false} {
+		if data, _, _ := store.GetForHost(req, host); (data != nil) != want {
+			t.Errorf("session on %q accepted = %v, want %v", host, data != nil, want)
+		}
 	}
 }
 

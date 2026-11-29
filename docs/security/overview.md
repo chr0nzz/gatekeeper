@@ -18,11 +18,13 @@ GateKeeper is designed to be a trustworthy front door for self-hosted services. 
 
 **Session theft.** Sessions are stored server-side. The cookie only contains an opaque random token. If someone reads your cookie, they can impersonate you until the session expires or is revoked - but they cannot extract other credentials from it.
 
-**Cross-site request forgery (CSRF).** Every state-changing POST request - password change, 2FA enrollment, session revocation, passkey deletion - requires a CSRF token that matches a value set in a cookie. Form submissions from other sites do not carry this token and are rejected.
+**Cross-site request forgery (CSRF).** Every state-changing POST request - password change, 2FA enrollment, session revocation, passkey deletion - requires a CSRF token that matches a value set in a cookie. Requests that a browser sends from another site or subdomain are refused as well.
 
 **Database exposure of OTP codes.** Email OTP codes are stored as HMAC-SHA256 digests keyed with the application secret, not as plaintext. A database dump without the secret key cannot be used to reconstruct or brute-force active codes.
 
 **Database exposure of TOTP secrets.** TOTP secrets are encrypted with AES-256-GCM before being stored. The encryption key is derived from `SECRET_KEY` using SHA-256. A database dump without the key cannot be used to clone authenticator apps.
+
+**Database exposure of other secrets.** Client secrets, signing keys, the email password, social and S3 secrets, notification addresses, tokens, topics and passwords, and the logins GateKeeper fills in are encrypted the same way. Passwords, sessions, API keys and app tokens are stored as hashes only.
 
 **Password reset abuse.** Reset tokens are 32 bytes of random data, hashed with argon2id before storage. They expire in 30 minutes and are single-use. Rate limits prevent mass generation of tokens.
 
@@ -36,7 +38,7 @@ GateKeeper is designed to be a trustworthy front door for self-hosted services. 
 
 **Email compromise.** Both email OTP and password recovery rely on the user's email inbox. A compromised inbox gives an attacker a path in.
 
-**Compromise of SECRET_KEY.** TOTP secrets and OTP HMACs are keyed with `SECRET_KEY`. If the key is compromised, rotate it immediately and revoke all sessions. Users will need to re-enroll TOTP since the encrypted secrets in the database cannot be decrypted with the new key.
+**Compromise of SECRET_KEY.** TOTP secrets and OTP HMACs are keyed with `SECRET_KEY`. If the key is compromised, rotate it immediately and revoke all sessions. Enter the client, email, social, backup and notification secrets again. Users will need to re-enroll TOTP since the encrypted secrets in the database cannot be decrypted with the new key.
 
 ## Defense in depth
 
