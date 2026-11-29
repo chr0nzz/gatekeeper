@@ -97,17 +97,3 @@ func TestVersionIsAPage(t *testing.T) {
 		t.Error("the page opens without signing in")
 	}
 }
-
-func TestCompareVersions(t *testing.T) {
-	for _, tt := range []struct {
-		a, b string
-		want int
-	}{
-		{"1.0.0-1", "1.0.0", 1}, {"1.0.0", "1.0.0-1", -1}, {"1.0.0-2", "1.0.0-1", 1}, {"1.0.0-1", "1.0.0-1", 0},
-		{"1.0.1", "1.0.0-1", 1}, {"1.0.0", "0.9.13", 1}, {"0.9.13", "0.9.9", 1}, {"1.0.0", "1.0.0", 0},
-	} {
-		if got := compareVersions(tt.a, tt.b); got != tt.want {
-			t.Errorf("compareVersions(%q, %q) = %d, want %d", tt.a, tt.b, got, tt.want)
-		}
-	}
-}

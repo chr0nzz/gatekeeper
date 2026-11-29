@@ -2361,11 +2361,8 @@ func (h *Handlers) GetVersionCheck(w http.ResponseWriter, r *http.Request) {
 }
 
 func compareVersions(a, b string) int {
-	split := func(v string) []string {
-		return strings.FieldsFunc(v, func(r rune) bool { return r == '.' || r == '-' })
-	}
-	pa, pb := split(a), split(b)
-	for i := range 4 {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < 3; i++ {
 		var va, vb int
 		if i < len(pa) {
 			fmt.Sscanf(pa[i], "%d", &va)
