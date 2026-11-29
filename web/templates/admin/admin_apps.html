@@ -1,100 +1,39 @@
 {{template "admin_base" .}}
 {{define "title"}}Apps - GateKeeper Admin{{end}}
-{{define "crumbs"}}<span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <b>Apps</b>{{end}}
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>Apps</h1>
-    <p class="sub">Every app and who can open it. Apps behind forward-auth appear the first time someone opens them.</p>
-  </div>
-</div>
-
-{{if .Success}}<div class="alert alert-ok" style="margin-bottom:14px"><b>{{.Success}}</b></div>{{end}}
-
-{{if .Requests}}
-<div class="card" style="margin-bottom:14px">
-  <div class="card-head"><h3>Asking for a key</h3></div>
-  <div class="card-body tight">
-    <table class="table"><tbody>
-    {{range .Requests}}
-    <tr>
-      <td><b>{{.UserName}}</b> wants {{.AppName}}{{if .Shared}}<div style="font-size:12px;color:var(--tx-2)">The rule also covers {{range $i, $a := .Shared}}{{if $i}}, {{end}}{{$a}}{{end}}</div>{{end}}</td>
-      <td style="text-align:right;white-space:nowrap">
-        <form method="POST" action="{{$.AdminBase}}/requests/{{.ID}}/approve" style="display:inline">
-          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-          {{if .Shared}}<button type="submit" name="mode" value="own" class="btn btn-primary btn-sm">Only {{.AppName}}</button>
-          <button type="submit" name="mode" value="all" class="btn btn-ghost btn-sm">All of them</button>
-          {{else}}<button type="submit" class="btn btn-primary btn-sm">Give the key</button>{{end}}
-        </form>
-        <form method="POST" action="{{$.AdminBase}}/requests/{{.ID}}/decline" style="display:inline">
-          <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
-          <button type="submit" class="btn btn-ghost btn-sm">Decline</button>
-        </form>
-      </td>
-    </tr>
+<div class="split people">
+  <section class="hero">
+    <div class="kicker">Apps</div>
+    <h1>{{.CountText}}.<br><span>{{if not .Apps}}Add the first.{{else if .Empty}}{{.Empty}} has no keys.{{else if gt .OpenCount 0}}{{.OpenCount}} open to everyone.{{else}}All have a rule.{{end}}</span></h1>
+    <p class="lede">Apps behind forward-auth appear here the first time someone opens them. OIDC apps you add yourself.</p>
+    {{template "flash" .}}
+    {{template "apps-tabs" .}}
+    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/apps/new">Add an app</a></div>
+  </section>
+  <section class="stage">
+    {{if .Requests}}
+    <h2 class="stage-title">Asking for a key</h2>
+    <div class="todo" style="margin-bottom:26px">
+      {{range .Requests}}
+      <div>
+        <span><b>{{.UserName}}</b> wants {{.AppName}}{{if .Shared}} <span class="dim">the rule also covers {{range $i, $a := .Shared}}{{if $i}}, {{end}}{{$a}}{{end}}</span>{{end}}</span>
+        <span class="acts">
+          <form method="POST" action="{{$.AdminBase}}/requests/{{.ID}}/approve" class="acts"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">{{if .Shared}}<button type="submit" name="mode" value="own">Only {{.AppName}}</button><button type="submit" name="mode" value="all">All of them</button>{{else}}<button type="submit">Give key</button>{{end}}</form>
+          <form method="POST" action="{{$.AdminBase}}/requests/{{.ID}}/decline"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="bad">Decline</button></form>
+        </span>
+      </div>
+      {{end}}
+    </div>
     {{end}}
-    </tbody></table>
-  </div>
-</div>
-{{end}}
-
-<div class="card" style="margin-bottom:14px">
-  <div class="card-body tight" style="overflow-x:auto">
-    <table class="table">
-      <thead><tr><th>App</th><th>Type</th><th>Rule</th><th>Last opened</th><th>Hidden</th><th></th></tr></thead>
-      <tbody>
-      {{range $i, $a := .Apps}}
-      <tr>
-        <td><input class="input" form="app-{{$i}}" name="name" value="{{$a.Name}}" style="height:32px;min-width:130px"></td>
-        <td>{{if eq $a.Kind "oidc"}}OIDC{{else}}Forward-auth<div style="font-size:11.5px;color:var(--tx-2)">{{$a.Host}}</div>{{end}}</td>
-        <td><select class="input select" form="app-{{$i}}" name="policy_id" style="height:32px"><option value="">Open to everyone</option>{{range $.Policies}}<option value="{{.ID}}" {{if eq .ID $a.PolicyID}}selected{{end}}>{{.Name}}</option>{{end}}</select></td>
-        <td>{{if $a.LastAt}}{{timeago (unixtime $a.LastAt)}}<div style="font-size:11.5px;color:var(--tx-2)">{{$a.LastUser}}</div>{{else}}<span style="color:var(--tx-3)">Never</span>{{end}}</td>
-        <td><input type="checkbox" form="app-{{$i}}" name="hidden" value="1" {{if $a.Hidden}}checked{{end}}></td>
-        <td style="white-space:nowrap">
-          <form id="app-{{$i}}" method="POST" action="{{$.AdminBase}}/apps/edit" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="key" value="{{$a.Key}}"><button type="submit" class="btn btn-ghost btn-xs">Save</button></form>
-          {{if eq $a.Kind "forward"}}<form method="POST" action="{{$.AdminBase}}/apps/delete" style="display:inline"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><input type="hidden" name="key" value="{{$a.Key}}"><button type="submit" class="btn btn-quiet btn-xs" style="color:var(--danger)" data-confirm="Remove {{$a.Name}}? Its rule link is lost.">Remove</button></form>{{end}}
-        </td>
-      </tr>
-      {{else}}
-      <tr><td colspan="6" style="padding:24px;text-align:center;color:var(--tx-2)">No apps yet</td></tr>
+    <div class="app-cards">
+      {{range .Apps}}
+      <a class="app-card {{if not .PolicyID}}is-open{{else if eq .People 0}}is-none{{end}}" href="{{$.AdminBase}}/apps/view?key={{.Key}}">
+        {{template "app-icon" .}}
+        <span><b>{{.Name}}</b><span>{{if eq .Kind "oidc"}}OIDC{{else}}Forward-auth{{end}}, {{if not .PolicyID}}open to everyone{{else if eq .People 0}}nobody yet{{else if eq .People 1}}1 person{{else}}{{.People}} people{{end}}</span><span>{{if .Hidden}}Hidden from users. {{end}}{{if .LastAt}}{{.LastUser}}, {{timeago (unixtime .LastAt)}}{{end}}</span></span>
+      </a>
       {{end}}
-      </tbody>
-    </table>
-  </div>
+      <a class="app-card add" href="{{$.AdminBase}}/apps/new">Add an app</a>
+    </div>
+  </section>
 </div>
-
-{{if and .Apps .Rows}}
-<div class="card">
-  <div class="card-head"><h3>Who has a key</h3><span class="sub">· Click to give or take</span></div>
-  <div class="card-body tight" style="overflow-x:auto">
-    <table class="table" id="key-grid" data-csrf="{{.CSRFToken}}" data-url="{{.AdminBase}}/apps/key">
-      <thead><tr><th>Person</th>{{range .Apps}}<th style="text-align:center">{{.Name}}</th>{{end}}</tr></thead>
-      <tbody>
-      {{range .Rows}}{{$user := .User}}
-      <tr>
-        <td>{{if $user.DisplayName}}{{$user.DisplayName}}{{else}}{{$user.Email}}{{end}}</td>
-        {{range .Slots}}
-        <td style="text-align:center">
-          <button type="button" class="btn btn-xs" data-app="{{.AppKey}}" data-user="{{$user.ID}}" data-state="{{.State}}" style="{{if eq .State "key"}}background:var(--ac-bg);border:1px solid var(--ac);color:var(--ac){{else if eq .State "open"}}background:none;border:1px solid var(--bd-1);color:var(--tx-2){{else}}background:none;border:1.5px dashed var(--bd-1);color:var(--tx-2){{end}}">{{if eq .State "key"}}Key{{else if eq .State "open"}}Everyone{{else}}No key{{end}}</button>
-          {{if .LastAt}}<div style="font-size:11px;color:var(--tx-2);margin-top:2px">{{timeago (unixtime .LastAt)}}</div>{{end}}
-        </td>
-        {{end}}
-      </tr>
-      {{end}}
-      </tbody>
-    </table>
-  </div>
-</div>
-{{end}}
-
-<dialog id="key-dialog" style="width:540px;max-width:94vw">
-  <div class="modal-head"><h2>Change the rule?</h2></div>
-  <div class="modal-body"><p id="key-dialog-text"></p></div>
-  <div class="modal-foot">
-    <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
-    <button type="button" class="btn btn-ghost" id="key-dialog-all">Change all of them</button>
-    <button type="button" class="btn btn-primary" id="key-dialog-own">Give this app its own rule</button>
-  </div>
-</dialog>
-<script src="/static/js/apps.js"></script>
 {{end}}

@@ -86,7 +86,7 @@
     <div class="card" style="margin-bottom:16px">
       <div class="card-head"><h3>Your apps</h3></div>
       <div class="card-body" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
-        {{range .Apps}}{{if .LaunchURL}}<a href="{{.LaunchURL}}" class="btn btn-ghost" style="height:48px;justify-content:flex-start;gap:10px">{{if .HasIcon}}<img src="/oidc/icon/{{.ID}}" width="22" height="22" style="border-radius:6px">{{end}}{{.Name}}</a>{{end}}{{end}}
+        {{range .Apps}}{{if .LaunchURL}}<a href="{{.LaunchURL}}" class="btn btn-ghost" style="height:48px;justify-content:flex-start;gap:10px">{{if .HasIcon}}<img src="{{.IconPath}}" width="22" height="22" style="border-radius:6px">{{end}}{{.Name}}</a>{{end}}{{end}}
         {{range .OtherApps}}
         <form method="POST" action="/apps/ask">
           <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">

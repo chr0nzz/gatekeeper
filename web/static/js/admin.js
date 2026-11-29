@@ -181,7 +181,7 @@ var GK = (function () {
   var navCommands = [
     { group: 'Navigate', icon: 'dashboard',      label: 'Dashboard',       href: ADMIN_BASE + '/' },
     { group: 'Navigate', icon: 'users',           label: 'Users',           href: ADMIN_BASE + '/users' },
-    { group: 'Navigate', icon: 'clients',         label: 'OIDC Clients',    href: ADMIN_BASE + '/clients' },
+    { group: 'Navigate', icon: 'clients',         label: 'OIDC Clients',    href: ADMIN_BASE + '/apps' },
     { group: 'Navigate', icon: 'policies',        label: 'Policies',        href: ADMIN_BASE + '/policies' },
     { group: 'Navigate', icon: 'groups',          label: 'Groups',          href: ADMIN_BASE + '/groups' },
     { group: 'Navigate', icon: 'invites',         label: 'Invites',         href: ADMIN_BASE + '/invites' },
@@ -195,7 +195,7 @@ var GK = (function () {
     { group: 'Navigate', icon: 'profile',         label: 'My account',      href: ADMIN_BASE + '/profile' },
     { group: 'Navigate', icon: 'settings',        label: 'Settings',        href: ADMIN_BASE + '/settings' },
     { group: 'Actions',  icon: 'plus',            label: 'New user',        href: ADMIN_BASE + '/users/new' },
-    { group: 'Actions',  icon: 'plus',            label: 'New OIDC client', href: ADMIN_BASE + '/clients' },
+    { group: 'Actions',  icon: 'plus',            label: 'New OIDC client', href: ADMIN_BASE + '/apps' },
     { group: 'Actions',  icon: 'plus',            label: 'New policy',      href: ADMIN_BASE + '/policies' },
     { group: 'Actions',  icon: 'plus',            label: 'New group',       href: ADMIN_BASE + '/groups' },
     { group: 'Actions',  icon: 'plus',            label: 'New invite',      href: ADMIN_BASE + '/invites' },
@@ -353,7 +353,7 @@ var GK = (function () {
       gSeq += e.key;
       clearTimeout(gTimer);
       gTimer = setTimeout(function () { gSeq = ''; }, 700);
-      var navMap = { 'gd': ADMIN_BASE + '/', 'gu': ADMIN_BASE + '/users', 'gc': ADMIN_BASE + '/clients', 'ga': ADMIN_BASE + '/audit', 'gs': ADMIN_BASE + '/settings', 'gp': ADMIN_BASE + '/profile' };
+      var navMap = { 'gd': ADMIN_BASE + '/', 'gu': ADMIN_BASE + '/users', 'gc': ADMIN_BASE + '/apps', 'ga': ADMIN_BASE + '/audit', 'gs': ADMIN_BASE + '/settings', 'gp': ADMIN_BASE + '/profile' };
       if (navMap[gSeq]) { window.location.href = navMap[gSeq]; gSeq = ''; }
     });
   });

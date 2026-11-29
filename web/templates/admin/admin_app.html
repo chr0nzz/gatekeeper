@@ -1,0 +1,87 @@
+{{template "admin_base" .}}
+{{define "title"}}{{.App.Name}} - GateKeeper Admin{{end}}
+{{define "content"}}
+<div class="split">
+  <section class="hero">
+    <div class="kicker"><a href="{{$.AdminBase}}/apps" aria-label="Back to apps"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>{{if eq .App.Kind "oidc"}}OIDC app{{else}}Forward-auth app{{end}}</div>
+    <div class="big-icon">{{template "app-icon" .App}}</div>
+    <h1>{{.App.Name}}</h1>
+    <p class="lede">{{if .App.PolicyID}}{{.Keys}} of {{.People}} {{if eq .People 1}}person has{{else}}people have{{end}} a key.{{else}}Open to everyone who can sign in.{{end}}{{if .App.LastAt}} Last opened by {{.App.LastUser}}, {{timeago (unixtime .App.LastAt)}}.{{end}}</p>
+    {{template "flash" .}}
+    <div class="todo">
+      <div><span>Rule: {{if .App.PolicyID}}{{.App.PolicyName}}{{else}}<span class="dim">none</span>{{end}}</span>{{if .App.PolicyID}}<a href="{{$.AdminBase}}/policies/{{.App.PolicyID}}">Open rule</a>{{end}}</div>
+      {{if .App.LaunchURL}}<div><span class="clip">{{.App.LaunchURL}}</span><a href="{{.App.LaunchURL}}" target="_blank" rel="noopener">Open app</a></div>{{end}}
+      {{if eq .App.Kind "oidc"}}
+      <div><span>Check the setup</span><button type="button" data-test-client="{{$.AdminBase}}/clients/{{.App.ID}}/test">Run</button></div>
+      <form method="POST" action="{{$.AdminBase}}/clients/{{.App.ID}}/delete"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Delete this app</span><button type="submit" class="bad" data-confirm="Delete {{.App.Name}}? People can no longer sign in to it.">Delete</button></form>
+      {{else}}
+      <form method="POST" action="{{$.AdminBase}}/apps/delete"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="key" value="{{.App.Key}}"><span>Remove from the list</span><button type="submit" class="bad" data-confirm="Remove {{.App.Name}}? Its rule no longer applies. It comes back when someone opens it.">Remove</button></form>
+      {{end}}
+    </div>
+  </section>
+
+  <section class="stage stack">
+    <nav class="subnav flat" aria-label="App">
+      <a class="{{if eq .Tab "main"}}on{{end}}" href="{{$.AdminBase}}/apps/view?key={{.App.Key}}">{{if eq .App.Kind "oidc"}}Connection{{else}}Settings{{end}}</a>
+      <a class="{{if eq .Tab "people"}}on{{end}}" href="{{$.AdminBase}}/apps/view?key={{.App.Key}}&amp;tab=people">Who has a key</a>
+      {{if eq .App.Kind "oidc"}}<a class="{{if eq .Tab "claims"}}on{{end}}" href="{{$.AdminBase}}/apps/view?key={{.App.Key}}&amp;tab=claims">Extra claims</a><a class="{{if eq .Tab "machine"}}on{{end}}" href="{{$.AdminBase}}/apps/view?key={{.App.Key}}&amp;tab=machine">Machine access</a>{{end}}
+    </nav>
+
+    {{if eq .Tab "people"}}
+    {{if not .App.PolicyID}}<p class="lede" style="margin:0">Everyone can open this app. Click someone to take their key, which gives the app its own rule.</p>{{end}}
+    <div class="key-cards people-cards" id="key-grid" data-csrf="{{.CSRFToken}}" data-url="{{.AdminBase}}/apps/key">
+      {{range .Holders}}<button type="button" class="slot card-slot is-{{.Slot.State}} {{if .Slot.Used}}is-used{{end}}" data-app="{{$.App.Key}}" data-user="{{.User.ID}}" data-state="{{.Slot.State}}" data-name="{{.Name}}"><span>{{.Name}}</span><small>{{if .Slot.LastAt}}{{timeago (unixtime .Slot.LastAt)}}{{else}}Never opened{{end}}</small></button>{{end}}
+    </div>
+    {{template "key-dialog" .}}
+
+    {{else if eq .Tab "claims"}}
+    <p class="lede" style="margin:0">Extra values sent to this app when someone signs in.</p>
+    <div class="todo">
+      {{range .Claims}}<form method="POST" action="{{$.AdminBase}}/clients/{{$.App.ID}}/claims/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span><b>{{.ClaimKey}}</b> <span class="dim">{{if eq .ValueSource "user.id"}}User ID{{else if eq .ValueSource "user.email"}}Email{{else if eq .ValueSource "user.display_name"}}Name{{else if eq .ValueSource "groups"}}Groups{{else}}{{.ValueSource}}{{end}}</span></span><button type="submit" class="bad">Remove</button></form>
+      {{else}}<div><span class="dim">No extra claims</span></div>{{end}}
+    </div>
+    <form method="POST" action="{{$.AdminBase}}/clients/{{.App.ID}}/claims" class="form">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label class="field"><span class="field-label">Claim</span><input class="input mono" name="claim_key" required pattern="[a-zA-Z0-9_]+" title="Letters, digits and underscores" placeholder="role"></label>
+      <label class="field"><span class="field-label">Value</span><select class="input select" name="value_source" data-toggle-literal="1"><option value="user.id">User ID</option><option value="user.email">Email</option><option value="user.display_name">Name</option><option value="groups">Groups</option><option value="literal">A fixed value</option></select></label>
+      <label class="field" id="literal-field" style="display:none"><span class="field-label">Fixed value</span><input class="input" name="literal_value"></label>
+      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Add claim</button></div>
+    </form>
+
+    {{else if eq .Tab "machine"}}
+    <p class="lede" style="margin:0">Lets the app get a token for itself, without a person, using its client ID and secret. Leave empty to turn it off.</p>
+    <form method="POST" action="{{$.AdminBase}}/apps/machine" class="form">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="key" value="{{.App.Key}}">
+      <label class="field"><span class="field-label">Allowed scopes, separated by spaces</span><input class="input mono" name="credentials_scopes" value="{{.Scopes}}" placeholder="read write"></label>
+      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Save changes</button></div>
+    </form>
+
+    {{else}}
+    <form method="POST" action="{{$.AdminBase}}/apps/edit" enctype="multipart/form-data" class="form">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="key" value="{{.App.Key}}">
+      <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.App.Name}}" required></label>
+      {{if eq .App.Kind "oidc"}}
+      <label class="field"><span class="field-label">Where to send people after sign-in, one per line</span><textarea class="input mono" name="redirect_uris" rows="3">{{.RedirectURIs}}</textarea></label>
+      <div class="field"><span class="field-label">Client ID</span><div class="copy-line"><code>{{.App.ID}}</code><button type="button" data-copy="{{.App.ID}}">Copy</button></div></div>
+      <div class="field"><span class="field-label">Paste this address into {{.App.Name}}</span><div class="copy-line"><code>{{.BaseURL}}/.well-known/openid-configuration</code><button type="button" data-copy="{{.BaseURL}}/.well-known/openid-configuration">Copy</button></div></div>
+      <label class="field"><span class="field-label">New client secret, leave empty to keep it</span><span class="with-btn"><input class="input mono" name="client_secret" id="secret" autocomplete="off"><button type="button" class="link" data-new-secret="secret">Make one</button></span></label>
+      {{else}}
+      <div class="field"><span class="field-label">Address</span><div class="copy-line"><code>{{.App.Host}}</code><button type="button" data-copy="{{.App.Host}}">Copy</button></div></div>
+      {{end}}
+      <label class="field"><span class="field-label">Who may open it</span><select class="input select" name="policy_id"><option value="">Everyone</option>{{range .Policies}}<option value="{{.ID}}" {{if eq .ID $.App.PolicyID}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+      <div class="field"><span class="field-label">Icon</span>
+        <div class="icon-edit"><span id="icon-preview">{{template "app-icon" .App}}</span><div>
+          <input class="input" type="url" name="icon_url" value="{{.App.IconURL}}" placeholder="https://, paste an image address" aria-label="Icon address">
+          <div class="acts"><label class="link">Upload<input type="file" name="icon_file" id="icon-file" accept="image/*" hidden></label>{{if .App.HasIcon}}<label class="link bad"><input type="checkbox" name="remove_icon" value="1"> Remove</label>{{end}}<a class="link" href="https://selfh.st/icons/" target="_blank" rel="noopener">Find icons</a><span class="dim" id="icon-name"></span></div>
+        </div></div>
+      </div>
+      <div class="checks" style="margin-bottom:18px"><label><input type="checkbox" name="hidden" value="1" {{if .App.Hidden}}checked{{end}}> Hide from users</label></div>
+      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Save changes</button><a href="{{$.AdminBase}}/apps" class="btn btn-ghost btn-lg">Cancel</a></div>
+    </form>
+    {{end}}
+  </section>
+</div>
+
+<dialog id="client-test-dialog"><div class="modal-head"><h2>Setup check</h2></div><div class="modal-body"><div class="todo" id="client-test-body"></div></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Close</button><a id="client-test-auth-link" href="#" target="_blank" rel="noopener" class="btn btn-primary" style="display:none">Try the sign-in</a></div></dialog>
+<script src="/static/js/app_view.js"></script>
+{{end}}

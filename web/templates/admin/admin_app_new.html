@@ -1,0 +1,27 @@
+{{template "admin_base" .}}
+{{define "title"}}Add an app - GateKeeper Admin{{end}}
+{{define "content"}}
+<div class="split">
+  <section class="hero">
+    <div class="kicker"><a href="{{$.AdminBase}}/apps" aria-label="Back to apps"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>Apps</div>
+    <h1>Add an<br><span>app.</span></h1>
+    <p class="lede">This is for apps that can sign in with OIDC, such as Immich or Grafana.</p>
+    {{template "flash" .}}
+    <div class="slot-box"><b>No OIDC in your app?</b><span class="dim">Put it behind forward-auth in your proxy. It appears by itself the first time someone opens it.</span></div>
+    <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/integrations/proxy">Forward-auth guide</a></div>
+  </section>
+  <section class="stage">
+    <form method="POST" action="{{$.AdminBase}}/clients" class="form" id="new-app">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.Name}}" required autofocus autocomplete="off" placeholder="Immich"></label>
+      <label class="field"><span class="field-label">Client ID</span><input class="input mono" name="client_id" value="{{.ClientID}}" required pattern="[a-z0-9_\-]+" title="Lowercase letters, digits, dashes and underscores" autocomplete="off"><span class="field-hint">It cannot be changed later.</span></label>
+      <label class="field"><span class="field-label">Client secret</span><span class="with-btn"><input class="input mono" name="client_secret" id="secret" value="{{.Secret}}" required autocomplete="off"><button type="button" class="link" data-copy-from="secret">Copy</button></span><span class="field-hint">Copy it now. It is not shown again.</span></label>
+      <label class="field"><span class="field-label">Where to send people after sign-in, one per line</span><textarea class="input mono" name="redirect_uris" rows="3" required placeholder="https://immich.example.com/auth/login">{{.RedirectURIs}}</textarea></label>
+      <label class="field"><span class="field-label">Who may open it</span><select class="input select" name="policy_id"><option value="">Everyone</option>{{range .Policies}}<option value="{{.ID}}">{{.Name}}</option>{{end}}</select></label>
+      <label class="field"><span class="field-label">Icon address, optional</span><input class="input" type="url" name="icon_url" placeholder="https://"><span class="field-hint">You can upload one after adding the app.</span></label>
+      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Add app</button><a href="{{$.AdminBase}}/apps" class="btn btn-ghost btn-lg">Cancel</a></div>
+    </form>
+  </section>
+</div>
+<script src="/static/js/app_view.js"></script>
+{{end}}

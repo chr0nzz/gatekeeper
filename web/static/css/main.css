@@ -1017,3 +1017,32 @@ dialog:not(.panel) .modal-foot .btn-ghost { order: 2; }
   .slot-row { grid-template-columns: 1fr 1fr; }
   .slot-box.wide { flex-direction: column; align-items: flex-start; }
 }
+
+.app-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.app-card { display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 196px; padding: 22px 24px; border: 2px solid var(--slot-bd); border-radius: 30px; background: var(--slot); transition: border-color 0.12s; }
+.app-card:hover { border-color: var(--ac); }
+.app-card .app-tile { width: 66px; height: 66px; border-radius: 18px; font-size: 28px; }
+.app-card > span { display: grid; gap: 3px; }
+.app-card b { font-size: 21px; letter-spacing: -0.01em; }
+.app-card > span > span { font-size: 14.5px; color: var(--tx-2); min-height: 1em; }
+.app-card.is-open { border-style: dotted; background: none; }
+.app-card.is-none { border: 2px dashed var(--bd-1); background: none; }
+.app-card.add { align-items: center; border: 2px dashed var(--bd-1); background: none; color: var(--ac); font-size: 17px; font-weight: 700; }
+.big-icon .app-tile { width: 76px; height: 76px; border-radius: 20px; font-size: 32px; }
+.clip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.with-btn { display: flex; align-items: center; gap: 14px; }
+.with-btn .input { flex: 1; min-width: 0; }
+.icon-edit { display: flex; gap: 18px; align-items: center; }
+.icon-edit > div { flex: 1; min-width: 0; display: grid; gap: 10px; }
+.icon-edit .acts { font-size: 15px; flex-wrap: wrap; }
+.icon-edit .app-tile { width: 76px; height: 76px; border-radius: 20px; font-size: 32px; }
+.people-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.people-cards .card-slot { min-height: 84px; gap: 4px; }
+.people-cards .card-slot small { margin: 0; }
+.todo .good { color: var(--ok); font-weight: 600; }
+.todo .bad { color: var(--danger); font-weight: 600; }
+.keys thead th a { display: block; }
+.split.guides { align-items: start; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
+.split.guides .hero { position: sticky; top: 34px; }
+@media (max-width: 980px) { .split.guides { grid-template-columns: minmax(0, 1fr); } .split.guides .hero { position: static; } }
+@media (max-width: 560px) { .app-cards { grid-template-columns: 1fr 1fr; gap: 11px; } .app-card { padding: 16px; min-height: 180px; border-radius: 24px; } .app-card b { font-size: 18px; } }

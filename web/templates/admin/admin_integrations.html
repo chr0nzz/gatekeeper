@@ -1,16 +1,15 @@
 {{template "admin_base" .}}
 {{define "title"}}Integrations - GateKeeper Admin{{end}}
-{{define "crumbs"}}<span class="sep"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></span> <b>Integrations</b>{{end}}
 {{define "content"}}
-<div class="page-head">
-  <div>
-    <h1>Integrations</h1>
-    <p class="sub">Connect any app to GateKeeper via OIDC or reverse proxy forward auth.</p>
-  </div>
-</div>
-
-<div style="display:flex;flex-direction:column;gap:14px">
-
+<div class="split guides">
+  <section class="hero">
+    <div class="kicker">Apps</div>
+    <h1>Setup<br><span>guides.</span></h1>
+    <p class="lede">Copy these values into your app or your proxy.</p>
+    {{template "apps-tabs" .}}
+    <div class="todo">{{range .Sections}}<div>{{if eq $.Section .Key}}<b>{{.Label}}</b><span class="dim">Open</span>{{else}}<span>{{.Label}}</span><a href="{{$.AdminBase}}/integrations{{if ne .Key "oidc"}}/{{.Key}}{{end}}">Show</a>{{end}}</div>{{end}}</div>
+  </section>
+  <section class="stage stack">
 {{if eq .Section "oidc"}}
     <div class="card" id="oidc">
       <div class="card-head">
@@ -36,7 +35,7 @@
         <span>Key rotation: <span style="color:var(--tx-2)">every 30 days</span></span>
         <span>Grant: <span style="color:var(--tx-2)">Authorization Code + PKCE only</span></span>
         <span>Scopes: <span class="tag" style="font-size:10px">openid</span> <span class="tag" style="font-size:10px">email</span> <span class="tag" style="font-size:10px">profile</span> <span class="tag" style="font-size:10px">offline_access</span></span>
-        <a href="{{$.AdminBase}}/clients" style="margin-left:auto;color:var(--ac);font-size:11.5px">Manage clients</a>
+        <a href="{{$.AdminBase}}/apps" style="margin-left:auto;color:var(--ac);font-size:11.5px">All apps</a>
       </div>
     </div>
 
@@ -170,7 +169,7 @@ app.immich:///oauth-callback</pre>
   middlewares:
     gk-auth:
       forwardAuth:
-        address: "{{.BaseURL}}/auth/verify"
+        address: "http://gatekeeper:8282/auth/verify"
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
@@ -217,6 +216,9 @@ app.immich:///oauth-callback</pre>
         proxy_pass              {{.BaseURL}}/auth/verify;
         proxy_pass_request_body off;
         proxy_set_header        Content-Length "";
+        proxy_set_header        X-Forwarded-Host $host;
+        proxy_set_header        X-Forwarded-Proto $scheme;
+        proxy_set_header        X-Forwarded-Uri $request_uri;
     }
 }</pre>
         </div>
@@ -266,15 +268,15 @@ app.immich:///oauth-callback</pre>
   middlewares:
     gk-open:
       forwardAuth:
-        address: "{{.BaseURL}}/auth/verify"
+        address: "http://gatekeeper:8282/auth/verify"
         authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]
     gk-staff:
       forwardAuth:
-        address: "{{.BaseURL}}/auth/verify?policy=staff"
+        address: "http://gatekeeper:8282/auth/verify?policy=staff"
         authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]
     gk-admins:
       forwardAuth:
-        address: "{{.BaseURL}}/auth/verify?policy=admins"
+        address: "http://gatekeeper:8282/auth/verify?policy=admins"
         authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]</pre>
         </div>
       </div>
@@ -296,6 +298,9 @@ location = /gk-admins {
     proxy_pass              {{.BaseURL}}/auth/verify?policy=admins;
     proxy_pass_request_body off;
     proxy_set_header        Content-Length "";
+    proxy_set_header        X-Forwarded-Host $host;
+    proxy_set_header        X-Forwarded-Proto $scheme;
+    proxy_set_header        X-Forwarded-Uri $request_uri;
 }
 
 location = /gk-staff {
@@ -303,6 +308,9 @@ location = /gk-staff {
     proxy_pass              {{.BaseURL}}/auth/verify?policy=staff;
     proxy_pass_request_body off;
     proxy_set_header        Content-Length "";
+    proxy_set_header        X-Forwarded-Host $host;
+    proxy_set_header        X-Forwarded-Proto $scheme;
+    proxy_set_header        X-Forwarded-Uri $request_uri;
 }</pre>
         </div>
       </div>
@@ -331,6 +339,7 @@ location = /gk-staff {
     </div>
 
 {{end}}
+  </section>
 </div>
 
 <script nonce="__CSP_NONCE__">

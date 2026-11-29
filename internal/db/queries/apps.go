@@ -38,6 +38,8 @@ type App struct {
 	Host       string
 	LaunchURL  string
 	HasIcon    bool
+	IconURL    string
+	IconPath   string
 	PolicyID   string
 	PolicyName string
 	Hidden     bool
@@ -62,13 +64,13 @@ type querier interface {
 }
 
 const appSelect = `
-	SELECT a.key, a.kind, a.id, a.name, a.host, a.uris, a.has_icon, a.policy_id, COALESCE(p.name,''), a.hidden,
+	SELECT a.key, a.kind, a.id, a.name, a.host, a.uris, a.icon_size, a.icon_url, a.policy_id, COALESCE(p.name,''), a.hidden,
 	       COALESCE(la.last_at,0), COALESCE(NULLIF(u.display_name,''), u.email, '')
 	FROM (
 		SELECT 'oidc:'||client_id AS key, 'oidc' AS kind, client_id AS id, name, '' AS host, redirect_uris AS uris,
-		       (icon_data IS NOT NULL AND LENGTH(icon_data)>0) AS has_icon, policy_id, hidden FROM oidc_clients
+		       COALESCE(LENGTH(icon_data),0) AS icon_size, icon_url, policy_id, hidden FROM oidc_clients
 		UNION ALL
-		SELECT 'fa:'||id, 'forward', id, name, host, '', 0, policy_id, hidden FROM forward_apps
+		SELECT 'fa:'||id, 'forward', id, name, host, '', COALESCE(LENGTH(icon_data),0), icon_url, policy_id, hidden FROM forward_apps
 	) a
 	LEFT JOIN policies p ON p.id=a.policy_id
 	LEFT JOIN app_access la ON la.app_key=a.key AND la.rowid=(
@@ -85,10 +87,14 @@ func listApps(ctx context.Context, q querier, where string, args ...any) ([]App,
 	for rows.Next() {
 		var a App
 		var uris string
-		if err := rows.Scan(&a.Key, &a.Kind, &a.ID, &a.Name, &a.Host, &uris, &a.HasIcon, &a.PolicyID, &a.PolicyName, &a.Hidden, &a.LastAt, &a.LastUser); err != nil {
+		var iconSize int
+		if err := rows.Scan(&a.Key, &a.Kind, &a.ID, &a.Name, &a.Host, &uris, &iconSize, &a.IconURL, &a.PolicyID, &a.PolicyName, &a.Hidden, &a.LastAt, &a.LastUser); err != nil {
 			return nil, err
 		}
 		a.LaunchURL = launchURL(a.Host, uris)
+		if a.HasIcon = iconSize > 0; a.HasIcon {
+			a.IconPath = fmt.Sprintf("/app-icon/%s?v=%d", url.PathEscape(a.Key), iconSize)
+		}
 		out = append(out, a)
 	}
 	return out, rows.Err()
@@ -268,6 +274,22 @@ func updateApp(ctx context.Context, q querier, key, set string, args ...any) err
 // Update renames an app and sets whether users see it.
 func (s *AppStore) Update(ctx context.Context, key, name string, hidden bool) error {
 	return updateApp(ctx, s.db, key, "name=?, hidden=?", name, boolInt(hidden))
+}
+
+// SetIcon stores an app's icon and where it came from. Empty data removes it.
+func (s *AppStore) SetIcon(ctx context.Context, key, iconURL string, data []byte, mime string) error {
+	return updateApp(ctx, s.db, key, "icon_url=?, icon_data=?, icon_mime=?", iconURL, data, mime)
+}
+
+// Icon returns an app's stored icon.
+func (s *AppStore) Icon(ctx context.Context, key string) (data []byte, mime string) {
+	kind, id, _ := strings.Cut(key, ":")
+	query := `SELECT icon_data, icon_mime FROM forward_apps WHERE id=?`
+	if kind == "oidc" {
+		query = `SELECT icon_data, icon_mime FROM oidc_clients WHERE client_id=?`
+	}
+	s.db.QueryRowContext(ctx, query, id).Scan(&data, &mime)
+	return data, mime
 }
 
 // DeleteForward forgets a forward-auth app. It returns the next time someone opens it.

@@ -16,6 +16,7 @@ import (
 
 	gatekeeper "github.com/chr0nzz/gatekeeper"
 	"github.com/chr0nzz/gatekeeper/internal/admin"
+	"github.com/chr0nzz/gatekeeper/internal/appicon"
 	"github.com/chr0nzz/gatekeeper/internal/audit"
 	"github.com/chr0nzz/gatekeeper/internal/auth"
 	gkbackup "github.com/chr0nzz/gatekeeper/internal/backup"
@@ -279,6 +280,17 @@ func main() {
 	attachBase(pub)
 	pub.Get("/manifest.json", serveManifest("manifest.json"))
 	pub.Get("/auth/verify", fwAuth.Verify)
+	appStore := queries.NewAppStore(database)
+	serveAppIcon := func(w http.ResponseWriter, r *http.Request) {
+		key, err := url.PathUnescape(chi.URLParam(r, "key"))
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		data, mime := appStore.Icon(r.Context(), key)
+		appicon.Serve(w, r, data, mime)
+	}
+	pub.Get("/app-icon/{key}", serveAppIcon)
 	pub.Get("/oidc/icon/{id}", func(w http.ResponseWriter, r *http.Request) {
 		oidcStorage.ServeIcon(w, r, chi.URLParam(r, "id"))
 	})
@@ -301,6 +313,7 @@ func main() {
 	adm := chi.NewRouter()
 	attachBase(adm)
 	adm.Get("/manifest-admin.json", serveManifest("manifest-admin.json"))
+	adm.Get("/app-icon/{key}", serveAppIcon)
 	adm.Get("/oidc/icon/{id}", func(w http.ResponseWriter, r *http.Request) {
 		oidcStorage.ServeIcon(w, r, chi.URLParam(r, "id"))
 	})

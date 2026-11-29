@@ -20,7 +20,7 @@
     <h1>All quiet.<br><span>Let someone in.</span></h1>
     <p class="lede">Three steps and the ring starts to light up.</p>
     <div class="todo">
-      <div><span>{{if .HasApps}}<span class="dim">Add your first app</span>{{else}}Add your first app{{end}}</span>{{if .HasApps}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/clients#new-client-dialog">Add app</a>{{end}}</div>
+      <div><span>{{if .HasApps}}<span class="dim">Add your first app</span>{{else}}Add your first app{{end}}</span>{{if .HasApps}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/apps/new">Add app</a>{{end}}</div>
       <div><span>{{if .HasUsers}}<span class="dim">Add a person</span>{{else}}Add a person{{end}}</span>{{if .HasUsers}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/users/new">Add person</a>{{end}}</div>
       <div><span>{{if .HasEmail}}<span class="dim">Set up email</span>{{else}}Set up email{{end}}</span>{{if .HasEmail}}<span class="dim">Done</span>{{else}}<a href="{{$.AdminBase}}/settings">Set up</a>{{end}}</div>
     </div>
@@ -57,7 +57,7 @@
     </svg>
     {{if .Opened}}
     <div class="opened">
-      {{range .Opened}}<a href="{{$.AdminBase}}/apps" title="{{.Name}}, {{.LastUser}}">{{template "app-icon" .}}{{clock .LastAt}}</a>{{end}}
+      {{range .Opened}}<a href="{{$.AdminBase}}/apps/view?key={{.Key}}" title="{{.Name}}, {{.LastUser}}">{{template "app-icon" .}}{{clock .LastAt}}</a>{{end}}
     </div>
     {{end}}
   </section>

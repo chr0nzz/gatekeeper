@@ -231,9 +231,7 @@ func activePageFor(name string) string {
 		return "dashboard"
 	case "admin_users.html", "admin_user_new.html", "admin_user_detail.html":
 		return "users"
-	case "admin_clients.html", "admin_client_claims.html":
-		return "clients"
-	case "admin_apps.html":
+	case "admin_apps.html", "admin_app.html", "admin_app_new.html":
 		return "apps"
 	case "admin_policies.html", "admin_policy_detail.html":
 		return "policies"
@@ -315,16 +313,17 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/users/{id}/passkeys/{passkey}/delete", h.PostUserPasskeyDelete)
 		r.Get("/apps", h.GetApps)
 		r.Post("/apps/edit", h.PostAppEdit)
+		r.Post("/apps/machine", h.PostAppMachine)
 		r.Post("/apps/delete", h.PostAppDelete)
 		r.Post("/apps/key", h.PostAppKey)
 		r.Post("/requests/{id}/approve", h.PostRequestApprove)
 		r.Post("/requests/{id}/decline", h.PostRequestDecline)
-		r.Get("/clients", h.GetClients)
+		r.Get("/clients", h.redirectToApps)
+		r.Get("/apps/new", h.GetNewApp)
+		r.Get("/apps/view", h.GetApp)
 		r.Post("/clients", h.PostCreateClient)
 		r.Post("/clients/{id}/delete", h.PostDeleteClient)
-		r.Post("/clients/{id}/edit", h.PostEditClient)
 		r.Get("/clients/{id}/icon", h.GetClientIcon)
-		r.Get("/clients/{id}/claims", h.GetClientClaims)
 		r.Post("/clients/{id}/claims", h.PostCreateClaim)
 		r.Post("/clients/{id}/claims/{claimID}/delete", h.PostDeleteClaim)
 		r.Get("/clients/{id}/test", h.GetClientTest)
@@ -821,7 +820,7 @@ func (h *Handlers) GetSearch(w http.ResponseWriter, r *http.Request) {
 			for crows.Next() {
 				var id, name string
 				crows.Scan(&id, &name)
-				results = append(results, Result{Label: name, Sub: id, Icon: "clients", URL: h.adminBase + "/clients"})
+				results = append(results, Result{Label: name, Sub: id, Icon: "clients", URL: h.appURL("oidc:"+id, "")})
 			}
 		}
 
@@ -1145,76 +1144,6 @@ func (h *Handlers) PostTogglePasswordless(w http.ResponseWriter, r *http.Request
 	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
 }
 
-func (h *Handlers) GetClients(w http.ResponseWriter, r *http.Request) {
-	clients, err := h.oidcStorage.ListClients(r.Context())
-	if err != nil {
-		http.Error(w, "DB error", http.StatusInternalServerError)
-		return
-	}
-	policies, _ := h.policies.List(r.Context())
-	type PolicyOption struct {
-		ID   string
-		Name string
-	}
-	type ClientWithPolicy struct {
-		oidcstore.ClientRecord
-		PolicyID   string
-		PolicyName string
-	}
-	var enriched []ClientWithPolicy
-	for _, c := range clients {
-		var policyID, policyName string
-		h.db.QueryRowContext(r.Context(), `SELECT COALESCE(policy_id,'') FROM oidc_clients WHERE client_id=?`, c.ClientID).Scan(&policyID)
-		for _, p := range policies {
-			if p.ID == policyID {
-				policyName = p.Name
-				break
-			}
-		}
-		enriched = append(enriched, ClientWithPolicy{ClientRecord: c, PolicyID: policyID, PolicyName: policyName})
-	}
-	var policyOptions []PolicyOption
-	for _, p := range policies {
-		policyOptions = append(policyOptions, PolicyOption{ID: p.ID, Name: p.Name})
-	}
-	h.render(w, r, "admin_clients.html", map[string]interface{}{
-		"Clients":  enriched,
-		"Policies": policyOptions,
-		"BaseURL":  h.baseURL,
-	})
-}
-
-func (h *Handlers) PostCreateClient(w http.ResponseWriter, r *http.Request) {
-	if !h.checkCSRF(r) {
-		http.Error(w, "CSRF check failed", http.StatusForbidden)
-		return
-	}
-	clientID := strings.TrimSpace(r.FormValue("client_id"))
-	clientSecret := strings.TrimSpace(r.FormValue("client_secret"))
-	name := strings.TrimSpace(r.FormValue("name"))
-	iconURL := strings.TrimSpace(r.FormValue("icon_url"))
-	policyID := strings.TrimSpace(r.FormValue("policy_id"))
-	credentialsScopes := strings.TrimSpace(r.FormValue("credentials_scopes"))
-	urisRaw := strings.TrimSpace(r.FormValue("redirect_uris"))
-	var uris []string
-	for _, u := range strings.Split(urisRaw, "\n") {
-		u = strings.TrimSpace(u)
-		if u != "" {
-			uris = append(uris, u)
-		}
-	}
-	if err := h.oidcStorage.CreateClient(r.Context(), clientID, clientSecret, name, iconURL, credentialsScopes, uris); err != nil {
-		clients, _ := h.oidcStorage.ListClients(r.Context())
-		h.render(w, r, "admin_clients.html", map[string]interface{}{"Clients": clients, "Error": err.Error()})
-		return
-	}
-	if policyID != "" {
-		h.db.ExecContext(r.Context(), `UPDATE oidc_clients SET policy_id=? WHERE client_id=?`, policyID, clientID)
-	}
-	h.auditLog.Log(r.Context(), "client.created", "", h.adminIDFromRequest(r), r.RemoteAddr, clientID)
-	http.Redirect(w, r, h.adminBase+"/clients", http.StatusFound)
-}
-
 func (h *Handlers) GetClientIcon(w http.ResponseWriter, r *http.Request) {
 	h.oidcStorage.ServeIcon(w, r, chi.URLParam(r, "id"))
 }
@@ -1227,32 +1156,7 @@ func (h *Handlers) PostDeleteClient(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	h.oidcStorage.DeleteClient(r.Context(), id)
 	h.auditLog.Log(r.Context(), "client.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
-	http.Redirect(w, r, h.adminBase+"/clients", http.StatusFound)
-}
-
-func (h *Handlers) PostEditClient(w http.ResponseWriter, r *http.Request) {
-	if !h.checkCSRF(r) {
-		http.Error(w, "CSRF check failed", http.StatusForbidden)
-		return
-	}
-	id := chi.URLParam(r, "id")
-	name := strings.TrimSpace(r.FormValue("name"))
-	iconURL := strings.TrimSpace(r.FormValue("icon_url"))
-	urisRaw := strings.TrimSpace(r.FormValue("redirect_uris"))
-	newSecret := strings.TrimSpace(r.FormValue("client_secret"))
-	policyID := strings.TrimSpace(r.FormValue("policy_id"))
-	credentialsScopes := strings.TrimSpace(r.FormValue("credentials_scopes"))
-	var uris []string
-	for _, u := range strings.Split(urisRaw, "\n") {
-		if u = strings.TrimSpace(u); u != "" {
-			uris = append(uris, u)
-		}
-	}
-	h.oidcStorage.UpdateClient(r.Context(), id, name, iconURL, newSecret, credentialsScopes, uris)
-	h.db.ExecContext(r.Context(), `UPDATE oidc_clients SET policy_id=? WHERE client_id=?`, policyID, id)
-	h.enforcePolicies(r.Context())
-	h.auditLog.Log(r.Context(), "client.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
-	http.Redirect(w, r, h.adminBase+"/clients", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/apps?ok=deleted", http.StatusFound)
 }
 
 var reservedClaims = map[string]bool{
@@ -1355,22 +1259,6 @@ func (h *Handlers) GetClientTest(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handlers) GetClientClaims(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	var clientName string
-	h.db.QueryRowContext(r.Context(), `SELECT name FROM oidc_clients WHERE client_id=?`, id).Scan(&clientName)
-	if clientName == "" {
-		http.NotFound(w, r)
-		return
-	}
-	claimList, _ := h.claims.List(r.Context(), id)
-	h.render(w, r, "admin_client_claims.html", map[string]interface{}{
-		"ClientID":   id,
-		"ClientName": clientName,
-		"Claims":     claimList,
-	})
-}
-
 func (h *Handlers) PostCreateClaim(w http.ResponseWriter, r *http.Request) {
 	if !h.checkCSRF(r) {
 		http.Error(w, "CSRF check failed", http.StatusForbidden)
@@ -1381,7 +1269,7 @@ func (h *Handlers) PostCreateClaim(w http.ResponseWriter, r *http.Request) {
 	sourceType := r.FormValue("value_source")
 	literal := strings.TrimSpace(r.FormValue("literal_value"))
 	if key == "" || reservedClaims[key] {
-		http.Redirect(w, r, h.adminBase+"/clients/"+id+"/claims", http.StatusFound)
+		http.Redirect(w, r, h.appURL("oidc:"+id, "claims"), http.StatusFound)
 		return
 	}
 	valueSource := sourceType
@@ -1390,7 +1278,7 @@ func (h *Handlers) PostCreateClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	h.claims.Create(r.Context(), id, key, valueSource)
 	h.auditLog.Log(r.Context(), "client.claim_added", "", h.adminIDFromRequest(r), r.RemoteAddr, id+"/"+key)
-	http.Redirect(w, r, h.adminBase+"/clients/"+id+"/claims", http.StatusFound)
+	http.Redirect(w, r, h.appURL("oidc:"+id, "claims"), http.StatusFound)
 }
 
 func (h *Handlers) PostDeleteClaim(w http.ResponseWriter, r *http.Request) {
@@ -1402,7 +1290,7 @@ func (h *Handlers) PostDeleteClaim(w http.ResponseWriter, r *http.Request) {
 	claimID := chi.URLParam(r, "claimID")
 	h.claims.Delete(r.Context(), claimID)
 	h.auditLog.Log(r.Context(), "client.claim_removed", "", h.adminIDFromRequest(r), r.RemoteAddr, id+"/"+claimID)
-	http.Redirect(w, r, h.adminBase+"/clients/"+id+"/claims", http.StatusFound)
+	http.Redirect(w, r, h.appURL("oidc:"+id, "claims"), http.StatusFound)
 }
 
 var integrationSections = []struct{ Key, Label string }{
