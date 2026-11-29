@@ -145,3 +145,16 @@ func TestFirstTodayPage(t *testing.T) {
 		t.Error("an authenticator does not finish the step")
 	}
 }
+
+func TestAdminPagesUseTheAdminIcon(t *testing.T) {
+	a := newAdminHarness(t)
+	pages := map[string]string{"/setup": a.get("/setup").Body.String()}
+	cookie := a.signIn(t)
+	pages["/login"] = a.get("/login").Body.String()
+	pages["/"] = a.get("/", cookie).Body.String()
+	for path, body := range pages {
+		if strings.Contains(body, `"/static/favicon.svg"`) || !strings.Contains(body, "/static/favicon-admin.svg") || !strings.Contains(body, "icon-admin-180.png") || strings.Count(body, `rel="icon"`) != 1 {
+			t.Errorf("%s does not use the admin icon", path)
+		}
+	}
+}
