@@ -46,10 +46,10 @@
 
   <section class="stage">
     <div class="dial-wrap">
-    <svg class="dial" viewBox="-320 -300 640 600" role="img" aria-label="{{.InText}}, {{.Refused}} turned away">
+    <svg class="dial" viewBox="-340 -310 680 620" role="img" aria-label="{{.InText}}, {{.Refused}} turned away">
       {{range $i, $h := .Dial}}<path class="ring {{.Class}}" data-ring="{{$i}}" d="M0-230H80A150 150 0 0 1 230-80V80A150 150 0 0 1 80 230H-80A150 150 0 0 1-230 80V-80A150 150 0 0 1-80-230Z" stroke-dasharray="{{$.DialLength}} {{$.DialGap}}" stroke-dashoffset="{{.Offset}}"/>
       {{if .DotX}}<circle class="dot" cx="{{.DotX}}" cy="{{.DotY}}" r="7"/>{{end}}{{end}}
-      <text x="0" y="-272">Midnight</text><text x="282" y="5">6:00</text><text x="0" y="288">Noon</text><text x="-284" y="5">18:00</text>
+      <text x="0" y="-275">Midnight</text><text class="east" x="274" y="6">6:00</text><text x="0" y="293">Noon</text><text class="west" x="-274" y="6">18:00</text>
       <g class="centre">
       <path class="lock {{if .Alarm}}bad{{else if not .Last}}off{{end}}" d="M-64-146H64A40 40 0 0 1 104-106V22A40 40 0 0 1 64 62H-64A40 40 0 0 1-104 22V-106A40 40 0 0 1-64-146Z"/>
       <g class="hole" transform="translate(0 -40) scale(8.4)"><circle cy="-3.4" r="4.2"/><path d="M-2-1h4l1.7 9.5h-7.4z"/></g>

@@ -830,6 +830,8 @@ dialog::backdrop {
 .dial .lock.bad { fill: var(--danger); }
 .dial .hole { fill: var(--bg-0); }
 .dial text { font-family: var(--font-sans); font-size: 15px; font-weight: 500; fill: var(--tx-2); text-anchor: middle; }
+.dial text.east { text-anchor: start; }
+.dial text.west { text-anchor: end; }
 .dial text.big { font-size: 20px; font-weight: 700; fill: var(--tx-0); }
 .dial text.red { fill: var(--danger); }
 .dial .dot { fill: var(--danger); }
@@ -1084,7 +1086,8 @@ a.slot-box:hover { border-color: var(--ac); }
 .host-btn:hover { border-color: var(--ac); }
 .host-btn[data-remove-host] { color: var(--danger); }
 .host-btn[data-remove-host]:hover { border-color: var(--danger); }
-.dial-wrap { position: relative; width: 100%; max-width: 640px; margin: 0 auto; }
+.dial-wrap { position: relative; width: 100%; max-width: 680px; margin: 0 auto; }
+.dial-wrap .dial { max-width: none; }
 .dial .hit { fill: none; stroke: transparent; stroke-width: 74; pointer-events: stroke; cursor: pointer; outline: none; }
 .dial .ring { transition: opacity 0.15s, stroke-width 0.15s; }
 .dial .centre { transition: opacity 0.15s; }
@@ -1102,7 +1105,7 @@ a.hour-row:hover { border-color: var(--ac); }
 .hour-row b, .hour-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hour-row small { font-size: 13px; color: var(--tx-2); }
 .hour-row time { font-size: 13px; color: var(--tx-2); font-variant-numeric: tabular-nums; }
-@media (max-width: 980px) { .dial-wrap { max-width: 460px; } }
+@media (max-width: 980px) { .dial-wrap { max-width: 490px; } }
 @media (max-width: 560px) { .hour { width: 58%; max-height: 72%; gap: 4px; font-size: 12.5px; line-height: 1.25; } .hour > b { font-size: 17px; } .hour-row { gap: 7px; padding: 1px 8px 1px 2px; border-width: 1.5px; border-radius: 11px; } .hour-row .app-tile { width: 25px; height: 25px; border-radius: 8px; font-size: 12px; } .hour-row > span:not(.app-tile) { line-height: 1.15; } .hour-row b { font-size: 12.5px; } .hour-row small, .hour-row time { font-size: 10.5px; } }
 .host-hint { margin: 2px 0 18px; }
 .release-notes { max-width: 720px; display: block; line-height: 1.6; overflow-wrap: anywhere; }

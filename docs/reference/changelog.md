@@ -14,6 +14,7 @@ search: false
 - Installing either app no longer shows an old icon first. Remove the app and add it again to see it.
 - The sign-in page no longer shows the GateKeeper icon behind an app icon that is see-through.
 - QR codes have the colors of the theme.
+- The red dots on Today no longer touch the hours next to them.
 
 ## v1.0.1
 

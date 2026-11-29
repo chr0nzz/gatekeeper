@@ -19,7 +19,7 @@ const (
 	dialHalf   = 230.0
 	dialCorner = 150.0
 	dialDash   = 0.7
-	dialDot    = 34.0
+	dialDot    = 27.0
 	dialRows   = 4
 	dayFormat  = "2006-01-02"
 )
