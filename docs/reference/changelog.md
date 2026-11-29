@@ -4,6 +4,14 @@ description: What changed in every version.
 search: false
 ---
 
+## v1.0.0-1
+
+A fix for v1.0.0, which is below.
+
+- App opens through forward-auth show in the Log. They only showed on Today.
+- The Log refreshes itself.
+- The version check knows about releases like v1.0.0-1. v1.0.0 does not, so it says it is up to date.
+
 ## v1.0.0
 
 ::: danger Security release

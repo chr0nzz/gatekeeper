@@ -1,7 +1,7 @@
 {{template "admin_base" .}}
 {{define "title"}}Log - GateKeeper Admin{{end}}
 {{define "content"}}
-<div class="split guides log-page">
+<div class="split guides log-page" {{if not .Later}}data-live{{end}}>
   <section class="hero">
     <div class="kicker">Log</div>
     <h1>{{.Title}}<br><span>in order.</span></h1>
@@ -11,7 +11,7 @@
     <nav class="subnav flat" aria-label="Days">{{range .Ranges}}<a class="{{if .On}}on{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</nav>
     <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/audit/export.csv?days={{.Range}}">Download as CSV</a></div>
   </section>
-  <section class="stage">
+  <section class="stage" id="log-list">
     {{if .Later}}<p><a class="link" href="{{.First}}">Back to the newest</a></p>{{end}}
     {{range .Days}}
     <h2 class="stage-title log-day">{{.Label}}</h2>
@@ -22,4 +22,5 @@
     {{if .Older}}<p><a class="btn btn-ghost btn-lg" href="{{.Older}}">Older</a></p>{{end}}
   </section>
 </div>
+<script src="/static/js/log.js"></script>
 {{end}}

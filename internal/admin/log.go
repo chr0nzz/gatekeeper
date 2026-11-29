@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
@@ -30,7 +31,7 @@ type logDay struct {
 }
 
 var logViews = map[string][]string{
-	"in":      {"login.success", "login.passkey", "login.social", "login.qr", "login.handoff", "admin.login", "admin.login.passkey"},
+	"in":      {"login.success", "login.passkey", "login.social", "login.qr", "login.handoff", "app.opened", "admin.login", "admin.login.passkey"},
 	"refused": {"login.failure", "admin.login_failed", "otp.failed", "otp.send_failed", "totp.failed", "forwardauth.denied", "password.reset_invalid", "admin.api_key_denied"},
 }
 
@@ -218,6 +219,8 @@ func logSentence(event, user, actor, actorID, detail string, byAdmin bool, names
 			text += " " + how
 		}
 		return name, text
+	case "app.opened":
+		return name, "opened " + app + ", already signed in"
 	case "forwardauth.denied":
 		return name, withDetail("was refused at %s, no key", app)
 	case "login.handoff":
@@ -237,6 +240,15 @@ func logSentence(event, user, actor, actorID, detail string, byAdmin bool, names
 	return name, text
 }
 
+// logSource is the audit log with the forward-auth apps people opened without signing in again, once for each hour.
+const logSource = `SELECT event, user_id, actor_id, ip, detail, created_at, rowid AS n FROM audit_log WHERE created_at>=? AND created_at<=?
+	UNION ALL
+	SELECT 'app.opened', o.user_id, f.host, '', f.name, MAX(o.at), 0 FROM app_opens o JOIN forward_apps f ON 'fa:'||f.id=o.app_key
+	WHERE o.at>=? AND NOT EXISTS (
+		SELECT 1 FROM audit_log s WHERE s.user_id=o.user_id AND s.actor_id=f.host AND s.created_at/3600=o.at/3600
+		AND s.event IN ('login.success','login.passkey','login.qr','login.handoff'))
+	GROUP BY o.user_id, o.app_key, o.at/3600`
+
 func (h *Handlers) GetAudit(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	q := r.URL.Query()
@@ -247,16 +259,16 @@ func (h *Handlers) GetAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 
-	var conds []string
-	var args []interface{}
+	var since int64
 	if days > 0 {
-		conds = append(conds, "a.created_at>=?")
-		args = append(args, time.Unix(startOfToday(), 0).AddDate(0, 0, 1-days).Unix())
+		since = time.Unix(startOfToday(), 0).AddDate(0, 0, 1-days).Unix()
 	}
+	until := int64(math.MaxInt64)
 	if before > 0 {
-		conds = append(conds, "a.created_at<=?")
-		args = append(args, before)
+		until = before
 	}
+	conds := []string{"a.created_at<=?"}
+	args := []interface{}{since, until, since, until}
 	switch view {
 	case "in", "refused":
 		conds = append(conds, "a.event IN (?"+strings.Repeat(",?", len(logViews[view])-1)+")")
@@ -276,11 +288,9 @@ func (h *Handlers) GetAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	query := `SELECT a.event, COALESCE(NULLIF(u.display_name,''), u.email, NULLIF(au.display_name,''), au.email, ''), COALESCE(u.id,''),
 		COALESCE(NULLIF(aa.display_name,''), aa.email, ''), COALESCE(a.actor_id,''), (aa.id IS NOT NULL), COALESCE(a.ip,''), COALESCE(a.detail,''), a.created_at
-		FROM audit_log a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN admin_users au ON au.id=a.user_id LEFT JOIN admin_users aa ON aa.id=a.actor_id`
-	if len(conds) > 0 {
-		query += " WHERE " + strings.Join(conds, " AND ")
-	}
-	rows, err := h.db.QueryContext(ctx, query+fmt.Sprintf(" ORDER BY a.created_at DESC, a.rowid DESC LIMIT %d", logPage+1), args...)
+		FROM (` + logSource + `) a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN admin_users au ON au.id=a.user_id LEFT JOIN admin_users aa ON aa.id=a.actor_id`
+	query += " WHERE " + strings.Join(conds, " AND ")
+	rows, err := h.db.QueryContext(ctx, query+fmt.Sprintf(" ORDER BY a.created_at DESC, a.n DESC LIMIT %d", logPage+1), args...)
 	if err != nil {
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return
