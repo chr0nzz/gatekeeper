@@ -109,19 +109,6 @@ func (t *TOTPStore) ConfirmEnrollment(ctx context.Context, userID, secret, code 
 		return nil, err
 	}
 
-	codes := make([]string, recoveryCodes)
-	hashes := make([]string, recoveryCodes)
-	ids := make([]string, recoveryCodes)
-	for i := range codes {
-		codes[i] = randomAlphanumeric(recoveryLen)
-		h, err := HashPassword(codes[i])
-		if err != nil {
-			return nil, err
-		}
-		hashes[i] = h
-		ids[i], _ = randomToken(16)
-	}
-
 	tx, err := t.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -137,22 +124,49 @@ func (t *TOTPStore) ConfirmEnrollment(ctx context.Context, userID, secret, code 
 		return nil, err
 	}
 
-	_, err = tx.ExecContext(ctx, `DELETE FROM totp_recovery_codes WHERE user_id=?`, userID)
+	codes, err := replaceRecoveryCodes(ctx, tx, userID)
 	if err != nil {
 		return nil, err
 	}
+	return codes, tx.Commit()
+}
 
-	now := time.Now().Unix()
+func (t *TOTPStore) NewRecoveryCodes(ctx context.Context, userID string) ([]string, error) {
+	tx, err := t.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	codes, err := replaceRecoveryCodes(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return codes, tx.Commit()
+}
+
+func replaceRecoveryCodes(ctx context.Context, tx *sql.Tx, userID string) ([]string, error) {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM totp_recovery_codes WHERE user_id=?`, userID); err != nil {
+		return nil, err
+	}
+	codes := make([]string, recoveryCodes)
 	for i := range codes {
-		_, err = tx.ExecContext(ctx,
-			`INSERT INTO totp_recovery_codes (id, user_id, code_hash, created_at) VALUES (?,?,?,?)`,
-			ids[i], userID, hashes[i], now,
-		)
+		codes[i] = randomAlphanumeric(recoveryLen)
+		hash, err := HashPassword(codes[i])
 		if err != nil {
 			return nil, err
 		}
+		id, err := randomToken(16)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO totp_recovery_codes (id, user_id, code_hash, created_at) VALUES (?,?,?,?)`,
+			id, userID, hash, time.Now().Unix(),
+		); err != nil {
+			return nil, err
+		}
 	}
-	return codes, tx.Commit()
+	return codes, nil
 }
 
 // Validate checks a TOTP code for a user (+-1 window).

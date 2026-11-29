@@ -21,6 +21,8 @@ const (
 	otpMaxIssuePerWindow = 3
 )
 
+var ErrOTPLimit = errors.New("too many code requests, please wait before requesting another")
+
 // OTPStore manages email one-time passwords.
 type OTPStore struct {
 	db        *sql.DB
@@ -35,7 +37,7 @@ func NewOTPStore(db *sql.DB, secretKey []byte) *OTPStore {
 // Issue generates a 6-digit OTP, stores its HMAC, and returns the plaintext code.
 func (o *OTPStore) Issue(ctx context.Context, userID string) (string, error) {
 	if err := o.checkLockout(ctx, userID); err != nil {
-		return "", err
+		return "", fmt.Errorf("%w: %w", ErrOTPLimit, err)
 	}
 	var issued int
 	o.db.QueryRowContext(ctx,
@@ -43,7 +45,7 @@ func (o *OTPStore) Issue(ctx context.Context, userID string) (string, error) {
 		userID, time.Now().Add(-otpTTL).Unix(),
 	).Scan(&issued)
 	if issued >= otpMaxIssuePerWindow {
-		return "", errors.New("too many code requests, please wait before requesting another")
+		return "", ErrOTPLimit
 	}
 
 	code := fmt.Sprintf("%06d", cryptoRandIntn(1000000))
@@ -53,6 +55,10 @@ func (o *OTPStore) Issue(ctx context.Context, userID string) (string, error) {
 		uuid.New().String(), userID, o.hmacCode(code), now.Unix(), now.Add(otpTTL).Unix(),
 	)
 	return code, err
+}
+
+func (o *OTPStore) Discard(ctx context.Context, userID, code string) {
+	o.db.ExecContext(ctx, `DELETE FROM otps WHERE user_id=? AND code=? AND used=0`, userID, o.hmacCode(code))
 }
 
 // Verify validates a code for a user. Returns nil on success.

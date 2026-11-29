@@ -58,6 +58,7 @@ func (h *Handlers) PostBackupSettings(w http.ResponseWriter, r *http.Request) {
 	set("backup_schedule", r.FormValue("backup_schedule"))
 	set("backup_retention", r.FormValue("backup_retention"))
 
+	h.auditLog.Log(r.Context(), "backup.settings_updated", "", h.adminIDFromRequest(r), r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/backups?ok=Settings+saved", http.StatusSeeOther)
 }
 

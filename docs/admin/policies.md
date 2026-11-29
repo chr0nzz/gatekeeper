@@ -63,6 +63,10 @@ forward_auth auth.example.com {
 
 If no `?policy=` parameter is given, any authenticated user is allowed through.
 
+## Removing access
+
+Removing a user from a policy also ends their tokens for the OIDC clients that use it. A policy cannot be deleted while a client uses it. Change the client first.
+
 ## Credential injection
 
 Some apps have no SSO support of their own and ask for a username and password every time. Credential injection lets GateKeeper supply those credentials after a successful ForwardAuth check, so users never see the app's own prompt.

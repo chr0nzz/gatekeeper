@@ -29,12 +29,33 @@ type SessionData struct {
 type SessionStore struct {
 	db           *sql.DB
 	getTTL       func() time.Duration
+	getMaxAge    func() time.Duration
 	cookieDomain string
 }
 
 // NewSessionStore creates a SessionStore whose TTL is read on every operation.
 func NewSessionStore(db *sql.DB, getTTL func() time.Duration, cookieDomain string) *SessionStore {
 	return &SessionStore{db: db, getTTL: getTTL, cookieDomain: cookieDomain}
+}
+
+// SetMaxAge installs the limit after which a session ends even when it is in use. Zero means no limit.
+func (s *SessionStore) SetMaxAge(fn func() time.Duration) {
+	s.getMaxAge = fn
+}
+
+// cookieLife outlasts the server session, which ends on its own when it is idle for too long.
+func (s *SessionStore) cookieLife() time.Duration {
+	if limit := s.maxAge(); limit > 0 {
+		return limit
+	}
+	return 400 * 24 * time.Hour
+}
+
+func (s *SessionStore) maxAge() time.Duration {
+	if s.getMaxAge == nil {
+		return 0
+	}
+	return s.getMaxAge()
 }
 
 // Create starts a session and sets its cookie across the configured cookie domain.
@@ -73,7 +94,7 @@ func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data Sessi
 		Value:    token,
 		Path:     "/",
 		Domain:   domain,
-		Expires:  expires,
+		Expires:  now.Add(s.cookieLife()),
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
@@ -90,11 +111,11 @@ func (s *SessionStore) Get(r *http.Request) (*SessionData, string, error) {
 	id := hashToken(cookie.Value)
 	now := time.Now()
 	var raw string
-	var expiresAt int64
+	var createdAt int64
 	err = s.db.QueryRowContext(r.Context(),
-		`SELECT data, expires_at FROM sessions WHERE id=? AND expires_at>?`,
+		`SELECT data, created_at FROM sessions WHERE id=? AND expires_at>?`,
 		id, now.Unix(),
-	).Scan(&raw, &expiresAt)
+	).Scan(&raw, &createdAt)
 	if err == sql.ErrNoRows {
 		return nil, "", nil
 	}
@@ -105,9 +126,20 @@ func (s *SessionStore) Get(r *http.Request) (*SessionData, string, error) {
 	if err := json.Unmarshal([]byte(raw), &data); err != nil {
 		return nil, "", err
 	}
+	expires := now.Add(s.getTTL())
+	if limit := s.maxAge(); limit > 0 {
+		end := time.Unix(createdAt, 0).Add(limit)
+		if !now.Before(end) {
+			s.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE id=?`, id)
+			return nil, "", nil
+		}
+		if end.Before(expires) {
+			expires = end
+		}
+	}
 	s.db.ExecContext(r.Context(),
 		`UPDATE sessions SET last_seen=?, expires_at=? WHERE id=?`,
-		now.Unix(), now.Add(s.getTTL()).Unix(), id,
+		now.Unix(), expires.Unix(), id,
 	)
 	return &data, id, nil
 }

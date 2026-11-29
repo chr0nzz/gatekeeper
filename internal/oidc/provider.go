@@ -287,7 +287,9 @@ func (s *Storage) TokenRequestByRefreshToken(ctx context.Context, refreshToken s
 	err := s.db.QueryRowContext(ctx,
 		`SELECT t.auth_request_id, t.client_id, t.user_id, t.scopes FROM oidc_tokens t
 		 JOIN users u ON u.id = t.user_id
-		 WHERE t.refresh_token=? AND t.refresh_expires>? AND u.disabled=0`,
+		 WHERE t.refresh_token=? AND t.refresh_expires>? AND u.disabled=0
+		   AND NOT EXISTS (SELECT 1 FROM oidc_clients c WHERE c.client_id=t.client_id AND c.policy_id!=''
+		     AND NOT EXISTS (SELECT 1 FROM policy_members pm WHERE pm.policy_id=c.policy_id AND pm.user_id=t.user_id))`,
 		refreshToken, now.Unix(),
 	).Scan(&r.id, &r.clientID, &r.userID, &scopesRaw)
 	if err == sql.ErrNoRows {
@@ -312,6 +314,14 @@ func (s *Storage) TerminateSession(ctx context.Context, userID, clientID string)
 
 func (s *Storage) RevokeUserTokens(ctx context.Context, userID string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM oidc_tokens WHERE user_id=?`, userID)
+	return err
+}
+
+func (s *Storage) RevokeTokensOutsidePolicy(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx,
+		`DELETE FROM oidc_tokens WHERE user_id IS NOT NULL AND EXISTS (
+		   SELECT 1 FROM oidc_clients c WHERE c.client_id=oidc_tokens.client_id AND c.policy_id!=''
+		     AND NOT EXISTS (SELECT 1 FROM policy_members pm WHERE pm.policy_id=c.policy_id AND pm.user_id=oidc_tokens.user_id))`)
 	return err
 }
 

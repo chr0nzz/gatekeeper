@@ -103,10 +103,28 @@ func (p *PolicyStore) Create(ctx context.Context, name, description string) erro
 	return err
 }
 
-// Delete removes a policy and its members.
+var ErrPolicyInUse = errors.New("policy is used by an app")
+
+// Delete removes a policy and its members, and refuses while an app uses it.
 func (p *PolicyStore) Delete(ctx context.Context, id string) error {
-	_, err := p.db.ExecContext(ctx, `DELETE FROM policies WHERE id=?`, id)
-	return err
+	tx, err := p.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var used int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM oidc_clients WHERE policy_id=?`, id).Scan(&used); err != nil {
+		return err
+	}
+	if used > 0 {
+		return ErrPolicyInUse
+	}
+	for _, q := range []string{`DELETE FROM policy_members WHERE policy_id=?`, `DELETE FROM policies WHERE id=?`} {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // AddMember adds a user to a policy.

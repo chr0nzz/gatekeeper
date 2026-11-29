@@ -1,8 +1,11 @@
 package ui
 
 import (
+	"bufio"
 	"context"
 	"database/sql"
+	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -34,6 +37,7 @@ type uiHarness struct {
 	users    *queries.UserStore
 	otps     *auth.OTPStore
 	handoff  *auth.HandoffStore
+	smtpPort *int
 }
 
 func newUIHarness(t *testing.T) *uiHarness {
@@ -55,12 +59,16 @@ func newUIHarness(t *testing.T) *uiHarness {
 	if err != nil {
 		t.Fatalf("renderer: %v", err)
 	}
+	smtpPort := new(int)
+	*smtpPort = startFakeSMTP(t)
 	oidcStorage := oidcstore.NewStorage(conn, "https://auth.example.com")
 	if err := oidcStorage.EnsureSigningKey(context.Background()); err != nil {
 		t.Fatalf("signing key: %v", err)
 	}
 
-	m := mailer.New(func(ctx context.Context) mailer.Settings { return mailer.Settings{} })
+	m := mailer.New(func(ctx context.Context) mailer.Settings {
+		return mailer.Settings{Host: "127.0.0.1", Port: *smtpPort, From: "auth@example.com", TLS: "none"}
+	})
 
 	h := New(
 		conn, users, sessions, otps,
@@ -88,7 +96,49 @@ func newUIHarness(t *testing.T) *uiHarness {
 
 	return &uiHarness{
 		h: h, db: conn, router: r, settings: settings,
-		sessions: sessions, users: users, otps: otps, handoff: handoff,
+		sessions: sessions, users: users, otps: otps, handoff: handoff, smtpPort: smtpPort,
+	}
+}
+
+func startFakeSMTP(t *testing.T) int {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("smtp listen: %v", err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go serveFakeSMTP(c)
+		}
+	}()
+	return l.Addr().(*net.TCPAddr).Port
+}
+
+func serveFakeSMTP(c net.Conn) {
+	defer c.Close()
+	fmt.Fprint(c, "220 test\r\n")
+	inData := false
+	for lines := bufio.NewScanner(c); lines.Scan(); {
+		line := lines.Text()
+		switch {
+		case inData && line != ".":
+		case inData:
+			inData = false
+			fmt.Fprint(c, "250 ok\r\n")
+		case strings.HasPrefix(line, "DATA"):
+			inData = true
+			fmt.Fprint(c, "354 go\r\n")
+		case strings.HasPrefix(line, "QUIT"):
+			fmt.Fprint(c, "221 bye\r\n")
+			return
+		default:
+			fmt.Fprint(c, "250 ok\r\n")
+		}
 	}
 }
 

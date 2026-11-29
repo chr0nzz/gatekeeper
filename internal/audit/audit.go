@@ -13,6 +13,8 @@ const (
 	EventLoginFailure      = "login.failure"
 	EventLoginPasskey      = "login.passkey"
 	EventOTPSent           = "otp.sent"
+	EventOTPSendFailed     = "otp.send_failed"
+	EventTOTPNewCodes      = "totp.recovery_renewed"
 	EventOTPVerified       = "otp.verified"
 	EventOTPFailed         = "otp.failed"
 	EventTOTPEnrolled      = "totp.enrolled"

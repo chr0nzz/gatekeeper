@@ -157,9 +157,10 @@
         <form method="POST" action="{{$.AdminBase}}/profile/totp/disable">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="field" style="margin-bottom:8px">
-            <span class="field-label">Enter an authenticator or recovery code to remove</span>
+            <span class="field-label">Authenticator or recovery code</span>
             <input class="input mono" type="text" name="code" required autocomplete="one-time-code" placeholder="000000" style="max-width:200px;letter-spacing:0.12em">
           </label>
+          <button type="submit" class="btn btn-ghost btn-sm" formaction="{{$.AdminBase}}/profile/totp/recovery-codes">New recovery codes</button>
           <button type="submit" class="btn btn-danger btn-sm">Remove authenticator</button>
         </form>
       </div>

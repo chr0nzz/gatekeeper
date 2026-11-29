@@ -47,12 +47,14 @@ Set a retention period in **Settings - Audit log**. Events older than the config
 | `login.handoff` | ok | An existing sign-in reached a protected site on another domain |
 | `forwardauth.denied` | err | A signed-in user was refused by a site's access policy |
 | `otp.sent` | info | Email OTP dispatched |
+| `otp.send_failed` | err | The email code could not be sent |
 | `otp.verified` | ok | Email OTP accepted |
 | `otp.failed` | err | Wrong OTP code |
 | `totp.enrolled` | ok | Authenticator app enrolled |
 | `totp.verified` | ok | Authenticator code accepted |
 | `totp.failed` | err | Wrong authenticator code |
 | `totp.recovery_used` | warn | Recovery code consumed |
+| `totp.recovery_renewed` | info | New recovery codes were made |
 | `totp.revoked` | warn | TOTP enrollment removed |
 | `passkey.registered` | ok | New passkey added |
 | `passkey.revoked` | warn | Passkey removed |
@@ -71,6 +73,26 @@ Set a retention period in **Settings - Audit log**. Events older than the config
 | `admin.login_failed` | err | Admin login attempt failed |
 | `admin.logout` | info | Admin signed out |
 | `admin.password_set` | warn | Admin set a user's password directly |
+| `admin.setup` | info | First admin created |
+| `admin.profile_updated` | info | Admin changed their display name |
+| `client.created` | ok | App added |
+| `client.updated` | info | App changed |
+| `client.deleted` | warn | App deleted |
+| `policy.created` | ok | Policy added |
+| `policy.deleted` | warn | Policy deleted |
+| `policy.member_added` | info | User added to a policy |
+| `policy.member_removed` | info | User removed from a policy |
+| `policy.sign_in_set` | info | Credential injection set |
+| `policy.sign_in_cleared` | info | Credential injection removed |
+| `settings.updated` | info | Settings saved |
+| `social.settings_updated` | info | Social login settings saved |
+| `backup.settings_updated` | info | Backup settings saved |
+| `webhook.created` | ok | Webhook added |
+| `webhook.updated` | info | Webhook changed |
+| `webhook.toggled` | info | Webhook turned on or off |
+| `webhook.tested` | info | Test message sent |
+| `webhook.deleted` | warn | Webhook deleted |
+| `user.passwordless_changed` | info | Passwordless sign-in turned on or off |
 | `user.created` | ok | New user account created |
 | `user.disabled` | warn | Account disabled |
 | `user.enabled` | ok | Account re-enabled |

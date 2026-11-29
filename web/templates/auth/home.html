@@ -166,6 +166,7 @@
             </div>
           </div>
           {{if .TOTPEnabled}}
+          <a href="/profile/totp/recovery-codes" class="btn btn-ghost btn-sm">New recovery codes</a>
           <a href="/profile/totp/disable" class="btn btn-ghost btn-sm">Remove</a>
           {{else}}
           <a href="/profile/totp/enroll" class="btn btn-ghost btn-sm">Set up</a>

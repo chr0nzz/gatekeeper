@@ -3,6 +3,7 @@ package queries
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 )
 
@@ -14,8 +15,9 @@ type SecretCipher interface {
 
 // SettingsStore reads and writes application settings, encrypting secret keys.
 type SettingsStore struct {
-	db     *sql.DB
-	cipher SecretCipher
+	db       *sql.DB
+	cipher   SecretCipher
+	defaults map[string]string
 }
 
 // NewSettingsStore creates a SettingsStore.
@@ -37,10 +39,20 @@ func IsSecretKey(key string) bool {
 		strings.HasSuffix(key, "_secret_key")
 }
 
+// SetDefaults installs the values used for settings that were never saved.
+func (s *SettingsStore) SetDefaults(defaults map[string]string) {
+	s.defaults = defaults
+}
+
 // Get returns the stored value for key, or fallback if not set.
 func (s *SettingsStore) Get(ctx context.Context, key, fallback string) string {
 	var val string
 	err := s.db.QueryRowContext(ctx, `SELECT value FROM settings WHERE key=?`, key).Scan(&val)
+	if errors.Is(err, sql.ErrNoRows) {
+		if def, ok := s.defaults[key]; ok {
+			return def
+		}
+	}
 	if err != nil {
 		return fallback
 	}

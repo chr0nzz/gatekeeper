@@ -95,3 +95,5 @@ When a social login creates a new user, the [registration mode](/admin/registrat
 | `approval` | Account created in pending state, admin must approve |
 
 Domain restrictions from **Allowed domains for registration** also apply.
+
+Users with an authenticator app enter a code after signing in with a provider. **Allowed email domains** applies to social, passkey and QR sign-in too.

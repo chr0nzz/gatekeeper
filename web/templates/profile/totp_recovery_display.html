@@ -3,7 +3,7 @@
 {{define "content"}}
 <div class="auth-wrap bg-grid">
   <div class="auth-card" style="max-width:480px">
-    <h1>Save your recovery codes</h1>
+    <h1>{{if .Codes}}Save your recovery codes{{else}}New recovery codes{{end}}</h1>
     {{if .Codes}}
     <div class="alert alert-warn" style="margin-bottom:20px"><b>Save these now.</b><p>Each code works once. They will not be shown again.</p></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:20px">
@@ -13,8 +13,14 @@
     </div>
     <a href="/" class="btn btn-primary" style="display:block;text-align:center;height:40px;line-height:40px;font-size:14px">I've saved my codes</a>
     {{else}}
-    <p style="color:var(--tx-2)">Recovery codes are only shown immediately after TOTP enrollment.</p>
-    <a href="/" class="btn btn-ghost" style="display:block;text-align:center;margin-top:16px">Go home</a>
+    <p class="lede">Your old recovery codes stop working.</p>
+    {{if .Error}}<div class="alert alert-err" style="margin-bottom:18px"><b>{{.Error}}</b></div>{{end}}
+    <form method="POST" action="/profile/totp/recovery-codes">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label class="field"><span class="field-label">Authenticator code</span><input class="input mono" type="text" name="code" required autofocus maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></label>
+      <button type="submit" class="btn btn-primary" style="width:100%;height:40px;font-size:14px">Make new codes</button>
+    </form>
+    <a href="/" class="btn btn-ghost" style="display:block;text-align:center;margin-top:12px">Cancel</a>
     {{end}}
   </div>
 </div>

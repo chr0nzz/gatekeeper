@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -293,6 +294,7 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/profile/totp/enroll", h.GetTOTPEnroll)
 		r.Post("/profile/totp/enroll", h.PostTOTPEnroll)
 		r.Get("/profile/totp/recovery-codes", h.GetTOTPRecoveryCodes)
+		r.Post("/profile/totp/recovery-codes", h.PostTOTPRecoveryCodes)
 		r.Get("/profile/totp/disable", h.GetTOTPDisable)
 		r.Post("/profile/totp/disable", h.PostTOTPDisable)
 		r.Get("/register/passkey", h.GetPasskeyRegister)
@@ -459,7 +461,9 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if (password == "" || loginMode == "passwordless") && user.PasswordlessEnabled {
-		h.handleOTPDispatch(w, r, user.ID, redirectURI, oidcRequest, "passwordless")
+		if msg := h.handleOTPDispatch(w, r, user, redirectURI, oidcRequest, "passwordless"); msg != "" {
+			loginErr(msg)
+		}
 		return
 	}
 
@@ -494,28 +498,36 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.handleOTPDispatch(w, r, user.ID, redirectURI, oidcRequest, "password")
+	if msg := h.handleOTPDispatch(w, r, user, redirectURI, oidcRequest, "password"); msg != "" {
+		loginErr(msg)
+	}
 }
 
-func (h *Handlers) handleOTPDispatch(w http.ResponseWriter, r *http.Request, userID, redirectURI, oidcRequest, method string) {
-	code, err := h.otps.Issue(r.Context(), userID)
+func (h *Handlers) handleOTPDispatch(w http.ResponseWriter, r *http.Request, user *queries.User, redirectURI, oidcRequest, method string) string {
+	code, err := h.otps.Issue(r.Context(), user.ID)
+	if errors.Is(err, auth.ErrOTPLimit) {
+		return "Too many codes or wrong attempts. Try again in 10 minutes."
+	}
 	if err != nil {
-		http.Error(w, "Could not issue OTP", http.StatusInternalServerError)
-		return
+		slog.Error("issue login code failed", "user_id", user.ID, "err", err)
+		return "Could not create a sign-in code. Please try again."
 	}
-	user, _ := h.users.GetByID(r.Context(), userID)
-	if user != nil {
-		h.mailer.SendOTP(r.Context(), user.Email, code) //nolint
+	if err := h.mailer.SendOTP(r.Context(), user.Email, code); err != nil {
+		slog.Error("send login code failed", "user_id", user.ID, "err", err)
+		h.otps.Discard(r.Context(), user.ID, code)
+		h.auditLog.Log(r.Context(), audit.EventOTPSendFailed, user.ID, "", r.RemoteAddr, "email could not be sent")
+		return "The sign-in code could not be emailed. Please try again or contact your admin."
 	}
-	h.auditLog.Log(r.Context(), audit.EventOTPSent, userID, "", r.RemoteAddr, "")
+	h.auditLog.Log(r.Context(), audit.EventOTPSent, user.ID, "", r.RemoteAddr, "")
 	h.sessions.Create(w, r, auth.SessionData{
-		UserID:        userID,
+		UserID:        user.ID,
 		PendingOTP:    true,
 		RedirectURI:   redirectURI,
 		OIDCRequestID: oidcRequest,
 		LoginMethod:   method,
 	})
 	http.Redirect(w, r, "/login/otp", http.StatusFound)
+	return ""
 }
 
 func (h *Handlers) GetOTP(w http.ResponseWriter, r *http.Request) {
@@ -545,11 +557,7 @@ func (h *Handlers) PostOTP(w http.ResponseWriter, r *http.Request) {
 	if rememberDevice(r) {
 		h.trustedDevices.Trust(w, r, data.UserID)
 	}
-	method := data.LoginMethod
-	if method == "" {
-		method = "password"
-	}
-	h.completeLogin(w, r, sessID, data, method)
+	h.completeFactorLogin(w, r, sessID, data)
 }
 
 func (h *Handlers) GetTOTP(w http.ResponseWriter, r *http.Request) {
@@ -578,7 +586,7 @@ func (h *Handlers) PostTOTP(w http.ResponseWriter, r *http.Request) {
 	if rememberDevice(r) {
 		h.trustedDevices.Trust(w, r, data.UserID)
 	}
-	h.completeLogin(w, r, sessID, data, "password")
+	h.completeFactorLogin(w, r, sessID, data)
 }
 
 func (h *Handlers) GetTOTPRecovery(w http.ResponseWriter, r *http.Request) {
@@ -604,7 +612,7 @@ func (h *Handlers) PostTOTPRecovery(w http.ResponseWriter, r *http.Request) {
 	if rememberDevice(r) {
 		h.trustedDevices.Trust(w, r, data.UserID)
 	}
-	h.completeLogin(w, r, sessID, data, "password")
+	h.completeFactorLogin(w, r, sessID, data)
 }
 
 func (h *Handlers) loginActor(ctx context.Context, oidcRequestID, redirectURI string) string {
@@ -624,6 +632,19 @@ func (h *Handlers) loginActor(ctx context.Context, oidcRequestID, redirectURI st
 		}
 	}
 	return ""
+}
+
+const socialMethodPrefix = "social:"
+
+func (h *Handlers) completeFactorLogin(w http.ResponseWriter, r *http.Request, sessID string, data *auth.SessionData) {
+	method := data.LoginMethod
+	if provider, ok := strings.CutPrefix(method, socialMethodPrefix); ok {
+		h.auditLog.Log(r.Context(), "login.social", data.UserID, provider, r.RemoteAddr, "")
+		method = ""
+	} else if method == "" {
+		method = "password"
+	}
+	h.completeLogin(w, r, sessID, data, method)
 }
 
 func (h *Handlers) completeLogin(w http.ResponseWriter, r *http.Request, sessID string, data *auth.SessionData, method string) {
@@ -648,6 +669,11 @@ func (h *Handlers) finishLogin(w http.ResponseWriter, r *http.Request, sessID st
 	if user == nil || user.Disabled {
 		h.sessions.Destroy(w, r, sessID)
 		return "/login?social_err=account_disabled", ""
+	}
+	if !h.emailDomainAllowed(r, user.Email) {
+		h.sessions.Destroy(w, r, sessID)
+		h.auditLog.Log(r.Context(), audit.EventLoginFailure, user.ID, "", r.RemoteAddr, "domain not allowed: "+user.Email)
+		return "/login?social_err=domain_not_allowed", ""
 	}
 	h.confirmSocialLink(w, r, user.ID)
 	data.PendingOTP = false
@@ -834,6 +860,10 @@ func (h *Handlers) PostPasskeyLoginFinish(w http.ResponseWriter, r *http.Request
 	if user, _ := h.users.GetByID(r.Context(), userID); user == nil || user.Disabled {
 		h.auditLog.Log(r.Context(), audit.EventLoginFailure, userID, "", r.RemoteAddr, "passkey for disabled or deleted account")
 		http.Error(w, "authentication failed", http.StatusUnauthorized)
+		return
+	} else if !h.emailDomainAllowed(r, user.Email) {
+		h.auditLog.Log(r.Context(), audit.EventLoginFailure, userID, "", r.RemoteAddr, "domain not allowed: "+user.Email)
+		http.Error(w, "Your email domain is not allowed here.", http.StatusForbidden)
 		return
 	}
 	sessData := auth.SessionData{UserID: userID, RedirectURI: redirectURI, OIDCRequestID: oidcRequest}
@@ -1212,7 +1242,31 @@ func (h *Handlers) PostTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) GetTOTPRecoveryCodes(w http.ResponseWriter, r *http.Request) {
-	h.render(w, "totp_recovery_display.html", nil)
+	h.renderCSRF(w, r, "totp_recovery_display.html", nil)
+}
+
+func (h *Handlers) PostTOTPRecoveryCodes(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "invalid request", http.StatusForbidden)
+		return
+	}
+	data, _, err := h.sessions.Get(r)
+	if err != nil || data == nil {
+		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
+	if err := h.totp.Validate(r.Context(), data.UserID, strings.TrimSpace(r.FormValue("code"))); err != nil {
+		h.auditLog.Log(r.Context(), audit.EventTOTPFailed, data.UserID, "", r.RemoteAddr, "new recovery codes")
+		h.renderCSRF(w, r, "totp_recovery_display.html", map[string]interface{}{"Error": err.Error()})
+		return
+	}
+	codes, err := h.totp.NewRecoveryCodes(r.Context(), data.UserID)
+	if err != nil {
+		http.Error(w, "Could not create recovery codes", http.StatusInternalServerError)
+		return
+	}
+	h.auditLog.Log(r.Context(), audit.EventTOTPNewCodes, data.UserID, "", r.RemoteAddr, "")
+	h.render(w, "totp_recovery_display.html", map[string]interface{}{"Codes": codes})
 }
 
 func (h *Handlers) GetTOTPDisable(w http.ResponseWriter, r *http.Request) {
@@ -1576,6 +1630,8 @@ func socialErrMsg(code string) string {
 		return "No account is linked to this social login. Contact an administrator."
 	case "account_disabled":
 		return "Your account is disabled."
+	case "domain_not_allowed":
+		return "Your email domain is not allowed here."
 	case "already_linked":
 		return "This social account is already linked to a different user."
 	case "link_required":
@@ -1719,6 +1775,10 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 				http.Redirect(w, r, "/login?social_err=no_account", http.StatusFound)
 				return
 			}
+			if !h.registrationDomainAllowed(r, profile.Email) {
+				http.Redirect(w, r, "/login?social_err=domain_not_allowed", http.StatusFound)
+				return
+			}
 			if mode == "approval" {
 				newID, err := h.users.CreatePending(r.Context(), strings.ToLower(profile.Email), "")
 				if err != nil {
@@ -1747,10 +1807,15 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sd := auth.SessionData{UserID: userID, OIDCRequestID: oidcReq}
+	sd := auth.SessionData{UserID: userID, OIDCRequestID: oidcReq, LoginMethod: socialMethodPrefix + provider}
+	if user.TOTPEnabled && !h.trustedDevices.IsTrusted(r, userID) {
+		sd.PendingTOTP = true
+		h.sessions.Create(w, r, sd)
+		http.Redirect(w, r, "/login/totp", http.StatusFound)
+		return
+	}
 	sessID, _ := h.sessions.Create(w, r, sd)
-	h.auditLog.Log(r.Context(), "login.social", userID, provider, r.RemoteAddr, "")
-	h.completeLogin(w, r, sessID, &sd, "")
+	h.completeFactorLogin(w, r, sessID, &sd)
 }
 
 func (h *Handlers) PostSocialDisconnect(w http.ResponseWriter, r *http.Request) {

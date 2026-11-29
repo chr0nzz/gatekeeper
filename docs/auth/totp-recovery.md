@@ -19,11 +19,19 @@ Recovery codes look like this: `aB-3x-Qz-7m-Kp`. They are case-sensitive. GateKe
 
 If you have used all your recovery codes and cannot log in, an admin can revoke your TOTP enrollment from `/users/:id`. After that, you can log in with email OTP and re-enroll TOTP if you want.
 
-If you are the only admin and have lost access, you will need to manually update the database. Connect to the SQLite file and set `totp_enabled=0` for your record in the `admin_users` table.
+Another admin can turn off two-factor login for an admin from `/admins` with **Reset 2FA**.
+
+If you are the only admin, run this command where GateKeeper runs:
+
+```bash
+docker exec gatekeeper ./gatekeeper reset-admin-2fa admin@example.com
+```
+
+Then sign in with your password and set up the authenticator again.
 
 ## What to do if you lose your codes
 
-If you still have access to your authenticator app, log in normally and then go to `/profile/totp/enroll` to re-enroll. This generates a new set of recovery codes and invalidates the old ones.
+If you still have your authenticator app, go to `/profile/totp/recovery-codes` and enter a code. You get 8 new recovery codes and the old ones stop working. Admins do this from **My account**.
 
 If you have neither your authenticator app nor your recovery codes, contact your admin to revoke your TOTP enrollment.
 

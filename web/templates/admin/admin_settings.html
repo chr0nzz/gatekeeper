@@ -57,6 +57,11 @@
           <input class="input" type="number" name="session_ttl_hours" value="{{.SessionTTL}}" min="1" max="720" placeholder="8" style="max-width:120px">
           <span class="field-hint">Default 8. Maximum 720 (30 days).</span>
         </label>
+        <label class="field">
+          <span class="field-label">Longest session (days)</span>
+          <input class="input" type="number" name="session_max_days" value="{{.SessionMaxDays}}" min="0" max="3650" style="max-width:120px">
+          <span class="field-hint">Users sign in again after this many days, even if they are active. Default 30. 0 means no limit.</span>
+        </label>
         <label class="field" style="margin-bottom:0">
           <span class="field-label">Protected app domains</span>
           <textarea class="input mono" name="redirect_allowed_hosts" rows="3" placeholder=".example.net&#10;app.example.org" style="resize:vertical;line-height:1.5">{{.RedirectAllowedHosts}}</textarea>

@@ -53,6 +53,14 @@ func main() {
 	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level})))
 
+	if len(os.Args) > 1 {
+		if err := runCommand(cfg, os.Args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	database, err := db.Open(cfg.DBPath)
 	if err != nil {
 		slog.Error("database error", "err", err)
@@ -72,6 +80,11 @@ func main() {
 	qrTokenStore := queries.NewQRTokenStore(database)
 	settingsStore := queries.NewSettingsStore(database)
 	settingsStore.SetCipher(auth.NewSettingsCipher([]byte(cfg.SecretKey)))
+	settingsStore.SetDefaults(map[string]string{
+		"allowed_email_domains":        cfg.AllowedEmailDomains,
+		"registration_mode":            cfg.RegistrationMode,
+		"registration_allowed_domains": cfg.RegistrationAllowedDomains,
+	})
 	backupStore := queries.NewBackupStore(database)
 	{
 		ctx := context.Background()
@@ -100,6 +113,14 @@ func main() {
 		}
 		return time.Duration(cfg.SessionTTLHours) * time.Hour
 	}, cfg.CookieDomain)
+
+	sessionStore.SetMaxAge(func() time.Duration {
+		days, err := strconv.Atoi(settingsStore.Get(context.Background(), "session_max_days", "30"))
+		if err != nil {
+			days = 30
+		}
+		return time.Duration(days) * 24 * time.Hour
+	})
 
 	envSMTP := mailer.Settings{
 		Host: cfg.SMTPHost, Port: cfg.SMTPPort,
@@ -380,6 +401,34 @@ func main() {
 		slog.Error("server error", "err", err)
 		os.Exit(1)
 	}
+}
+
+func runCommand(cfg *config.Config, args []string) error {
+	if len(args) != 2 || args[0] != "reset-admin-2fa" {
+		return fmt.Errorf("usage: gatekeeper reset-admin-2fa <admin email>")
+	}
+	if _, err := os.Stat(cfg.DBPath); err != nil {
+		return fmt.Errorf("open database: %w", err)
+	}
+	conn, err := db.OpenSnapshot(cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	ctx := context.Background()
+	target, err := queries.NewAdminStore(conn).GetByEmail(ctx, strings.TrimSpace(args[1]))
+	if err != nil {
+		return err
+	}
+	if target == nil {
+		return fmt.Errorf("no admin with the email %s", args[1])
+	}
+	if err := auth.NewTOTPStore(conn, []byte(cfg.SecretKey)).Revoke(ctx, "admin:"+target.ID); err != nil {
+		return err
+	}
+	audit.New(conn).Log(ctx, audit.EventTOTPRevoked, target.ID, "", "", "reset-admin-2fa command")
+	fmt.Printf("Two-factor login is off for %s. Sign in with the password and set it up again.\n", target.Email)
+	return nil
 }
 
 func newServer(addr string, h http.Handler) *http.Server {

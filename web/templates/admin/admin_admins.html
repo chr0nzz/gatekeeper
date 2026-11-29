@@ -39,7 +39,7 @@
         <th>Admin</th>
         <th>Email</th>
         <th>Added</th>
-        <th style="width:48px"></th>
+        <th style="width:150px"></th>
       </tr>
     </thead>
     <tbody>
@@ -61,6 +61,12 @@
         <td style="font-family:var(--font-mono);font-size:12px;color:var(--tx-2)">{{.Email}}</td>
         <td style="font-size:12px;color:var(--tx-3)">{{.CreatedAt}}</td>
         <td>
+          {{if and (not .IsSelf) .TOTPEnabled}}
+          <form method="POST" action="{{$.AdminBase}}/admins/{{.ID}}/reset-2fa" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">
+            <button type="submit" class="btn btn-ghost btn-xs" data-confirm="Turn off two-factor login for {{.Email}}?">Reset 2FA</button>
+          </form>
+          {{end}}
           {{if not .IsSelf}}
           <form method="POST" action="{{$.AdminBase}}/admins/{{.ID}}/delete" style="display:inline">
             <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}">

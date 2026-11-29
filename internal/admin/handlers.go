@@ -354,6 +354,7 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/admins", h.GetAdmins)
 		r.Post("/admins", h.PostCreateAdmin)
 		r.Post("/admins/{id}/delete", h.PostDeleteAdmin)
+		r.Post("/admins/{id}/reset-2fa", h.PostResetAdmin2FA)
 
 		r.Get("/profile", h.GetProfile)
 		r.Post("/profile/display-name", h.PostProfileDisplayName)
@@ -363,6 +364,7 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/profile/totp/enroll", h.GetProfileTOTPEnroll)
 		r.Post("/profile/totp/enroll", h.PostProfileTOTPEnroll)
 		r.Post("/profile/totp/disable", h.PostProfileTOTPDisable)
+		r.Post("/profile/totp/recovery-codes", h.PostProfileRecoveryCodes)
 		r.Get("/profile/passkey", h.GetProfilePasskey)
 		r.Post("/profile/passkey/begin", h.PostProfilePasskeyBegin)
 		r.Post("/profile/passkey/finish", h.PostProfilePasskeyFinish)
@@ -403,6 +405,7 @@ func (h *Handlers) PostSetup(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, "admin_setup.html", map[string]interface{}{"Error": "Could not create admin: " + err.Error()})
 		return
 	}
+	h.auditLog.Log(r.Context(), "admin.setup", "", "", r.RemoteAddr, email)
 	http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
 }
 
@@ -602,7 +605,7 @@ func (h *Handlers) PostLoginPasskeyFinish(w http.ResponseWriter, r *http.Request
 		http.Error(w, "user load error", http.StatusInternalServerError)
 		return
 	}
-	_, err = h.passkeys.WebAuthn().ValidateDiscoverableLogin(
+	updatedCred, err := h.passkeys.WebAuthn().ValidateDiscoverableLogin(
 		func(rawID, userHandle []byte) (webauthnlib.User, error) { return waUser, nil },
 		*sessionData, parsedResponse,
 	)
@@ -610,6 +613,7 @@ func (h *Handlers) PostLoginPasskeyFinish(w http.ResponseWriter, r *http.Request
 		http.Error(w, "authentication failed", http.StatusUnauthorized)
 		return
 	}
+	h.passkeys.UpdateCredential(r.Context(), userID, updatedCred)
 	sessIDAdmin, err := h.adminSess.Create(r.Context(), adminID)
 	if err != nil {
 		http.Error(w, "session error", http.StatusInternalServerError)
@@ -662,7 +666,7 @@ func (h *Handlers) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM oidc_tokens WHERE created_at > ?`, since24h).Scan(&oidcTokens24h)
 	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE event IN ('login.success','login.passkey','login.social','admin.login','admin.login.passkey','login.failure') AND created_at > ?`, since24h).Scan(&totalAttempts)
 	h.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT user_id) FROM otp_lockouts WHERE locked_until > ?`, now).Scan(&lockedUsers)
-	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE disabled=0 AND totp_enabled=0`).Scan(&no2faUsers)
+	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE disabled=0 AND totp_enabled=0 AND id NOT IN (SELECT user_id FROM passkeys)`).Scan(&no2faUsers)
 	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE event='login.passkey' AND created_at > ?`, since24h).Scan(&passkeyLogins)
 	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE event='totp.verified' AND created_at > ?`, since24h).Scan(&totpLogins)
 	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE event='otp.verified' AND created_at > ?`, since24h).Scan(&otpLogins)
@@ -671,7 +675,7 @@ func (h *Handlers) GetDashboard(w http.ResponseWriter, r *http.Request) {
 	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log`).Scan(&totalAuditEvents)
 	h.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT user_id) FROM passkeys`).Scan(&usersWithPasskeys)
 	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE totp_enabled=1`).Scan(&usersWithTOTP)
-	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE disabled=0 AND totp_enabled=0`).Scan(&usersNoFactor)
+	h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE disabled=0 AND totp_enabled=0 AND id NOT IN (SELECT user_id FROM passkeys)`).Scan(&usersNoFactor)
 
 	successRate := 0
 	if totalAttempts > 0 {
@@ -1139,7 +1143,7 @@ func (h *Handlers) GetUsers(w http.ResponseWriter, r *http.Request) {
 		case "pending":
 			pending++
 		}
-		if !row.TOTPEnabled {
+		if !row.TOTPEnabled && row.Passkeys == 0 {
 			no2fa++
 		}
 		if row.Status == "pending" {
@@ -1248,9 +1252,11 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 		"admin_mismatch": "Passwords do not match.",
 		"admin_exists":   "An admin account with this email already exists.",
 		"admin_server":   "Server error. Please try again.",
+		"reset_failed":   "The password reset email could not be sent. Check the email settings.",
 		"weak_password":  fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(r.Context()).MinLength),
 	}
 	successMessages := map[string]string{
+		"reset_sent":     "Password reset email sent.",
 		"admin_promoted": "Admin account created. The user can now sign in to the admin panel.",
 	}
 	errMsg := errMessages[r.URL.Query().Get("err")]
@@ -1307,13 +1313,18 @@ func (h *Handlers) PostSendReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token, err := h.resetStore.IssueToken(r.Context(), id)
+	result := "?err=reset_failed"
 	if err == nil {
-		resetURL := h.baseURL + "/reset-password?token=" + token
-		h.mailer.SendPasswordReset(r.Context(), user.Email, resetURL)
+		err = h.mailer.SendPasswordReset(r.Context(), user.Email, h.baseURL+"/reset-password?token="+token)
+	}
+	if err != nil {
+		slog.Error("send password reset failed", "user_id", id, "err", err)
+	} else {
+		result = "?success=reset_sent"
 		adminID := h.adminIDFromRequest(r)
 		h.auditLog.Log(r.Context(), audit.EventPasswordResetReq, id, adminID, r.RemoteAddr, "admin-triggered")
 	}
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/users/"+id+result, http.StatusFound)
 }
 
 func (h *Handlers) PostDisableUser(w http.ResponseWriter, r *http.Request) {
@@ -1402,6 +1413,12 @@ func (h *Handlers) revokeOIDCTokens(ctx context.Context, userID string) {
 	}
 }
 
+func (h *Handlers) enforcePolicies(ctx context.Context) {
+	if err := h.oidcStorage.RevokeTokensOutsidePolicy(ctx); err != nil {
+		slog.Error("revoke oidc tokens outside policy failed", "err", err)
+	}
+}
+
 func (h *Handlers) PostRevokeTOTP(w http.ResponseWriter, r *http.Request) {
 	if !h.checkCSRF(r) {
 		http.Error(w, "CSRF check failed", http.StatusForbidden)
@@ -1422,6 +1439,7 @@ func (h *Handlers) PostTogglePasswordless(w http.ResponseWriter, r *http.Request
 	id := chi.URLParam(r, "id")
 	enabled := r.FormValue("enabled") == "1"
 	h.users.SetPasswordless(r.Context(), id, enabled)
+	h.auditLog.Log(r.Context(), "user.passwordless_changed", id, h.adminIDFromRequest(r), r.RemoteAddr, strconv.FormatBool(enabled))
 	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
 }
 
@@ -1491,6 +1509,7 @@ func (h *Handlers) PostCreateClient(w http.ResponseWriter, r *http.Request) {
 	if policyID != "" {
 		h.db.ExecContext(r.Context(), `UPDATE oidc_clients SET policy_id=? WHERE client_id=?`, policyID, clientID)
 	}
+	h.auditLog.Log(r.Context(), "client.created", "", h.adminIDFromRequest(r), r.RemoteAddr, clientID)
 	http.Redirect(w, r, h.adminBase+"/clients", http.StatusFound)
 }
 
@@ -1505,6 +1524,7 @@ func (h *Handlers) PostDeleteClient(w http.ResponseWriter, r *http.Request) {
 	}
 	id := chi.URLParam(r, "id")
 	h.oidcStorage.DeleteClient(r.Context(), id)
+	h.auditLog.Log(r.Context(), "client.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/clients", http.StatusFound)
 }
 
@@ -1528,6 +1548,8 @@ func (h *Handlers) PostEditClient(w http.ResponseWriter, r *http.Request) {
 	}
 	h.oidcStorage.UpdateClient(r.Context(), id, name, iconURL, newSecret, credentialsScopes, uris)
 	h.db.ExecContext(r.Context(), `UPDATE oidc_clients SET policy_id=? WHERE client_id=?`, policyID, id)
+	h.enforcePolicies(r.Context())
+	h.auditLog.Log(r.Context(), "client.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/clients", http.StatusFound)
 }
 
@@ -1665,7 +1687,7 @@ func (h *Handlers) PostCreateClaim(w http.ResponseWriter, r *http.Request) {
 		valueSource = "literal:" + literal
 	}
 	h.claims.Create(r.Context(), id, key, valueSource)
-	h.auditLog.Log(r.Context(), "client.claim_added", "", "", r.RemoteAddr, id+"/"+key)
+	h.auditLog.Log(r.Context(), "client.claim_added", "", h.adminIDFromRequest(r), r.RemoteAddr, id+"/"+key)
 	http.Redirect(w, r, h.adminBase+"/clients/"+id+"/claims", http.StatusFound)
 }
 
@@ -1677,7 +1699,7 @@ func (h *Handlers) PostDeleteClaim(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	claimID := chi.URLParam(r, "claimID")
 	h.claims.Delete(r.Context(), claimID)
-	h.auditLog.Log(r.Context(), "client.claim_removed", "", "", r.RemoteAddr, id+"/"+claimID)
+	h.auditLog.Log(r.Context(), "client.claim_removed", "", h.adminIDFromRequest(r), r.RemoteAddr, id+"/"+claimID)
 	http.Redirect(w, r, h.adminBase+"/clients/"+id+"/claims", http.StatusFound)
 }
 
@@ -1884,6 +1906,7 @@ func (h *Handlers) GetSettings(w http.ResponseWriter, r *http.Request) {
 	data := map[string]interface{}{
 		"AllowedDomains":             get("allowed_email_domains", h.envDefaults.AllowedDomains),
 		"SessionTTL":                 get("session_ttl_hours", intStr(h.envDefaults.SessionTTLHours)),
+		"SessionMaxDays":             get("session_max_days", "30"),
 		"SMTPHost":                   get("smtp_host", h.envSMTP.Host),
 		"SMTPPort":                   get("smtp_port", intStr(h.envSMTP.Port)),
 		"SMTPUsername":               get("smtp_username", h.envSMTP.Username),
@@ -1920,6 +1943,9 @@ func (h *Handlers) PostSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	set("allowed_email_domains", r.FormValue("allowed_email_domains"))
 	set("session_ttl_hours", r.FormValue("session_ttl_hours"))
+	if n, err := strconv.Atoi(strings.TrimSpace(r.FormValue("session_max_days"))); err == nil && n >= 0 && n <= 3650 {
+		h.settings.Set(r.Context(), "session_max_days", strconv.Itoa(n))
+	}
 	set("registration_mode", r.FormValue("registration_mode"))
 	set("registration_allowed_domains", r.FormValue("registration_allowed_domains"))
 	set("redirect_allowed_hosts", r.FormValue("redirect_allowed_hosts"))
@@ -1966,6 +1992,7 @@ func (h *Handlers) PostSettings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	h.auditLog.Log(r.Context(), "settings.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/settings?saved=1", http.StatusSeeOther)
 }
 
@@ -1982,15 +2009,18 @@ func (h *Handlers) GetAdmins(w http.ResponseWriter, r *http.Request) {
 		DisplayName string
 		CreatedAt   string
 		IsSelf      bool
+		TOTPEnabled bool
 	}
 	var rows []row
 	for _, a := range admins {
+		totpEnabled, _ := h.totp.Enabled(r.Context(), "admin:"+a.ID)
 		rows = append(rows, row{
 			ID:          a.ID,
 			Email:       a.Email,
 			DisplayName: a.DisplayName,
 			CreatedAt:   time.Unix(a.CreatedAt, 0).Format("2006-01-02"),
 			IsSelf:      a.ID == currentID,
+			TOTPEnabled: totpEnabled,
 		})
 	}
 	h.render(w, r, "admin_admins.html", map[string]interface{}{
@@ -2059,6 +2089,26 @@ func (h *Handlers) PostDeleteAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), "admin.admin_deleted", "", currentID, r.RemoteAddr, target.Email)
+	http.Redirect(w, r, h.adminBase+"/admins", http.StatusSeeOther)
+}
+
+func (h *Handlers) PostResetAdmin2FA(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "invalid CSRF token", http.StatusForbidden)
+		return
+	}
+	id := chi.URLParam(r, "id")
+	currentID := h.adminIDFromRequest(r)
+	target, _ := h.admins.GetByID(r.Context(), id)
+	if target == nil || id == currentID {
+		http.Redirect(w, r, h.adminBase+"/admins", http.StatusSeeOther)
+		return
+	}
+	if err := h.totp.Revoke(r.Context(), "admin:"+id); err != nil {
+		http.Redirect(w, r, h.adminBase+"/admins?err=server", http.StatusSeeOther)
+		return
+	}
+	h.auditLog.Log(r.Context(), audit.EventTOTPRevoked, id, currentID, r.RemoteAddr, "admin reset by another admin")
 	http.Redirect(w, r, h.adminBase+"/admins", http.StatusSeeOther)
 }
 
@@ -2150,6 +2200,7 @@ func (h *Handlers) PostProfileDisplayName(w http.ResponseWriter, r *http.Request
 	adminID := h.adminIDFromRequest(r)
 	name := strings.TrimSpace(r.FormValue("display_name"))
 	h.db.ExecContext(r.Context(), `UPDATE admin_users SET display_name=? WHERE id=?`, name, adminID)
+	h.auditLog.Log(r.Context(), "admin.profile_updated", "", h.adminIDFromRequest(r), r.RemoteAddr, name)
 	http.Redirect(w, r, h.adminBase+"/profile?success=display_name", http.StatusSeeOther)
 }
 
@@ -2187,6 +2238,7 @@ func (h *Handlers) PostProfileRevokeSessions(w http.ResponseWriter, r *http.Requ
 		currentSessID = cookie.Value
 	}
 	h.adminSess.DestroyAllExcept(r.Context(), adminID, currentSessID)
+	h.auditLog.Log(r.Context(), "session.revoked", adminID, h.adminIDFromRequest(r), r.RemoteAddr, "admin other sessions")
 	http.Redirect(w, r, h.adminBase+"/profile?success=sessions_revoked", http.StatusSeeOther)
 }
 
@@ -2331,6 +2383,28 @@ func (h *Handlers) PostProfileTOTPDisable(w http.ResponseWriter, r *http.Request
 	http.Redirect(w, r, h.adminBase+"/profile?success=totp_removed", http.StatusSeeOther)
 }
 
+func (h *Handlers) PostProfileRecoveryCodes(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
+	adminID := h.adminIDFromRequest(r)
+	err := h.verifyAdminCode(r, adminID, r.FormValue("code"))
+	var codes []string
+	if err == nil {
+		codes, err = h.totp.NewRecoveryCodes(r.Context(), "admin:"+adminID)
+	}
+	data := h.profilePageData(r)
+	if err != nil {
+		data["Error"] = err.Error()
+	} else {
+		h.auditLog.Log(r.Context(), audit.EventTOTPNewCodes, adminID, "", r.RemoteAddr, "admin")
+		data["RecoveryCodes"] = codes
+		data["Success"] = "New recovery codes created."
+	}
+	h.render(w, r, "admin_profile.html", data)
+}
+
 func (h *Handlers) GetProfilePasskey(w http.ResponseWriter, r *http.Request) {
 	data := h.profilePageData(r)
 	data["RegisterPasskey"] = true
@@ -2402,6 +2476,7 @@ func (h *Handlers) PostProfilePasskeyFinish(w http.ResponseWriter, r *http.Reque
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	h.auditLog.Log(r.Context(), "passkey.registered", adminID, h.adminIDFromRequest(r), r.RemoteAddr, name)
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -2441,7 +2516,7 @@ func (h *Handlers) GetPolicies(w http.ResponseWriter, r *http.Request) {
 		}
 		enriched = append(enriched, PolicyWithClients{Policy: p, Clients: clients})
 	}
-	h.render(w, r, "admin_policies.html", map[string]interface{}{"Policies": enriched, "BaseURL": h.baseURL})
+	h.render(w, r, "admin_policies.html", map[string]interface{}{"Policies": enriched, "BaseURL": h.baseURL, "InUse": r.URL.Query().Get("err") == "in_use"})
 }
 
 func (h *Handlers) PostCreatePolicy(w http.ResponseWriter, r *http.Request) {
@@ -2459,6 +2534,7 @@ func (h *Handlers) PostCreatePolicy(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not create policy: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
+	h.auditLog.Log(r.Context(), "policy.created", "", h.adminIDFromRequest(r), r.RemoteAddr, name)
 	pol, _ := h.policies.GetByName(r.Context(), name)
 	if pol != nil {
 		http.Redirect(w, r, h.adminBase+"/policies/"+pol.ID, http.StatusFound)
@@ -2514,7 +2590,16 @@ func (h *Handlers) PostDeletePolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	h.policies.Delete(r.Context(), id)
+	err := h.policies.Delete(r.Context(), id)
+	if errors.Is(err, queries.ErrPolicyInUse) {
+		http.Redirect(w, r, h.adminBase+"/policies?err=in_use", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		http.Error(w, "DB error", http.StatusInternalServerError)
+		return
+	}
+	h.auditLog.Log(r.Context(), "policy.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/policies", http.StatusFound)
 }
 
@@ -2526,6 +2611,7 @@ func (h *Handlers) PostAddPolicyMember(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	userID := strings.TrimSpace(r.FormValue("user_id"))
 	if userID != "" {
+		h.auditLog.Log(r.Context(), "policy.member_added", userID, h.adminIDFromRequest(r), r.RemoteAddr, id)
 		h.policies.AddMember(r.Context(), id, userID)
 	}
 	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
@@ -2539,6 +2625,8 @@ func (h *Handlers) PostRemovePolicyMember(w http.ResponseWriter, r *http.Request
 	id := chi.URLParam(r, "id")
 	userID := chi.URLParam(r, "userID")
 	h.policies.RemoveMember(r.Context(), id, userID)
+	h.enforcePolicies(r.Context())
+	h.auditLog.Log(r.Context(), "policy.member_removed", userID, h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
 }
 
@@ -2551,6 +2639,7 @@ func (h *Handlers) PostPolicyInject(w http.ResponseWriter, r *http.Request) {
 	username := strings.TrimSpace(r.FormValue("inject_username"))
 	password := strings.TrimSpace(r.FormValue("inject_password"))
 	if username == "" {
+		h.auditLog.Log(r.Context(), "policy.sign_in_cleared", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 		h.db.ExecContext(r.Context(), `UPDATE policies SET inject_username='', inject_password='' WHERE id=?`, id)
 		http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
 		return
@@ -2567,6 +2656,7 @@ func (h *Handlers) PostPolicyInject(w http.ResponseWriter, r *http.Request) {
 		h.db.QueryRowContext(r.Context(), `SELECT inject_password FROM policies WHERE id=?`, id).Scan(&encPass)
 	}
 	h.db.ExecContext(r.Context(), `UPDATE policies SET inject_username=?, inject_password=? WHERE id=?`, username, encPass, id)
+	h.auditLog.Log(r.Context(), "policy.sign_in_set", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
 }
 
@@ -2577,6 +2667,7 @@ func (h *Handlers) PostPolicyInjectClear(w http.ResponseWriter, r *http.Request)
 	}
 	id := chi.URLParam(r, "id")
 	h.db.ExecContext(r.Context(), `UPDATE policies SET inject_username='', inject_password='' WHERE id=?`, id)
+	h.auditLog.Log(r.Context(), "policy.sign_in_cleared", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
 }
 
@@ -2623,7 +2714,7 @@ func (h *Handlers) PostRevokeInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	id := chi.URLParam(r, "id")
 	h.invites.Revoke(r.Context(), id)
-	h.auditLog.Log(r.Context(), "invite.revoked", "", "", r.RemoteAddr, id)
+	h.auditLog.Log(r.Context(), "invite.revoked", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/invites", http.StatusFound)
 }
 
@@ -2651,7 +2742,7 @@ func (h *Handlers) PostCreateGroup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Could not create group: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	h.auditLog.Log(r.Context(), "group.created", "", "", r.RemoteAddr, name)
+	h.auditLog.Log(r.Context(), "group.created", "", h.adminIDFromRequest(r), r.RemoteAddr, name)
 	http.Redirect(w, r, h.adminBase+"/groups", http.StatusFound)
 }
 
@@ -2680,7 +2771,7 @@ func (h *Handlers) PostDeleteGroup(w http.ResponseWriter, r *http.Request) {
 	gr, _ := h.groups.GetByID(r.Context(), id)
 	h.groups.Delete(r.Context(), id)
 	if gr != nil {
-		h.auditLog.Log(r.Context(), "group.deleted", "", "", r.RemoteAddr, gr.Name)
+		h.auditLog.Log(r.Context(), "group.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, gr.Name)
 	}
 	http.Redirect(w, r, h.adminBase+"/groups", http.StatusFound)
 }
@@ -2694,7 +2785,7 @@ func (h *Handlers) PostAddGroupMember(w http.ResponseWriter, r *http.Request) {
 	userID := strings.TrimSpace(r.FormValue("user_id"))
 	if userID != "" {
 		h.groups.AddMember(r.Context(), id, userID)
-		h.auditLog.Log(r.Context(), "group.member_added", userID, "", r.RemoteAddr, id)
+		h.auditLog.Log(r.Context(), "group.member_added", userID, h.adminIDFromRequest(r), r.RemoteAddr, id)
 	}
 	http.Redirect(w, r, h.adminBase+"/groups/"+id, http.StatusFound)
 }
@@ -2707,7 +2798,7 @@ func (h *Handlers) PostRemoveGroupMember(w http.ResponseWriter, r *http.Request)
 	id := chi.URLParam(r, "id")
 	userID := chi.URLParam(r, "userID")
 	h.groups.RemoveMember(r.Context(), id, userID)
-	h.auditLog.Log(r.Context(), "group.member_removed", userID, "", r.RemoteAddr, id)
+	h.auditLog.Log(r.Context(), "group.member_removed", userID, h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/groups/"+id, http.StatusFound)
 }
 
@@ -2719,7 +2810,7 @@ func (h *Handlers) PostAddUserToGroup(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "id")
 	groupID := chi.URLParam(r, "groupID")
 	h.groups.AddMember(r.Context(), groupID, userID)
-	h.auditLog.Log(r.Context(), "group.member_added", userID, "", r.RemoteAddr, groupID)
+	h.auditLog.Log(r.Context(), "group.member_added", userID, h.adminIDFromRequest(r), r.RemoteAddr, groupID)
 	http.Redirect(w, r, h.adminBase+"/users/"+userID, http.StatusFound)
 }
 
@@ -2731,7 +2822,7 @@ func (h *Handlers) PostRemoveUserFromGroup(w http.ResponseWriter, r *http.Reques
 	userID := chi.URLParam(r, "id")
 	groupID := chi.URLParam(r, "groupID")
 	h.groups.RemoveMember(r.Context(), groupID, userID)
-	h.auditLog.Log(r.Context(), "group.member_removed", userID, "", r.RemoteAddr, groupID)
+	h.auditLog.Log(r.Context(), "group.member_removed", userID, h.adminIDFromRequest(r), r.RemoteAddr, groupID)
 	http.Redirect(w, r, h.adminBase+"/users/"+userID, http.StatusFound)
 }
 
@@ -2767,6 +2858,7 @@ func (h *Handlers) PostCreateWebhook(w http.ResponseWriter, r *http.Request) {
 		wh.Events = "all"
 	}
 	h.webhooks.CreateWebhook(r.Context(), wh)
+	h.auditLog.Log(r.Context(), "webhook.created", "", h.adminIDFromRequest(r), r.RemoteAddr, wh.Name)
 	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
 }
 
@@ -2799,6 +2891,7 @@ func (h *Handlers) PostEditWebhook(w http.ResponseWriter, r *http.Request) {
 		Events:   events,
 	}
 	h.webhooks.UpdateWebhook(r.Context(), wh)
+	h.auditLog.Log(r.Context(), "webhook.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, wh.Name)
 	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
 }
 
@@ -2809,6 +2902,7 @@ func (h *Handlers) PostDeleteWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.webhooks.DeleteWebhook(r.Context(), chi.URLParam(r, "id"))
+	h.auditLog.Log(r.Context(), "webhook.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, chi.URLParam(r, "id"))
 	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
 }
 
@@ -2823,6 +2917,7 @@ func (h *Handlers) PostToggleWebhook(w http.ResponseWriter, r *http.Request) {
 	if wh != nil {
 		h.webhooks.SetEnabled(r.Context(), id, !wh.Enabled)
 	}
+	h.auditLog.Log(r.Context(), "webhook.toggled", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
 }
 
@@ -2834,6 +2929,7 @@ func (h *Handlers) PostTestWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	id := chi.URLParam(r, "id")
 	err := h.notifier.SendTest(r.Context(), id)
+	h.auditLog.Log(r.Context(), "webhook.tested", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 	whs, _ := h.webhooks.ListWebhooks(r.Context())
 	if err != nil {
 		h.render(w, r, "admin_webhooks.html", map[string]interface{}{"Webhooks": whs, "TestError": err.Error(), "TestedID": id})
@@ -2931,6 +3027,7 @@ func (h *Handlers) PostSocialSettings(w http.ResponseWriter, r *http.Request) {
 	if v := r.FormValue("social_discord_client_secret"); v != "" {
 		set("social_discord_client_secret", v)
 	}
+	h.auditLog.Log(r.Context(), "social.settings_updated", "", h.adminIDFromRequest(r), r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/social?saved=1", http.StatusSeeOther)
 }
 

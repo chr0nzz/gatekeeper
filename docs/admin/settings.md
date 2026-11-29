@@ -36,7 +36,9 @@ Changes take effect immediately, with no restart.
 
 ## Session timeout
 
-How many hours a session stays alive after the last authenticated request. Resets on every request, so active users are never logged out. Default is 8 hours, maximum is 720 (30 days).
+How many hours a session stays alive after the last authenticated request. Resets on every request. Default is 8 hours, maximum is 720 (30 days).
+
+**Longest session (days)** ends a session after that many days, even if it is in use. Default is 30. Use 0 for no limit.
 
 ## Password policy
 
