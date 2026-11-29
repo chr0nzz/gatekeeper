@@ -74,6 +74,7 @@
           <input class="input" type="password" name="current_password" required autocomplete="current-password" placeholder="Current password">
           <input class="input" type="password" name="new_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password" placeholder="New password ({{.PasswordMinLength}}+ chars)">
           <input class="input" type="password" name="confirm_password" required minlength="{{.PasswordMinLength}}" autocomplete="new-password" placeholder="Confirm new password">
+          {{if .TOTPEnabled}}<input class="input mono" type="text" name="totp_code" required autocomplete="one-time-code" placeholder="Authenticator or recovery code">{{end}}
           <div><button type="submit" class="btn btn-ghost btn-sm">Update password</button></div>
         </form>
       </div>
@@ -99,16 +100,22 @@
   <div class="card-head">
     <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6a4 4 0 1 0 8 0 4 4 0 0 0-8 0zM8 12v9l4-2 4 2v-9"/></svg>
     <h3>Authenticator app (TOTP)</h3>
-    {{if not .EnrollTOTP}}
+    {{if not (or .EnrollTOTP .TOTPEnabled)}}
     <div class="head-actions">
       <a href="{{$.AdminBase}}/profile/totp/enroll" class="btn btn-ghost btn-sm">
-        {{if .TOTPEnabled}}Re-enroll{{else}}Set up{{end}}
+        Set up
       </a>
     </div>
     {{end}}
   </div>
   <div class="card-body">
-    {{if .EnrollTOTP}}
+    {{if .RecoveryCodes}}
+      <div class="alert alert-warn" style="margin-bottom:14px"><div><b>Save these recovery codes now.</b> Each code works once. They will not be shown again.</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px">
+        {{range .RecoveryCodes}}<code style="font-family:var(--font-mono);font-size:13px;padding:8px 12px;background:var(--bg-2);border:1px solid var(--bd-1);border-radius:6px;text-align:center">{{.}}</code>{{end}}
+      </div>
+      <a href="{{$.AdminBase}}/profile" class="btn btn-primary btn-sm">I've saved my codes</a>
+    {{else if .EnrollTOTP}}
       <div style="display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:flex-start">
         <div class="qr-card">
           <div style="background:#fff;padding:10px;border-radius:6px;display:inline-block"><img src="data:image/png;base64,{{.QRCodeB64}}" width="160" height="160" alt="QR Code"></div>
@@ -143,15 +150,15 @@
       <div style="display:flex;align-items:center;gap:14px">
         <div style="flex:1">
           <div style="font-size:13px;font-weight:500;margin-bottom:2px">Authenticator enrolled</div>
-          <div style="font-size:12px;color:var(--tx-2)">Your account requires a TOTP code on sign-in.</div>
+          <div style="font-size:12px;color:var(--tx-2)">Password sign-in requires a code. Passkey sign-in does not.</div>
         </div>
       </div>
       <div style="border-top:1px solid var(--bd-0);margin-top:16px;padding-top:14px">
         <form method="POST" action="{{$.AdminBase}}/profile/totp/disable">
           <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
           <label class="field" style="margin-bottom:8px">
-            <span class="field-label">Enter current code to remove</span>
-            <input class="input mono" type="text" name="code" maxlength="6" inputmode="numeric" required autocomplete="one-time-code" placeholder="000000" style="max-width:140px;letter-spacing:0.12em">
+            <span class="field-label">Enter an authenticator or recovery code to remove</span>
+            <input class="input mono" type="text" name="code" required autocomplete="one-time-code" placeholder="000000" style="max-width:200px;letter-spacing:0.12em">
           </label>
           <button type="submit" class="btn btn-danger btn-sm">Remove authenticator</button>
         </form>
@@ -216,13 +223,12 @@
     {{if .RegisterPasskey}}
     <div style="padding:16px;border-top:1px solid var(--bd-0)">
       <div id="gk-passkey-error" class="alert alert-err" style="display:none;margin-bottom:12px"></div>
-      <div id="gk-passkey-success" class="alert alert-ok" style="display:none;margin-bottom:12px"></div>
       <div style="display:flex;gap:8px;align-items:flex-end">
         <label class="field" style="margin:0;flex:1">
           <span class="field-label">Passkey name</span>
           <input class="input" type="text" id="gk-passkey-name" value="Admin passkey">
         </label>
-        <button id="gk-passkey-register-btn" data-begin="{{$.AdminBase}}/profile/passkey/begin" data-finish="{{$.AdminBase}}/profile/passkey/finish" class="btn btn-ghost btn-sm">Register</button>
+        <button id="gk-passkey-register-btn" data-begin="{{$.AdminBase}}/profile/passkey/begin" data-finish="{{$.AdminBase}}/profile/passkey/finish" data-done="{{$.AdminBase}}/profile?success=passkey" class="btn btn-ghost btn-sm">Register</button>
       </div>
     </div>
     <script src="/static/js/passkey.js"></script>

@@ -7,7 +7,6 @@
     <h1>Add a passkey</h1>
     <p class="lede">Sign in with your device's fingerprint, face, or PIN - no password needed.</p>
     <div id="gk-passkey-error" class="alert alert-err" style="display:none;margin-bottom:18px"></div>
-    <div id="gk-passkey-success" class="alert alert-ok" style="display:none;margin-bottom:18px"></div>
     <label class="field">
       <span class="field-label">Passkey name <span style="color:var(--tx-3);font-weight:400">(optional)</span></span>
       <input class="input" type="text" id="gk-passkey-name" placeholder="My laptop" value="My passkey">
@@ -15,6 +14,7 @@
     <button id="gk-passkey-register-btn"
       data-begin="/register/passkey/begin"
       data-finish="/register/passkey/finish"
+      data-done="/?success=passkey"
       class="btn btn-primary" style="width:100%;height:40px;font-size:14px">Register passkey</button>
   </div>
 </div>

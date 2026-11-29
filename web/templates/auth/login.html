@@ -43,6 +43,7 @@
     <h1 style="text-align:center">{{if .AppName}}Sign in to {{.AppName}}{{else if .BrandName}}Sign in to {{.BrandName}}{{else}}Sign in to GateKeeper{{end}}</h1>
     <p class="lede" style="text-align:center">{{if .AppName}}Use your GateKeeper account to continue.{{else if .BrandTagline}}{{.BrandTagline}}{{else}}Authenticate to access your apps.{{end}}</p>
 
+    {{if .Success}}<div class="alert alert-ok" style="margin-bottom:16px"><b>{{.Success}}</b></div>{{end}}
     {{if .Error}}<div class="alert alert-err" style="margin-bottom:16px"><b>{{.Error}}</b></div>{{end}}
 
     <div class="seg" style="margin-bottom:20px">

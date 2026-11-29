@@ -41,6 +41,8 @@
 
   <div class="user-page" style="max-width:920px;margin:0 auto;padding:36px 24px">
 
+    {{if .Success}}<div class="alert alert-ok" style="margin-bottom:20px"><b>{{.Success}}</b></div>{{end}}
+
     {{if .ShowSocialError}}
     <div class="alert alert-err" style="margin-bottom:20px">
       <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-4 6 8 8m0-8-8 8"/></svg>

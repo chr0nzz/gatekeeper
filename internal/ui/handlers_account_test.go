@@ -7,9 +7,11 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/chr0nzz/gatekeeper/internal/auth"
 	"github.com/chr0nzz/gatekeeper/internal/db/queries"
+	"github.com/pquerna/otp/totp"
 )
 
 func uiAcctUser(t *testing.T, h *uiHarness, userID string) *queries.User {
@@ -123,8 +125,11 @@ func TestChangePasswordEnforcesConfiguredMinLength(t *testing.T) {
 		"new_password":     {long},
 		"confirm_password": {long},
 	}, cookie)
-	if !strings.Contains(rec.Body.String(), "Password changed") {
-		t.Fatalf("compliant password was not accepted: %s", rec.Body.String())
+	if rec.Code != http.StatusSeeOther || location(rec) != "/?success=password" {
+		t.Fatalf("password change = %d %q, want 303 /?success=password", rec.Code, location(rec))
+	}
+	if body := h.get(location(rec), cookie).Body.String(); !strings.Contains(body, "Password changed") {
+		t.Fatal("home page did not confirm the password change")
 	}
 	stored := uiAcctUser(t, h, id).PasswordHash
 	if strings.Contains(stored, long) {
@@ -347,5 +352,96 @@ func TestRegisterDoesNotRevealExistingAccount(t *testing.T) {
 	}
 	if err := auth.VerifyPassword(original, after); err != nil {
 		t.Fatal("original password no longer verifies")
+	}
+}
+
+func uiAcctTOTPCode(t *testing.T, secret string) string {
+	t.Helper()
+	code, err := totp.GenerateCode(secret, time.Now())
+	if err != nil {
+		t.Fatalf("generate code: %v", err)
+	}
+	return code
+}
+
+func uiAcctEnrollTOTP(t *testing.T, h *uiHarness, userID string) string {
+	t.Helper()
+	key, err := auth.GenerateSecret("GateKeeper", "totp@example.com")
+	if err != nil {
+		t.Fatalf("generate secret: %v", err)
+	}
+	if _, err := h.h.totp.ConfirmEnrollment(context.Background(), userID, key.Secret(), uiAcctTOTPCode(t, key.Secret())); err != nil {
+		t.Fatalf("enroll: %v", err)
+	}
+	return key.Secret()
+}
+
+func TestChangePasswordWithAuthenticator(t *testing.T) {
+	h := newUIHarness(t)
+	const old, next = "correct-horse-battery", "another-horse-battery"
+	id := h.addUser(t, "totp@example.com", old)
+	secret := uiAcctEnrollTOTP(t, h, id)
+	cookie := h.signIn(t, id)
+
+	if body := h.get("/profile/password", cookie).Body.String(); !strings.Contains(body, `name="totp_code"`) {
+		t.Fatal("the form has no authenticator code field")
+	}
+	form := url.Values{"current_password": {"wrong"}, "new_password": {next}, "confirm_password": {next}}
+	if body := h.postForm("/profile/password", form, cookie).Body.String(); !strings.Contains(body, `name="totp_code"`) {
+		t.Fatal("the code field is missing after an error")
+	}
+	form.Set("current_password", old)
+	if body := h.postForm("/profile/password", form, cookie).Body.String(); !strings.Contains(body, "Invalid TOTP code") {
+		t.Fatal("password change without a code was not refused")
+	}
+	form.Set("totp_code", uiAcctTOTPCode(t, secret))
+	if rec := h.postForm("/profile/password", form, cookie); location(rec) != "/?success=password" {
+		t.Fatalf("password change = %d %q", rec.Code, location(rec))
+	}
+	if err := auth.VerifyPassword(next, uiAcctUser(t, h, id).PasswordHash); err != nil {
+		t.Fatalf("new password does not verify: %v", err)
+	}
+}
+
+func TestTOTPEnrollCanBeRetriedAfterAWrongCode(t *testing.T) {
+	h := newUIHarness(t)
+	id := h.addUser(t, "totp@example.com", "correct-horse-battery")
+	cookie := h.signIn(t, id)
+	key, err := auth.GenerateSecret("GateKeeper", "totp@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	form := url.Values{"secret": {key.Secret()}, "code": {"abcdef"}}
+	body := h.postForm("/profile/totp/enroll", form, cookie).Body.String()
+	for _, want := range []string{`name="csrf_token" value="test-csrf-token"`, `name="secret" value="` + key.Secret() + `"`, "data:image/png;base64,iVBOR", "invalid code"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("enroll page after a wrong code is missing %q", want)
+		}
+	}
+	form.Set("code", uiAcctTOTPCode(t, key.Secret()))
+	h.postForm("/profile/totp/enroll", form, cookie)
+	if !uiAcctUser(t, h, id).TOTPEnabled {
+		t.Fatal("retry with the right code did not enroll")
+	}
+
+	if rec := h.postForm("/profile/totp/enroll", url.Values{"secret": {"not base32!"}, "code": {"abcdef"}}, cookie); rec.Code != http.StatusBadRequest {
+		t.Fatalf("malformed secret = %d, want 400", rec.Code)
+	}
+}
+
+func TestTOTPDisableCanBeRetriedAfterAWrongCode(t *testing.T) {
+	h := newUIHarness(t)
+	id := h.addUser(t, "totp@example.com", "correct-horse-battery")
+	secret := uiAcctEnrollTOTP(t, h, id)
+	cookie := h.signIn(t, id)
+
+	body := h.postForm("/profile/totp/disable", url.Values{"code": {"abcdef"}}, cookie).Body.String()
+	if !strings.Contains(body, `name="csrf_token" value="test-csrf-token"`) {
+		t.Fatal("disable page after a wrong code has no CSRF token")
+	}
+	h.postForm("/profile/totp/disable", url.Values{"code": {uiAcctTOTPCode(t, secret)}}, cookie)
+	if uiAcctUser(t, h, id).TOTPEnabled {
+		t.Fatal("retry with the right code did not disable")
 	}
 }

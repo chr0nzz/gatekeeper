@@ -53,8 +53,8 @@ func (u *UserStore) Create(ctx context.Context, email, passwordHash string, forc
 func (u *UserStore) GetByEmail(ctx context.Context, email string) (*User, error) {
 	return u.scan(u.db.QueryRowContext(ctx,
 		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0)
-		 FROM users WHERE email=?`,
-		email,
+		 FROM users WHERE email=? COLLATE NOCASE ORDER BY email=? DESC LIMIT 1`,
+		email, email,
 	))
 }
 
@@ -293,8 +293,8 @@ func (a *AdminStore) GetByID(ctx context.Context, id string) (*AdminUser, error)
 func (a *AdminStore) GetByEmail(ctx context.Context, email string) (*AdminUser, error) {
 	var admin AdminUser
 	err := a.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, display_name, created_at FROM admin_users WHERE email=?`,
-		email,
+		`SELECT id, email, password_hash, display_name, created_at FROM admin_users WHERE email=? COLLATE NOCASE ORDER BY email=? DESC LIMIT 1`,
+		email, email,
 	).Scan(&admin.ID, &admin.Email, &admin.PasswordHash, &admin.DisplayName, &admin.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -322,10 +322,27 @@ func (a *AdminStore) List(ctx context.Context) ([]AdminUser, error) {
 	return out, nil
 }
 
-// Delete removes an admin account by ID.
+// Delete removes an admin account and every session and credential tied to it.
 func (a *AdminStore) Delete(ctx context.Context, id string) error {
-	_, err := a.db.ExecContext(ctx, `DELETE FROM admin_users WHERE id=?`, id)
-	return err
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{"admin_sessions", "admin_pending_totp"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE admin_id=?`, id); err != nil {
+			return err
+		}
+	}
+	for _, table := range []string{"passkeys", "totp_recovery_codes", "otp_lockouts"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id=?`, "admin:"+id); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM admin_users WHERE id=?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // HasAPIKey reports whether an admin has an API key set.
@@ -380,7 +397,7 @@ func (a *AdminSessionStore) Create(ctx context.Context, adminID string) (string,
 func (a *AdminSessionStore) Get(ctx context.Context, id string) (string, error) {
 	var adminID string
 	err := a.db.QueryRowContext(ctx,
-		`SELECT admin_id FROM admin_sessions WHERE id=? AND expires_at>?`,
+		`SELECT s.admin_id FROM admin_sessions s JOIN admin_users u ON u.id=s.admin_id WHERE s.id=? AND s.expires_at>?`,
 		id, time.Now().Unix(),
 	).Scan(&adminID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -394,6 +411,33 @@ func (a *AdminSessionStore) Destroy(ctx context.Context, id string) {
 	a.db.ExecContext(ctx, `DELETE FROM admin_sessions WHERE id=?`, id)
 }
 
+func (a *AdminSessionStore) CreatePending(ctx context.Context, adminID string) (string, error) {
+	token, err := auth.RandomTokenExport(32)
+	if err != nil {
+		return "", err
+	}
+	now := time.Now()
+	a.db.ExecContext(ctx, `DELETE FROM admin_pending_totp WHERE expires_at<=?`, now.Unix())
+	_, err = a.db.ExecContext(ctx,
+		`INSERT INTO admin_pending_totp (id, admin_id, expires_at) VALUES (?,?,?)`,
+		auth.HashToken(token), adminID, now.Add(5*time.Minute).Unix(),
+	)
+	return token, err
+}
+
+func (a *AdminSessionStore) GetPending(ctx context.Context, token string) string {
+	var adminID string
+	a.db.QueryRowContext(ctx,
+		`SELECT p.admin_id FROM admin_pending_totp p JOIN admin_users u ON u.id=p.admin_id WHERE p.id=? AND p.expires_at>?`,
+		auth.HashToken(token), time.Now().Unix(),
+	).Scan(&adminID)
+	return adminID
+}
+
+func (a *AdminSessionStore) DestroyPending(ctx context.Context, token string) {
+	a.db.ExecContext(ctx, `DELETE FROM admin_pending_totp WHERE id=?`, auth.HashToken(token))
+}
+
 // CountByAdmin returns the number of active sessions for an admin.
 func (a *AdminSessionStore) CountByAdmin(ctx context.Context, adminID string) int {
 	var count int
@@ -404,6 +448,7 @@ func (a *AdminSessionStore) CountByAdmin(ctx context.Context, adminID string) in
 // DestroyAllExcept removes all sessions for an admin except the given session ID.
 func (a *AdminSessionStore) DestroyAllExcept(ctx context.Context, adminID, exceptID string) {
 	a.db.ExecContext(ctx, `DELETE FROM admin_sessions WHERE admin_id=? AND id!=?`, adminID, exceptID)
+	a.db.ExecContext(ctx, `DELETE FROM admin_pending_totp WHERE admin_id=?`, adminID)
 }
 
 // MarkEmailVerified records that a user proved control of their email address.

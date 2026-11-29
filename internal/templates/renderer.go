@@ -112,5 +112,5 @@ func (r *Renderer) filesFor(name, path string) []string {
 }
 
 func isStandalone(name string) bool {
-	return name == "admin_login.html" || name == "admin_setup.html"
+	return name == "admin_login.html" || name == "admin_totp.html" || name == "admin_setup.html"
 }

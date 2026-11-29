@@ -12,6 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+const sqliteHeader = "SQLite format 3\x00"
+
 func (h *Handlers) GetBackups(w http.ResponseWriter, r *http.Request) {
 	backups, _ := h.backups.List(r.Context())
 
@@ -143,6 +145,11 @@ func (h *Handlers) PostBackupRestore(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !bytes.HasPrefix(plain, []byte(sqliteHeader)) {
+		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("This backup is not a valid GateKeeper database"), http.StatusSeeOther)
+		return
+	}
+
 	restorePath := h.dbPath + ".restore"
 	if err := os.WriteFile(restorePath, plain, 0600); err != nil {
 		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Write failed: "+err.Error()), http.StatusSeeOther)
@@ -185,7 +192,7 @@ func (h *Handlers) PostBackupUpload(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Decrypt failed - this backup was not encrypted with the current SECRET_KEY, or the file is corrupt"), http.StatusSeeOther)
 		return
 	}
-	if !bytes.HasPrefix(plain, []byte("SQLite format 3\x00")) {
+	if !bytes.HasPrefix(plain, []byte(sqliteHeader)) {
 		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg("Decrypted file is not a valid GateKeeper database"), http.StatusSeeOther)
 		return
 	}

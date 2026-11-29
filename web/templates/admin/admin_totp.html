@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-factor code - GateKeeper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/static/css/main.css">
+<script nonce="__CSP_NONCE__">(function(){var p=localStorage.getItem('gk_theme')||'auto';var dark=p==='dark'||(p==='auto'&&window.matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.setAttribute('data-theme',dark?'dark':'light');document.documentElement.setAttribute('data-theme-pref',p);var a=localStorage.getItem('gk_accent');if(a)document.documentElement.setAttribute('data-accent',a);})();</script>
+</head>
+<body>
+<div class="auth-wrap bg-grid">
+  <div class="auth-toggle">
+    <div class="accent-drop" id="accent-drop">
+      <button class="accent-trigger" id="accent-trigger" title="Accent color">
+        <span class="ac-trigger-dot" id="ac-trigger-dot"></span>
+      </button>
+      <div class="accent-menu" id="accent-menu">
+        <button class="ac-swatch" data-accent="indigo" style="--sc:#4338ca" title="Indigo"></button>
+        <button class="ac-swatch" data-accent="blue"   style="--sc:#2563eb" title="Blue"></button>
+        <button class="ac-swatch" data-accent="purple" style="--sc:#7c3aed" title="Purple"></button>
+        <button class="ac-swatch" data-accent="teal"   style="--sc:#0d9488" title="Teal"></button>
+        <button class="ac-swatch" data-accent="rose"   style="--sc:#e11d48" title="Rose"></button>
+      </div>
+    </div>
+    <div class="theme-toggle">
+      <button data-theme="light" title="Light">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4V2M12 22v-2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+      </button>
+      <button data-theme="auto" title="System">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg>
+      </button>
+      <button data-theme="dark" title="Dark">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="auth-top" style="justify-content:center">
+    <div class="gk-mark">
+      <div class="gk-glyph"><i></i></div>
+      <div class="gk-name"><b>Gate</b><span>Keeper</span></div>
+    </div>
+    <span style="font-size:11px;color:var(--tx-3);margin-left:8px;padding:2px 8px;border:1px solid var(--bd-1);border-radius:100px">Admin</span>
+  </div>
+  <div class="auth-card">
+    <h1 style="text-align:center">Two-factor code</h1>
+    <p class="lede" style="text-align:center">Enter the 6-digit code from your authenticator app, or a recovery code.</p>
+
+    {{if .Error}}<div class="alert alert-err" style="margin-bottom:16px"><b>{{.Error}}</b></div>{{end}}
+
+    <form method="POST" action="{{$.AdminBase}}/login/totp" style="margin-top:4px">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label class="field">
+        <span class="field-label">Code</span>
+        <input class="input mono" type="text" name="code" required autofocus autocomplete="one-time-code" placeholder="000000">
+      </label>
+      <button type="submit" class="btn btn-primary" style="width:100%;height:42px;font-size:14px;margin-top:4px">Verify</button>
+    </form>
+    <div class="auth-foot"><a href="{{$.AdminBase}}/login">Back to sign in</a></div>
+  </div>
+</div>
+<script src="/static/js/theme.js"></script>
+</body>
+</html>

@@ -82,10 +82,14 @@ func (s *SocialStore) Create(ctx context.Context, userID, provider, providerUser
 	return err
 }
 
-// Delete removes a social account link by ID.
-func (s *SocialStore) Delete(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM social_accounts WHERE id=?`, id)
-	return err
+// Delete removes a user's social account link and reports whether one was removed.
+func (s *SocialStore) Delete(ctx context.Context, userID, id string) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM social_accounts WHERE id=? AND user_id=?`, id, userID)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
 }
 
 // CountByUser returns how many social accounts are linked to a user.

@@ -73,6 +73,8 @@ func TestPendingRestoreIsApplied(t *testing.T) {
 		t.Fatalf("open restore source: %v", err)
 	}
 	src.Exec(`INSERT INTO settings (key, value) VALUES ('marker','restored')`)
+	src.Exec(`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen) VALUES ('s','u','{}',1,9999999999,1)`)
+	src.Exec(`INSERT INTO admin_sessions (id, admin_id, created_at, expires_at) VALUES ('s','a',1,9999999999)`)
 	src.Close()
 
 	restoreBytes, err := os.ReadFile(restoreSrc)
@@ -100,6 +102,34 @@ func TestPendingRestoreIsApplied(t *testing.T) {
 	}
 	if _, err := os.Stat(path + ".restore"); !os.IsNotExist(err) {
 		t.Error("staged restore file was left behind")
+	}
+	var sessions int
+	reopened.QueryRow(`SELECT (SELECT COUNT(*) FROM sessions) + (SELECT COUNT(*) FROM admin_sessions)`).Scan(&sessions)
+	if sessions != 0 {
+		t.Errorf("restore kept %d sessions", sessions)
+	}
+	leftovers, _ := filepath.Glob(path + ".restore*")
+	if len(leftovers) != 0 {
+		t.Errorf("left behind: %v", leftovers)
+	}
+}
+
+func TestInvalidRestoreKeepsTheCurrentDatabase(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gatekeeper.db")
+	conn, _ := Open(path)
+	conn.Exec(`INSERT INTO settings (key, value) VALUES ('marker','kept')`)
+	conn.Close()
+	os.WriteFile(path+".restore", []byte("SQLite format 3\x00 but broken"), 0600)
+
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	defer reopened.Close()
+	var marker string
+	reopened.QueryRow(`SELECT value FROM settings WHERE key='marker'`).Scan(&marker)
+	if marker != "kept" {
+		t.Errorf("marker = %q, want kept", marker)
 	}
 }
 

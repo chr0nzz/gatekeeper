@@ -310,6 +310,11 @@ func (s *Storage) TerminateSession(ctx context.Context, userID, clientID string)
 	return err
 }
 
+func (s *Storage) RevokeUserTokens(ctx context.Context, userID string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM oidc_tokens WHERE user_id=?`, userID)
+	return err
+}
+
 // RevokeToken revokes an access or refresh token.
 func (s *Storage) RevokeToken(ctx context.Context, tokenOrID string, userID string, clientID string) *oidc.Error {
 	s.db.ExecContext(ctx,

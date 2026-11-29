@@ -714,7 +714,10 @@ func TestSocialAccountLinkAndUnlink(t *testing.T) {
 		t.Errorf("CountByUser = %d, want 2", n)
 	}
 
-	if err := social.Delete(ctx, byProvider.ID); err != nil {
+	if removed, err := social.Delete(ctx, "someone-else", byProvider.ID); err != nil || removed {
+		t.Fatalf("another user removed the link: %v, %v", removed, err)
+	}
+	if _, err := social.Delete(ctx, byProvider.UserID, byProvider.ID); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 	if gone, _ := social.FindByProvider(ctx, "github", "gh-1"); gone != nil {

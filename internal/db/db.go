@@ -77,12 +77,30 @@ func applyPendingRestore(path string) error {
 	if _, err := os.Stat(restorePath); err != nil {
 		return nil
 	}
+	if err := clearSessions(restorePath); err != nil {
+		slog.Error("staged restore rejected, keeping the current database", "err", err)
+		return os.Rename(restorePath, restorePath+".rejected")
+	}
 	for _, sidecar := range []string{path, path + "-wal", path + "-shm"} {
 		if err := os.Remove(sidecar); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 	}
 	return os.Rename(restorePath, path)
+}
+
+func clearSessions(path string) error {
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	_, err = conn.Exec(`DELETE FROM sessions; DELETE FROM admin_sessions; DELETE FROM admin_pending_totp;`)
+	if err != nil {
+		return err
+	}
+	_, err = conn.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
+	return err
 }
 
 func migrate(db *sql.DB) error {

@@ -28,9 +28,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-webauthn/webauthn/protocol"
 	webauthnlib "github.com/go-webauthn/webauthn/webauthn"
+	"github.com/pquerna/otp"
 )
 
 const (
+	forcedPasswordPath = "/profile/password?forced=1"
+
 	loginMaxFails  = 20
 	loginWindowDur = 15 * time.Minute
 )
@@ -203,7 +206,7 @@ func remoteIP(r *http.Request) string {
 }
 
 func pendingStep(data *auth.SessionData) string {
-	if data == nil {
+	if data == nil || data.UserID == "" {
 		return "/login"
 	}
 	if data.PendingTOTP {
@@ -215,6 +218,28 @@ func pendingStep(data *auth.SessionData) string {
 	return ""
 }
 
+func (h *Handlers) nextStep(ctx context.Context, data *auth.SessionData) string {
+	if step := pendingStep(data); step != "" {
+		return step
+	}
+	user, err := h.users.GetByID(ctx, data.UserID)
+	if err != nil || user == nil {
+		return "/login"
+	}
+	if user.ForcePasswordChange {
+		return forcedPasswordPath
+	}
+	return ""
+}
+
+func (h *Handlers) revokeUserAccess(ctx context.Context, userID, keepSession string) {
+	h.sessions.RevokeUser(ctx, userID, keepSession)
+	h.trustedDevices.RevokeAll(ctx, userID)
+	if err := h.oidcStorage.RevokeUserTokens(ctx, userID); err != nil {
+		slog.Error("revoke oidc tokens failed", "user_id", userID, "err", err)
+	}
+}
+
 func (h *Handlers) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		data, _, err := h.sessions.Get(r)
@@ -222,7 +247,7 @@ func (h *Handlers) requireSession(next http.Handler) http.Handler {
 			http.Redirect(w, r, "/login", http.StatusFound)
 			return
 		}
-		if step := pendingStep(data); step != "" {
+		if step := h.nextStep(r.Context(), data); step != "" && !(step == forcedPasswordPath && r.URL.Path == "/profile/password") {
 			http.Redirect(w, r, step, http.StatusFound)
 			return
 		}
@@ -280,13 +305,18 @@ func (h *Handlers) Mount(r chi.Router) {
 	})
 }
 
+var homeSuccessMsgs = map[string]string{
+	"password": "Password changed. All other sessions have been signed out.",
+	"passkey":  "Passkey added.",
+}
+
 func (h *Handlers) GetHome(w http.ResponseWriter, r *http.Request) {
 	data, sessID, err := h.sessions.Get(r)
 	if err != nil || data == nil || data.UserID == "" {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	if step := pendingStep(data); step != "" {
+	if step := h.nextStep(r.Context(), data); step != "" {
 		http.Redirect(w, r, step, http.StatusFound)
 		return
 	}
@@ -306,6 +336,7 @@ func (h *Handlers) GetHome(w http.ResponseWriter, r *http.Request) {
 		"Sessions":        sessions,
 		"TOTPEnabled":     user.TOTPEnabled,
 		"AvatarErr":       avatarErr,
+		"Success":         homeSuccessMsgs[r.URL.Query().Get("success")],
 		"SocialError":     socialErrMsg(socialErr),
 		"ShowSocialError": socialErr != "",
 		"CSRFToken":       h.csrf(r),
@@ -361,6 +392,9 @@ func (h *Handlers) GetLogin(w http.ResponseWriter, r *http.Request) {
 	tplData["SocialProviders"] = h.enabledSocialProviders(r.Context())
 	if errCode := r.URL.Query().Get("social_err"); errCode != "" {
 		tplData["Error"] = socialErrMsg(errCode)
+	}
+	if r.URL.Query().Get("success") == "password_reset" {
+		tplData["Success"] = "Password reset. Sign in with your new password."
 	}
 	h.renderCSRF(w, r, "login.html", tplData)
 }
@@ -620,7 +654,7 @@ func (h *Handlers) finishLogin(w http.ResponseWriter, r *http.Request, sessID st
 	data.PendingTOTP = false
 	h.sessions.Update(r.Context(), sessID, *data)
 	if user.ForcePasswordChange {
-		return "/profile/password?forced=1&redirect_uri=" + url.QueryEscape(data.RedirectURI), ""
+		return forcedPasswordPath + "&redirect_uri=" + url.QueryEscape(data.RedirectURI), ""
 	}
 	if method != "" {
 		actor := h.loginActor(r.Context(), data.OIDCRequestID, data.RedirectURI)
@@ -915,7 +949,7 @@ func (h *Handlers) PostResetPassword(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return
 	}
-	h.sessions.RevokeAll(r.Context(), userID)
+	h.revokeUserAccess(r.Context(), userID, "")
 	h.auditLog.Log(r.Context(), audit.EventPasswordResetDone, userID, "", r.RemoteAddr, "")
 
 	user, _ := h.users.GetByID(r.Context(), userID)
@@ -1020,10 +1054,11 @@ func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusFound)
 }
 
-func (h *Handlers) changePasswordPage(r *http.Request, key, msg string) map[string]interface{} {
+func (h *Handlers) changePasswordPage(r *http.Request, user *queries.User, errMsg string) map[string]interface{} {
 	return map[string]interface{}{
-		key:                 msg,
-		"Forced":            r.URL.Query().Get("forced") == "1" || r.FormValue("forced") == "1",
+		"Error":             errMsg,
+		"TOTPEnabled":       user.TOTPEnabled,
+		"Forced":            user.ForcePasswordChange,
 		"RedirectURI":       r.FormValue("redirect_uri"),
 		"CSRFToken":         h.csrf(r),
 		"PasswordMinLength": h.passwordPolicy(r.Context()).MinLength,
@@ -1031,14 +1066,17 @@ func (h *Handlers) changePasswordPage(r *http.Request, key, msg string) map[stri
 }
 
 func (h *Handlers) GetChangePassword(w http.ResponseWriter, r *http.Request) {
-	forced := r.URL.Query().Get("forced") == "1"
-	redirectURI := r.URL.Query().Get("redirect_uri")
-	h.render(w, "change_password.html", map[string]interface{}{
-		"Forced":            forced,
-		"RedirectURI":       redirectURI,
-		"CSRFToken":         h.csrf(r),
-		"PasswordMinLength": h.passwordPolicy(r.Context()).MinLength,
-	})
+	data, _, err := h.sessions.Get(r)
+	if err != nil || data == nil {
+		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
+	user, err := h.users.GetByID(r.Context(), data.UserID)
+	if err != nil || user == nil {
+		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
+	h.render(w, "change_password.html", h.changePasswordPage(r, user, ""))
 }
 
 func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -1063,43 +1101,49 @@ func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
 	confirm := r.FormValue("confirm_password")
 
 	if auth.VerifyPassword(current, user.PasswordHash) != nil {
-		h.render(w, "change_password.html", h.changePasswordPage(r, "Error", "Current password is incorrect"))
+		h.render(w, "change_password.html", h.changePasswordPage(r, user, "Current password is incorrect"))
 		return
 	}
 	if newPass != confirm {
-		h.render(w, "change_password.html", h.changePasswordPage(r, "Error", "Passwords do not match"))
+		h.render(w, "change_password.html", h.changePasswordPage(r, user, "Passwords do not match"))
 		return
 	}
 	if err := h.checkPasswordPolicy(r.Context(), newPass); err != nil {
-		h.render(w, "change_password.html", h.changePasswordPage(r, "Error", err.Error()))
+		h.render(w, "change_password.html", h.changePasswordPage(r, user, err.Error()))
 		return
 	}
 	if user.TOTPEnabled {
 		totpCode := strings.TrimSpace(r.FormValue("totp_code"))
 		if err := h.totp.Validate(r.Context(), user.ID, totpCode); err != nil {
-			h.render(w, "change_password.html", h.changePasswordPage(r, "Error", "Invalid TOTP code"))
+			h.render(w, "change_password.html", h.changePasswordPage(r, user, "Invalid TOTP code"))
 			return
 		}
 	}
 
 	hash, err := auth.HashPassword(newPass)
 	if err != nil {
-		h.render(w, "change_password.html", h.changePasswordPage(r, "Error", err.Error()))
+		h.render(w, "change_password.html", h.changePasswordPage(r, user, err.Error()))
 		return
 	}
 	if err := h.users.SetPassword(r.Context(), user.ID, hash, false); err != nil {
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return
 	}
-	h.sessions.RevokeUser(r.Context(), user.ID, sessID)
+	h.revokeUserAccess(r.Context(), user.ID, sessID)
 	h.auditLog.Log(r.Context(), audit.EventPasswordChanged, user.ID, "", r.RemoteAddr, "")
 	h.mailer.SendPasswordChanged(r.Context(), user.Email)
 	redirectURI := r.FormValue("redirect_uri")
+	if user.ForcePasswordChange && data.OIDCRequestID != "" && redirectURI == data.RedirectURI {
+		if _, err := h.oidcStorage.AuthRequestByID(r.Context(), data.OIDCRequestID); err == nil {
+			h.completeLogin(w, r, sessID, data, "")
+			return
+		}
+	}
 	if redirectURI != "" {
 		h.redirect(w, r, user.ID, redirectURI)
 		return
 	}
-	h.render(w, "change_password.html", h.changePasswordPage(r, "Success", "Password changed. All other sessions have been signed out."))
+	http.Redirect(w, r, "/?success=password", http.StatusSeeOther)
 }
 
 func (h *Handlers) GetTOTPEnroll(w http.ResponseWriter, r *http.Request) {
@@ -1108,12 +1152,20 @@ func (h *Handlers) GetTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusFound)
 		return
 	}
-	user, _ := h.users.GetByID(r.Context(), data.UserID)
+	user, err := h.users.GetByID(r.Context(), data.UserID)
+	if err != nil || user == nil {
+		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
 	key, err := auth.GenerateSecret(h.issuer, user.Email)
 	if err != nil {
 		http.Error(w, "TOTP generation failed", http.StatusInternalServerError)
 		return
 	}
+	h.renderTOTPEnroll(w, r, key, "")
+}
+
+func (h *Handlers) renderTOTPEnroll(w http.ResponseWriter, r *http.Request, key *otp.Key, errMsg string) {
 	png, err := auth.QRCodePNG(key)
 	if err != nil {
 		http.Error(w, "QR code generation failed", http.StatusInternalServerError)
@@ -1122,7 +1174,7 @@ func (h *Handlers) GetTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 	h.render(w, "totp_enroll.html", map[string]interface{}{
 		"Secret":    key.Secret(),
 		"QRCodeB64": base64.StdEncoding.EncodeToString(png),
-		"TOTPKey":   key.URL(),
+		"Error":     errMsg,
 		"CSRFToken": h.csrf(r),
 	})
 }
@@ -1142,7 +1194,17 @@ func (h *Handlers) PostTOTPEnroll(w http.ResponseWriter, r *http.Request) {
 
 	codes, err := h.totp.ConfirmEnrollment(r.Context(), data.UserID, secret, code)
 	if err != nil {
-		h.render(w, "totp_enroll.html", map[string]string{"Error": err.Error(), "Secret": secret})
+		user, userErr := h.users.GetByID(r.Context(), data.UserID)
+		if userErr != nil || user == nil {
+			http.Redirect(w, r, "/login", http.StatusFound)
+			return
+		}
+		key, keyErr := auth.KeyFromSecret(h.issuer, user.Email, secret)
+		if keyErr != nil {
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		h.renderTOTPEnroll(w, r, key, err.Error())
 		return
 	}
 	h.auditLog.Log(r.Context(), audit.EventTOTPEnrolled, data.UserID, "", r.RemoteAddr, "")
@@ -1169,7 +1231,7 @@ func (h *Handlers) PostTOTPDisable(w http.ResponseWriter, r *http.Request) {
 	}
 	code := strings.TrimSpace(r.FormValue("code"))
 	if err := h.totp.Validate(r.Context(), data.UserID, code); err != nil {
-		h.render(w, "totp_disable.html", map[string]string{"Error": "Invalid TOTP code"})
+		h.renderCSRF(w, r, "totp_disable.html", map[string]string{"Error": "Invalid TOTP code"})
 		return
 	}
 	h.totp.Revoke(r.Context(), data.UserID)
@@ -1331,6 +1393,11 @@ func (h *Handlers) GetRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if mode == "approval" && r.URL.Query().Get("pending") == "1" {
+		h.renderCSRF(w, r, "register.html", map[string]interface{}{"Pending": true})
+		return
+	}
+
 	switch mode {
 	case "open", "approval":
 		d := h.brand(r)
@@ -1427,16 +1494,16 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userID, err := h.users.Create(r.Context(), email, hash, false)
-	if err != nil {
-		h.renderCSRF(w, r, "register.html", errData("Could not create account. Please try again."))
-		return
-	}
 	if invID != "" {
 		if ok, err := h.invites.Claim(r.Context(), invID); err != nil || !ok {
 			h.renderCSRF(w, r, "register.html", map[string]interface{}{"Error": "This invite link is invalid or has expired.", "CSRFToken": h.csrf(r)})
 			return
 		}
+	}
+	userID, err := h.users.Create(r.Context(), email, hash, false)
+	if err != nil {
+		h.renderCSRF(w, r, "register.html", errData("Could not create account. Please try again."))
+		return
 	}
 	h.auditLog.Log(r.Context(), "user.registered", userID, "", r.RemoteAddr, email)
 	h.sessions.Create(w, r, auth.SessionData{UserID: userID})
@@ -1538,6 +1605,11 @@ func (h *Handlers) GetSocialBegin(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_state", Value: state, Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
 	if isLink {
+		data, _, _ := h.sessions.Get(r)
+		if step := h.nextStep(r.Context(), data); step != "" {
+			http.Redirect(w, r, step, http.StatusFound)
+			return
+		}
 		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_link", Value: "1", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: 600})
 	} else {
 		http.SetCookie(w, &http.Cookie{Name: "gk_oauth_link", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
@@ -1573,6 +1645,15 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: "gk_oauth_link", Value: "", Path: "/", HttpOnly: true, MaxAge: -1})
 
+	var sessData *auth.SessionData
+	if isLink {
+		sessData, _, _ = h.sessions.Get(r)
+		if step := h.nextStep(r.Context(), sessData); step != "" {
+			http.Redirect(w, r, step, http.StatusFound)
+			return
+		}
+	}
+
 	oidcReq := ""
 	if c, _ := r.Cookie("gk_oauth_oidc"); c != nil {
 		oidcReq = c.Value
@@ -1601,11 +1682,6 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if isLink {
-		sessData, _, _ := h.sessions.Get(r)
-		if sessData == nil || sessData.UserID == "" {
-			http.Redirect(w, r, "/login", http.StatusFound)
-			return
-		}
 		existing, _ := h.socialAccounts.FindByProvider(r.Context(), provider, profile.ProviderID)
 		if existing != nil && existing.UserID != sessData.UserID {
 			http.Redirect(w, r, "/?social_err=already_linked", http.StatusFound)
@@ -1695,7 +1771,8 @@ func (h *Handlers) PostSocialDisconnect(w http.ResponseWriter, r *http.Request) 
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	h.socialAccounts.Delete(r.Context(), id)
-	h.auditLog.Log(r.Context(), "social.unlinked", sessData.UserID, "", r.RemoteAddr, id)
+	if removed, _ := h.socialAccounts.Delete(r.Context(), sessData.UserID, id); removed {
+		h.auditLog.Log(r.Context(), "social.unlinked", sessData.UserID, "", r.RemoteAddr, id)
+	}
 	http.Redirect(w, r, "/", http.StatusFound)
 }

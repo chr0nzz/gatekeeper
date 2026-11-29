@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base32"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -55,9 +56,38 @@ func GenerateSecret(issuer, email string) (*otp.Key, error) {
 	})
 }
 
+func KeyFromSecret(issuer, email, secret string) (*otp.Key, error) {
+	raw, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(secret)
+	if err != nil {
+		return nil, err
+	}
+	return totp.Generate(totp.GenerateOpts{
+		Issuer:      issuer,
+		AccountName: email,
+		Algorithm:   otp.AlgorithmSHA1,
+		Digits:      otp.DigitsSix,
+		Period:      30,
+		Secret:      raw,
+	})
+}
+
 // QRCodePNG renders the TOTP key as a PNG QR code and returns the bytes.
 func QRCodePNG(key *otp.Key) ([]byte, error) {
 	return qrcode.Encode(key.URL(), qrcode.Medium, 256)
+}
+
+func totpOwner(id string) (table, rowID string) {
+	if adminID, ok := strings.CutPrefix(id, "admin:"); ok {
+		return "admin_users", adminID
+	}
+	return "users", id
+}
+
+func (t *TOTPStore) Enabled(ctx context.Context, userID string) (bool, error) {
+	table, rowID := totpOwner(userID)
+	var enabled bool
+	err := t.db.QueryRowContext(ctx, `SELECT totp_enabled FROM `+table+` WHERE id=?`, rowID).Scan(&enabled)
+	return enabled, err
 }
 
 // ConfirmEnrollment validates the live code and stores the secret + recovery codes.
@@ -66,9 +96,11 @@ func (t *TOTPStore) ConfirmEnrollment(ctx context.Context, userID, secret, code 
 		return nil, errors.New("invalid code, try again")
 	}
 
-	var alreadyEnrolled int
-	t.db.QueryRowContext(ctx, `SELECT totp_enabled FROM users WHERE id=?`, userID).Scan(&alreadyEnrolled)
-	if alreadyEnrolled == 1 {
+	enabled, err := t.Enabled(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if enabled {
 		return nil, ErrTOTPAlreadyEnrolled
 	}
 
@@ -96,9 +128,10 @@ func (t *TOTPStore) ConfirmEnrollment(ctx context.Context, userID, secret, code 
 	}
 	defer tx.Rollback()
 
+	table, rowID := totpOwner(userID)
 	_, err = tx.ExecContext(ctx,
-		`UPDATE users SET totp_secret=?, totp_enabled=1 WHERE id=?`,
-		stored, userID,
+		`UPDATE `+table+` SET totp_secret=?, totp_enabled=1 WHERE id=?`,
+		stored, rowID,
 	)
 	if err != nil {
 		return nil, err
@@ -127,10 +160,11 @@ func (t *TOTPStore) Validate(ctx context.Context, userID, code string) error {
 	if err := t.checkTOTPLockout(ctx, userID); err != nil {
 		return err
 	}
+	table, rowID := totpOwner(userID)
 	var encSecret string
 	err := t.db.QueryRowContext(ctx,
-		`SELECT totp_secret FROM users WHERE id=? AND totp_enabled=1`,
-		userID,
+		`SELECT totp_secret FROM `+table+` WHERE id=? AND totp_enabled=1`,
+		rowID,
 	).Scan(&encSecret)
 	if err == sql.ErrNoRows {
 		return errors.New("TOTP not enrolled")
@@ -145,7 +179,7 @@ func (t *TOTPStore) Validate(ctx context.Context, userID, code string) error {
 	}
 
 	if legacy {
-		t.db.ExecContext(ctx, `UPDATE users SET totp_secret='', totp_enabled=0 WHERE id=?`, userID)
+		t.db.ExecContext(ctx, `UPDATE `+table+` SET totp_secret='', totp_enabled=0 WHERE id=?`, rowID)
 		t.db.ExecContext(ctx, `DELETE FROM totp_recovery_codes WHERE user_id=?`, userID)
 		return ErrTOTPReenrollRequired
 	}
@@ -156,11 +190,11 @@ func (t *TOTPStore) Validate(ctx context.Context, userID, code string) error {
 	}
 
 	var lastStep int64
-	t.db.QueryRowContext(ctx, `SELECT totp_last_step FROM users WHERE id=?`, userID).Scan(&lastStep)
+	t.db.QueryRowContext(ctx, `SELECT totp_last_step FROM `+table+` WHERE id=?`, rowID).Scan(&lastStep)
 	if step <= lastStep {
 		return errors.New("that code has already been used, wait for the next one")
 	}
-	t.db.ExecContext(ctx, `UPDATE users SET totp_last_step=? WHERE id=?`, step, userID)
+	t.db.ExecContext(ctx, `UPDATE `+table+` SET totp_last_step=? WHERE id=?`, step, rowID)
 	t.db.ExecContext(ctx, `DELETE FROM otp_lockouts WHERE user_id=? AND lockout_type='totp'`, userID)
 	return nil
 }
@@ -243,9 +277,10 @@ func (t *TOTPStore) UseRecoveryCode(ctx context.Context, userID, code string) er
 
 // Revoke removes TOTP enrollment for a user.
 func (t *TOTPStore) Revoke(ctx context.Context, userID string) error {
+	table, rowID := totpOwner(userID)
 	_, err := t.db.ExecContext(ctx,
-		`UPDATE users SET totp_secret=NULL, totp_enabled=0 WHERE id=?`,
-		userID,
+		`UPDATE `+table+` SET totp_secret=NULL, totp_enabled=0 WHERE id=?`,
+		rowID,
 	)
 	if err != nil {
 		return err

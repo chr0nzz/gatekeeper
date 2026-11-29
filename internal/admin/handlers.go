@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -26,9 +27,14 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-webauthn/webauthn/protocol"
 	webauthnlib "github.com/go-webauthn/webauthn/webauthn"
+	"github.com/pquerna/otp"
 )
 
-const adminCookieName = "gk_admin"
+const (
+	adminCookieName        = "gk_admin"
+	adminPendingCookieName = "gk_admin_pending"
+	adminTOTPIssuer        = "GateKeeper Admin"
+)
 
 // Handlers holds all admin handler dependencies.
 type Handlers struct {
@@ -266,6 +272,8 @@ func (h *Handlers) Mount(r chi.Router) {
 	r.Post("/setup", h.PostSetup)
 	r.Get("/login", h.GetLogin)
 	r.Post("/login", h.PostLogin)
+	r.Get("/login/totp", h.GetLoginTOTP)
+	r.Post("/login/totp", h.PostLoginTOTP)
 	r.Post("/login/passkey/begin", h.PostLoginPasskeyBegin)
 	r.Post("/login/passkey/finish", h.PostLoginPasskeyFinish)
 	r.Post("/logout", h.PostLogout)
@@ -430,9 +438,40 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 			h.db.ExecContext(r.Context(), `UPDATE admin_users SET password_hash=? WHERE id=?`, fresh, admin.ID)
 		}
 	}
-	h.limiter.Reset(ip)
 
-	sessID, err := h.adminSess.Create(r.Context(), admin.ID)
+	enabled, err := h.totp.Enabled(r.Context(), "admin:"+admin.ID)
+	if err != nil {
+		http.Error(w, "Session error", http.StatusInternalServerError)
+		return
+	}
+	if enabled {
+		token, err := h.adminSess.CreatePending(r.Context(), admin.ID)
+		if err != nil {
+			http.Error(w, "Session error", http.StatusInternalServerError)
+			return
+		}
+		h.setPendingCookie(w, token, 300)
+		http.Redirect(w, r, h.adminBase+"/login/totp", http.StatusFound)
+		return
+	}
+	h.startAdminSession(w, r, admin.ID, "password")
+}
+
+func (h *Handlers) setPendingCookie(w http.ResponseWriter, token string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     adminPendingCookieName,
+		Value:    token,
+		Path:     h.adminBase + "/login",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   true,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
+
+func (h *Handlers) startAdminSession(w http.ResponseWriter, r *http.Request, adminID, method string) {
+	h.limiter.Reset(adminRemoteIP(r))
+	sessID, err := h.adminSess.Create(r.Context(), adminID)
 	if err != nil {
 		http.Error(w, "Session error", http.StatusInternalServerError)
 		return
@@ -446,8 +485,68 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 	})
-	h.auditLog.Log(r.Context(), audit.EventAdminLogin, admin.ID, "", r.RemoteAddr, "password")
+	h.auditLog.Log(r.Context(), audit.EventAdminLogin, adminID, "", r.RemoteAddr, method)
 	http.Redirect(w, r, h.adminBase+"/", http.StatusFound)
+}
+
+func (h *Handlers) pendingAdmin(r *http.Request) (adminID, token string) {
+	c, err := r.Cookie(adminPendingCookieName)
+	if err != nil {
+		return "", ""
+	}
+	return h.adminSess.GetPending(r.Context(), c.Value), c.Value
+}
+
+func (h *Handlers) verifyAdminCode(r *http.Request, adminID, code string) error {
+	code = strings.TrimSpace(code)
+	id := "admin:" + adminID
+	if len(code) == 6 {
+		if err := h.totp.Validate(r.Context(), id, code); err != nil {
+			h.auditLog.Log(r.Context(), audit.EventTOTPFailed, adminID, "", r.RemoteAddr, "admin: wrong authenticator code")
+			return err
+		}
+		h.auditLog.Log(r.Context(), audit.EventTOTPVerified, adminID, "", r.RemoteAddr, "admin")
+		return nil
+	}
+	if err := h.totp.UseRecoveryCode(r.Context(), id, code); err != nil {
+		h.auditLog.Log(r.Context(), audit.EventTOTPFailed, adminID, "", r.RemoteAddr, "admin: wrong recovery code")
+		return err
+	}
+	h.auditLog.Log(r.Context(), audit.EventTOTPRecoveryUsed, adminID, "", r.RemoteAddr, "admin")
+	return nil
+}
+
+func (h *Handlers) GetLoginTOTP(w http.ResponseWriter, r *http.Request) {
+	if adminID, _ := h.pendingAdmin(r); adminID == "" {
+		http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
+		return
+	}
+	h.render(w, r, "admin_totp.html", nil)
+}
+
+func (h *Handlers) PostLoginTOTP(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
+	adminID, token := h.pendingAdmin(r)
+	if adminID == "" {
+		http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
+		return
+	}
+	ip := adminRemoteIP(r)
+	if !h.limiter.Allow(ip) {
+		h.render(w, r, "admin_totp.html", map[string]interface{}{"Error": "Too many attempts. Try again later."})
+		return
+	}
+	if err := h.verifyAdminCode(r, adminID, r.FormValue("code")); err != nil {
+		h.limiter.Record(ip)
+		h.render(w, r, "admin_totp.html", map[string]interface{}{"Error": err.Error()})
+		return
+	}
+	h.adminSess.DestroyPending(r.Context(), token)
+	h.setPendingCookie(w, "", -1)
+	h.startAdminSession(w, r, adminID, "password+totp")
 }
 
 func adminRemoteIP(r *http.Request) string {
@@ -494,6 +593,10 @@ func (h *Handlers) PostLoginPasskeyFinish(w http.ResponseWriter, r *http.Request
 		return
 	}
 	adminID := strings.TrimPrefix(userID, "admin:")
+	if admin, err := h.admins.GetByID(r.Context(), adminID); err != nil || admin == nil {
+		http.Error(w, "credential not found", http.StatusUnauthorized)
+		return
+	}
 	waUser, err := h.passkeys.LoadUser(r.Context(), userID, email)
 	if err != nil {
 		http.Error(w, "user load error", http.StatusInternalServerError)
@@ -1062,7 +1165,7 @@ func (h *Handlers) PostCreateUser(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "CSRF check failed", http.StatusForbidden)
 		return
 	}
-	email := strings.TrimSpace(r.FormValue("email"))
+	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	passwordless := r.FormValue("passwordless") == "1"
 
 	var hash string
@@ -1145,6 +1248,7 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 		"admin_mismatch": "Passwords do not match.",
 		"admin_exists":   "An admin account with this email already exists.",
 		"admin_server":   "Server error. Please try again.",
+		"weak_password":  fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(r.Context()).MinLength),
 	}
 	successMessages := map[string]string{
 		"admin_promoted": "Admin account created. The user can now sign in to the admin panel.",
@@ -1171,7 +1275,7 @@ func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	password := r.FormValue("password")
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+id+"?err="+encodeMsg(err.Error()), http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+id+"?err=weak_password", http.StatusSeeOther)
 		return
 	}
 	hash, err := auth.HashPassword(password)
@@ -1187,6 +1291,7 @@ func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
 	h.auditLog.Log(r.Context(), audit.EventAdminPasswordSet, id, adminID, r.RemoteAddr, "")
 	h.sessions.RevokeAll(r.Context(), id)
 	h.trustedDevices.RevokeAll(r.Context(), id)
+	h.revokeOIDCTokens(r.Context(), id)
 	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
 }
 
@@ -1292,7 +1397,7 @@ func (h *Handlers) PostRevokeSessions(w http.ResponseWriter, r *http.Request) {
 
 // revokeOIDCTokens deletes every OIDC access and refresh token issued to a user.
 func (h *Handlers) revokeOIDCTokens(ctx context.Context, userID string) {
-	if _, err := h.db.ExecContext(ctx, `DELETE FROM oidc_tokens WHERE user_id=?`, userID); err != nil {
+	if err := h.oidcStorage.RevokeUserTokens(ctx, userID); err != nil {
 		slog.Error("revoke oidc tokens failed", "user_id", userID, "err", err)
 	}
 }
@@ -1913,7 +2018,7 @@ func (h *Handlers) PostCreateAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/admins?err="+encodeMsg(err.Error()), http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/admins?err=weak", http.StatusSeeOther)
 		return
 	}
 	hash, err := auth.HashPassword(password)
@@ -1949,7 +2054,10 @@ func (h *Handlers) PostDeleteAdmin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, h.adminBase+"/admins", http.StatusSeeOther)
 		return
 	}
-	h.admins.Delete(r.Context(), id)
+	if err := h.admins.Delete(r.Context(), id); err != nil {
+		http.Redirect(w, r, h.adminBase+"/admins?err=server", http.StatusSeeOther)
+		return
+	}
 	h.auditLog.Log(r.Context(), "admin.admin_deleted", "", currentID, r.RemoteAddr, target.Email)
 	http.Redirect(w, r, h.adminBase+"/admins", http.StatusSeeOther)
 }
@@ -1976,7 +2084,7 @@ func (h *Handlers) PostMakeUserAdmin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err="+encodeMsg(err.Error()), http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/users/"+userID+"?err=weak_password", http.StatusSeeOther)
 		return
 	}
 	existing, _ := h.admins.GetByEmail(r.Context(), user.Email)
@@ -2005,8 +2113,7 @@ func (h *Handlers) profilePageData(r *http.Request) map[string]interface{} {
 	adminID := h.adminIDFromRequest(r)
 	admin, _ := h.admins.GetByID(r.Context(), adminID)
 	passkeys, _ := h.passkeys.ListCredentials(r.Context(), "admin:"+adminID)
-	var totpEnabled bool
-	h.db.QueryRowContext(r.Context(), `SELECT totp_enabled FROM admin_users WHERE id=?`, adminID).Scan(&totpEnabled)
+	totpEnabled, _ := h.totp.Enabled(r.Context(), "admin:"+adminID)
 	return map[string]interface{}{
 		"Admin":        admin,
 		"AdminID":      adminID,
@@ -2023,8 +2130,8 @@ func (h *Handlers) GetProfile(w http.ResponseWriter, r *http.Request) {
 		successMsgs := map[string]string{
 			"password":         "Password updated.",
 			"display_name":     "Display name updated.",
+			"passkey":          "Passkey added.",
 			"sessions_revoked": "All other sessions have been revoked.",
-			"totp_enrolled":    "Authenticator app enrolled.",
 			"totp_removed":     "Authenticator app removed.",
 			"api_key_rotated":  "API key rotated.",
 		}
@@ -2122,22 +2229,43 @@ func (h *Handlers) PostProfilePassword(w http.ResponseWriter, r *http.Request) {
 		h.render(w, r, "admin_profile.html", data)
 		return
 	}
+	enabled, err := h.totp.Enabled(r.Context(), "admin:"+adminID)
+	if err == nil && enabled {
+		err = h.verifyAdminCode(r, adminID, r.FormValue("totp_code"))
+	}
+	if err != nil {
+		data := h.profilePageData(r)
+		data["Error"] = err.Error()
+		h.render(w, r, "admin_profile.html", data)
+		return
+	}
 	h.db.ExecContext(r.Context(), `UPDATE admin_users SET password_hash=? WHERE id=?`, hash, adminID)
+	if cookie, err := r.Cookie(adminCookieName); err == nil {
+		h.adminSess.DestroyAllExcept(r.Context(), adminID, cookie.Value)
+	}
+	h.auditLog.Log(r.Context(), audit.EventPasswordChanged, adminID, "", r.RemoteAddr, "admin")
 	http.Redirect(w, r, h.adminBase+"/profile?success=password", http.StatusSeeOther)
 }
 
 func (h *Handlers) GetProfileTOTPEnroll(w http.ResponseWriter, r *http.Request) {
-	adminID := h.adminIDFromRequest(r)
-	admin, _ := h.admins.GetByID(r.Context(), adminID)
-	email := ""
-	if admin != nil {
-		email = admin.Email
+	admin, err := h.admins.GetByID(r.Context(), h.adminIDFromRequest(r))
+	if err != nil || admin == nil {
+		http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
+		return
 	}
-	key, err := auth.GenerateSecret("GateKeeper Admin", email)
+	if enabled, _ := h.totp.Enabled(r.Context(), "admin:"+admin.ID); enabled {
+		http.Redirect(w, r, h.adminBase+"/profile", http.StatusFound)
+		return
+	}
+	key, err := auth.GenerateSecret(adminTOTPIssuer, admin.Email)
 	if err != nil {
 		http.Error(w, "TOTP generation failed", http.StatusInternalServerError)
 		return
 	}
+	h.renderTOTPEnroll(w, r, key, "")
+}
+
+func (h *Handlers) renderTOTPEnroll(w http.ResponseWriter, r *http.Request, key *otp.Key, errMsg string) {
 	png, err := auth.QRCodePNG(key)
 	if err != nil {
 		http.Error(w, "QR code generation failed", http.StatusInternalServerError)
@@ -2147,6 +2275,7 @@ func (h *Handlers) GetProfileTOTPEnroll(w http.ResponseWriter, r *http.Request) 
 	data["EnrollTOTP"] = true
 	data["Secret"] = key.Secret()
 	data["QRCodeB64"] = base64.StdEncoding.EncodeToString(png)
+	data["Error"] = errMsg
 	h.render(w, r, "admin_profile.html", data)
 }
 
@@ -2155,20 +2284,31 @@ func (h *Handlers) PostProfileTOTPEnroll(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "CSRF check failed", http.StatusForbidden)
 		return
 	}
-	adminID := h.adminIDFromRequest(r)
-	secret := r.FormValue("secret")
-	code := strings.TrimSpace(r.FormValue("code"))
-	_, err := h.totp.ConfirmEnrollment(r.Context(), "admin:"+adminID, secret, code)
-	if err != nil {
-		data := h.profilePageData(r)
-		data["EnrollTOTP"] = true
-		data["Secret"] = secret
-		data["Error"] = err.Error()
-		h.render(w, r, "admin_profile.html", data)
+	admin, err := h.admins.GetByID(r.Context(), h.adminIDFromRequest(r))
+	if err != nil || admin == nil {
+		http.Redirect(w, r, h.adminBase+"/login", http.StatusFound)
 		return
 	}
-	h.db.ExecContext(r.Context(), `UPDATE admin_users SET totp_enabled=1 WHERE id=?`, adminID)
-	http.Redirect(w, r, h.adminBase+"/profile?success=totp_enrolled", http.StatusSeeOther)
+	secret := r.FormValue("secret")
+	codes, err := h.totp.ConfirmEnrollment(r.Context(), "admin:"+admin.ID, secret, strings.TrimSpace(r.FormValue("code")))
+	if errors.Is(err, auth.ErrTOTPAlreadyEnrolled) {
+		http.Redirect(w, r, h.adminBase+"/profile", http.StatusSeeOther)
+		return
+	}
+	if err != nil {
+		key, keyErr := auth.KeyFromSecret(adminTOTPIssuer, admin.Email, secret)
+		if keyErr != nil {
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		h.renderTOTPEnroll(w, r, key, err.Error())
+		return
+	}
+	h.auditLog.Log(r.Context(), audit.EventTOTPEnrolled, admin.ID, "", r.RemoteAddr, "admin")
+	data := h.profilePageData(r)
+	data["RecoveryCodes"] = codes
+	data["Success"] = "Authenticator app enrolled."
+	h.render(w, r, "admin_profile.html", data)
 }
 
 func (h *Handlers) PostProfileTOTPDisable(w http.ResponseWriter, r *http.Request) {
@@ -2177,20 +2317,24 @@ func (h *Handlers) PostProfileTOTPDisable(w http.ResponseWriter, r *http.Request
 		return
 	}
 	adminID := h.adminIDFromRequest(r)
-	code := strings.TrimSpace(r.FormValue("code"))
-	if err := h.totp.Validate(r.Context(), "admin:"+adminID, code); err != nil {
+	err := h.verifyAdminCode(r, adminID, r.FormValue("code"))
+	if err == nil {
+		err = h.totp.Revoke(r.Context(), "admin:"+adminID)
+	}
+	if err != nil {
 		data := h.profilePageData(r)
-		data["Error"] = "Invalid code"
+		data["Error"] = err.Error()
 		h.render(w, r, "admin_profile.html", data)
 		return
 	}
-	h.totp.Revoke(r.Context(), "admin:"+adminID)
-	h.db.ExecContext(r.Context(), `UPDATE admin_users SET totp_enabled=0 WHERE id=?`, adminID)
+	h.auditLog.Log(r.Context(), audit.EventTOTPRevoked, adminID, "", r.RemoteAddr, "admin self")
 	http.Redirect(w, r, h.adminBase+"/profile?success=totp_removed", http.StatusSeeOther)
 }
 
 func (h *Handlers) GetProfilePasskey(w http.ResponseWriter, r *http.Request) {
-	h.render(w, r, "admin_profile.html", map[string]interface{}{"RegisterPasskey": true})
+	data := h.profilePageData(r)
+	data["RegisterPasskey"] = true
+	h.render(w, r, "admin_profile.html", data)
 }
 
 func (h *Handlers) PostProfilePasskeyBegin(w http.ResponseWriter, r *http.Request) {
@@ -2254,7 +2398,10 @@ func (h *Handlers) PostProfilePasskeyFinish(w http.ResponseWriter, r *http.Reque
 	if name == "" {
 		name = "Admin passkey"
 	}
-	h.passkeys.RegisterCredential(r.Context(), "admin:"+adminID, name, cred)
+	if err := h.passkeys.RegisterCredential(r.Context(), "admin:"+adminID, name, cred); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 	w.WriteHeader(http.StatusOK)
 }
 

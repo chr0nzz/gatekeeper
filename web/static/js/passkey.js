@@ -90,7 +90,7 @@ async function beginPasskeyLogin(beginURL, finishURL, redirectURI, oidcRequest, 
   }
 }
 
-async function beginPasskeyRegister(beginURL, finishURL, errorEl, successEl) {
+async function beginPasskeyRegister(beginURL, finishURL, doneURL, errorEl) {
   try {
     const beginResp = await fetch(beginURL, { method: 'POST' });
     const sessID = beginResp.headers.get('X-Passkey-Session');
@@ -102,8 +102,7 @@ async function beginPasskeyRegister(beginURL, finishURL, errorEl, successEl) {
       body: JSON.stringify(encodeCredentialCreation(credential)),
     });
     if (finishResp.ok) {
-      successEl.style.display = '';
-      successEl.textContent = 'Passkey registered successfully.';
+      window.location.replace(doneURL);
     } else {
       const text = await finishResp.text();
       errorEl.textContent = text || 'Registration failed.';
@@ -139,8 +138,8 @@ document.addEventListener('DOMContentLoaded', () => {
       beginPasskeyRegister(
         registerBtn.dataset.begin,
         finish,
-        document.getElementById('gk-passkey-error'),
-        document.getElementById('gk-passkey-success')
+        registerBtn.dataset.done,
+        document.getElementById('gk-passkey-error')
       );
     });
   }
