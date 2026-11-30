@@ -48,14 +48,14 @@ func TestAPIKeyCannotReadTheAdminPanel(t *testing.T) {
 
 	for _, path := range []string{
 		"/api/search?q=someone",
-		"/users",
-		"/audit",
-		"/audit/export.csv",
-		"/settings",
-		"/clients",
+		"/people",
+		"/log",
+		"/log/export.csv",
+		"/system",
+		"/apps/oidc",
 		"/admins",
-		"/profile",
-		"/policies",
+		"/account",
+		"/rules",
 		"/groups",
 		"/backups",
 		"/",
@@ -75,7 +75,7 @@ func TestAPIKeyResponseLeaksNoUserData(t *testing.T) {
 	key := issueAPIKey(t, a)
 	a.addUser(t, "private-person@example.com")
 
-	for _, path := range []string{"/users", "/audit", "/api/search?q=private"} {
+	for _, path := range []string{"/people", "/log", "/api/search?q=private"} {
 		rec := apiKeyRequest(a, path, key)
 		if body := rec.Body.String(); contains(body, "private-person@example.com") {
 			t.Errorf("GET %s exposed a user address to an API key caller", path)
@@ -87,7 +87,7 @@ func TestSessionReachesEverything(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 
-	for _, path := range []string{"/users", "/settings", "/api/dashboard-stats"} {
+	for _, path := range []string{"/people", "/system", "/api/dashboard-stats"} {
 		rec := a.get(path, cookie)
 		if rec.Code != http.StatusOK {
 			t.Errorf("GET %s with a session = %d, want 200", path, rec.Code)
@@ -109,7 +109,7 @@ func TestAPIKeyScopeIsNotPrefixConfusable(t *testing.T) {
 	a := newAdminHarness(t)
 	key := issueAPIKey(t, a)
 
-	for _, path := range []string{"/users?next=/api/", "/settings#/api/"} {
+	for _, path := range []string{"/people?next=/api/", "/system#/api/"} {
 		rec := apiKeyRequest(a, path, key)
 		if rec.Code == http.StatusOK {
 			t.Errorf("GET %s was allowed for an API key caller", path)

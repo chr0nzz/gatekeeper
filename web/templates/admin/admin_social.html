@@ -7,7 +7,7 @@
     <h1>Social login<br><span>{{.State}}</span></h1>
     <p class="lede">Let people sign in with an account they already have.</p>
     {{template "flash" .}}
-    <div class="btns"><button type="submit" form="social" class="btn btn-primary btn-lg">Save changes</button><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/settings">Cancel</a></div>
+    <div class="btns"><button type="submit" form="social" class="btn btn-primary btn-lg">Save changes</button><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/system">Cancel</a></div>
   </section>
   <section class="stage">
     <form method="POST" action="{{$.AdminBase}}/social" class="stack" id="social">

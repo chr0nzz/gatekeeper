@@ -1,7 +1,7 @@
-{{define "back-system"}}<div class="kicker"><a href="{{$.AdminBase}}/settings" aria-label="Back to System"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>System</div>{{end}}
+{{define "back-system"}}<div class="kicker"><a href="{{$.AdminBase}}/system" aria-label="Back to System"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>System</div>{{end}}
 {{define "flash"}}{{if .Error}}<div class="alert alert-err" style="margin:0"><b>{{.Error}}</b></div>{{end}}{{if .Success}}<div class="alert alert-ok" style="margin:0"><b>{{.Success}}</b></div>{{end}}{{end}}
-{{define "people-tabs"}}<nav class="subnav flat" aria-label="People"><a class="{{if eq .ActivePage "users"}}on{{end}}" href="{{.AdminBase}}/users">Everyone</a><a class="{{if eq .ActivePage "groups"}}on{{end}}" href="{{.AdminBase}}/groups">Groups</a><a class="{{if eq .ActivePage "invites"}}on{{end}}" href="{{.AdminBase}}/invites">Invites</a>{{if .Pending}}<a href="{{.AdminBase}}/users#waiting">Waiting {{len .Pending}}</a>{{end}}</nav>{{end}}
-{{define "apps-tabs"}}<nav class="subnav flat" aria-label="Apps"><a class="{{if eq .ActivePage "apps"}}on{{end}}" href="{{.AdminBase}}/apps">All apps</a><a class="{{if eq .ActivePage "integrations"}}on{{end}}" href="{{.AdminBase}}/integrations">Setup guides</a></nav>{{end}}
+{{define "people-tabs"}}<nav class="subnav flat" aria-label="People"><a class="{{if eq .ActivePage "users"}}on{{end}}" href="{{.AdminBase}}/people">Everyone</a><a class="{{if eq .ActivePage "groups"}}on{{end}}" href="{{.AdminBase}}/groups">Groups</a><a class="{{if eq .ActivePage "invites"}}on{{end}}" href="{{.AdminBase}}/invites">Invites</a>{{if .Pending}}<a href="{{.AdminBase}}/people#waiting">Waiting {{len .Pending}}</a>{{end}}</nav>{{end}}
+{{define "apps-tabs"}}<nav class="subnav flat" aria-label="Apps"><a class="{{if eq .ActivePage "apps"}}on{{end}}" href="{{.AdminBase}}/apps">All apps</a><a class="{{if eq .ActivePage "integrations"}}on{{end}}" href="{{.AdminBase}}/guides">Setup guides</a></nav>{{end}}
 {{define "key-slot"}}<button type="button" class="slot is-{{.Slot.State}} {{if .Slot.Used}}is-used{{end}}" data-app="{{.Slot.AppKey}}" data-user="{{.UserID}}" data-state="{{.Slot.State}}" data-name="{{.Name}}, {{.Slot.App.Name}}" title="{{.Name}}, {{.Slot.App.Name}}{{if .Slot.LastAt}}, {{timeago (unixtime .Slot.LastAt)}}{{end}}" aria-label="{{.Name}}, {{.Slot.App.Name}}" aria-pressed="{{if eq .Slot.State "none"}}false{{else}}true{{end}}"><svg viewBox="-10 -12 20 26" aria-hidden="true"><circle cy="-3.4" r="4.6"/><path d="M-2.200-1h4.400l1.900 10h-8.200z"/></svg></button>{{end}}
 {{define "key-dialog"}}<dialog id="key-dialog" style="width:540px;max-width:94vw"><div class="modal-head"><h2>Change the rule?</h2></div><div class="modal-body"><p id="key-dialog-text" style="margin:0 0 8px;font-size:15.5px"></p></div><div class="modal-foot" style="flex-wrap:wrap"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="button" class="btn btn-ghost" id="key-dialog-all">Change all of them</button><button type="button" class="btn btn-primary" id="key-dialog-own">Give this app its own rule</button></div></dialog><script src="/static/js/apps.js"></script>{{end}}
 {{define "app-icon"}}{{if .HasIcon}}<img class="app-tile" src="{{.IconPath}}" alt="" loading="lazy">{{else}}<span class="app-tile letter" style="--h:{{hue .Name}}" aria-hidden="true">{{initial .Name}}</span>{{end}}{{end}}
@@ -34,29 +34,29 @@
 <nav class="dock" id="dock" aria-label="Main">
   <a class="dock-logo" href="{{$.AdminBase}}/" aria-label="GateKeeper"></a>
   <a class="dock-link {{if eq $p "dashboard"}}on{{end}}" href="{{$.AdminBase}}/">Today</a>
-  <a class="dock-link {{if or (eq $p "users") (eq $p "invites") (eq $p "groups")}}on{{end}}" href="{{$.AdminBase}}/users">People</a>
+  <a class="dock-link {{if or (eq $p "users") (eq $p "invites") (eq $p "groups")}}on{{end}}" href="{{$.AdminBase}}/people">People</a>
   <a class="dock-link {{if or (eq $p "apps") (eq $p "integrations")}}on{{end}}" href="{{$.AdminBase}}/apps">Apps</a>
-  <a class="dock-link dock-only-wide {{if eq $p "policies"}}on{{end}}" href="{{$.AdminBase}}/policies">Rules</a>
-  <a class="dock-link {{if eq $p "audit"}}on{{end}}" href="{{$.AdminBase}}/audit">Log</a>
-  <a class="dock-link dock-only-wide {{if or (eq $p "settings") (eq $p "social") (eq $p "webhooks") (eq $p "backups") (eq $p "admins") (eq $p "profile")}}on{{end}}" href="{{$.AdminBase}}/settings">System</a>
+  <a class="dock-link dock-only-wide {{if eq $p "policies"}}on{{end}}" href="{{$.AdminBase}}/rules">Rules</a>
+  <a class="dock-link {{if eq $p "audit"}}on{{end}}" href="{{$.AdminBase}}/log">Log</a>
+  <a class="dock-link dock-only-wide {{if or (eq $p "settings") (eq $p "social") (eq $p "webhooks") (eq $p "backups") (eq $p "admins") (eq $p "profile")}}on{{end}}" href="{{$.AdminBase}}/system">System</a>
   <span class="dock-sep"></span>
   <button type="button" class="dock-link dock-only-wide" id="search-trigger" title="Search (Ctrl K)">Search</button>
   <button type="button" class="dock-link dock-only-wide" data-dock-menu="dock-add" aria-haspopup="true" aria-expanded="false">Add</button>
   <button type="button" class="dock-link" data-dock-menu="dock-menu" aria-haspopup="true" aria-expanded="false">More<span class="dock-dot" id="dock-dot" {{if not .HasUpdate}}hidden{{end}}></span></button>
 </nav>
 <div class="dock-menu" id="dock-add">
-  <a href="{{$.AdminBase}}/users/new">Person</a>
+  <a href="{{$.AdminBase}}/people/new">Person</a>
   <a href="{{$.AdminBase}}/invites/new">Invite</a>
   <a href="{{$.AdminBase}}/apps/new">App</a>
-  <a href="{{$.AdminBase}}/policies/new">Rule</a>
+  <a href="{{$.AdminBase}}/rules/new">Rule</a>
   <a href="{{$.AdminBase}}/groups/new">Group</a>
 </div>
 <div class="dock-menu" id="dock-menu">
   {{if .AdminEmail}}<div class="who">{{.AdminEmail}}</div>{{end}}
   <button type="button" class="row-btn dock-only-narrow" data-dock-menu="dock-add">Add</button>
-  <a class="dock-only-narrow" href="{{$.AdminBase}}/policies">Rules</a>
-  <a class="dock-only-narrow" href="{{$.AdminBase}}/settings">System</a>
-  <a href="{{$.AdminBase}}/profile">My account</a>
+  <a class="dock-only-narrow" href="{{$.AdminBase}}/rules">Rules</a>
+  <a class="dock-only-narrow" href="{{$.AdminBase}}/system">System</a>
+  <a href="{{$.AdminBase}}/account">My account</a>
   {{if .AppVersion}}<a class="version-btn{{if .HasUpdate}} has-update{{end}}" href="{{$.AdminBase}}/version">Version <span>{{.AppVersion}}</span></a>{{end}}
   <div class="theme-row">Theme
     <div class="theme-toggle">

@@ -8,10 +8,10 @@
     <p class="lede">This is for apps that can sign in with OIDC, such as Immich or Grafana.</p>
     {{template "flash" .}}
     <div class="slot-box"><b>No OIDC in your app?</b><span class="dim">Put it behind forward-auth in your proxy. It appears by itself the first time someone opens it.</span></div>
-    <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/integrations/proxy">Forward-auth guide</a></div>
+    <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/guides/proxy">Forward-auth guide</a></div>
   </section>
   <section class="stage">
-    <form method="POST" action="{{$.AdminBase}}/clients" class="form" id="new-app">
+    <form method="POST" action="{{$.AdminBase}}/apps/oidc" class="form" id="new-app">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label class="field"><span class="field-label">Name</span><input class="input" name="name" value="{{.Name}}" required autofocus autocomplete="off" placeholder="Immich"></label>
       <label class="field"><span class="field-label">Client ID</span><input class="input mono" name="client_id" value="{{.ClientID}}" required pattern="[a-z0-9_\-]+" title="Lowercase letters, digits, dashes and underscores" autocomplete="off"><span class="field-hint">It cannot be changed later.</span></label>

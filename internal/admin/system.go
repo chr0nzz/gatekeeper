@@ -117,7 +117,7 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 		return "Not changed"
 	}
 
-	email := systemTile{"Email", "Not set up", "/settings/email", "bad"}
+	email := systemTile{"Email", "Not set up", "/system/email", "bad"}
 	if v["smtp_host"] != "" {
 		email.Text, email.State = "Sending from "+v["smtp_from"], "on-soft"
 	}
@@ -146,7 +146,7 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 		social.Text = joinNames(providers) + " are on"
 	}
 
-	signup := systemTile{"Sign-up", signupModes[v["registration_mode"]], "/settings/signup", state(v["registration_mode"] != "disabled" && v["registration_mode"] != "")}
+	signup := systemTile{"Sign-up", signupModes[v["registration_mode"]], "/system/signup", state(v["registration_mode"] != "disabled" && v["registration_mode"] != "")}
 	if signup.Text == "" {
 		signup.Text = "Closed"
 	}
@@ -176,7 +176,7 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 			alerts = append(alerts, wh.Name)
 		}
 	}
-	notifications := systemTile{"Notifications", "Off", "/webhooks", state(len(alerts) > 0)}
+	notifications := systemTile{"Notifications", "Off", "/notifications", state(len(alerts) > 0)}
 	if len(alerts) > 2 {
 		notifications.Text = fmt.Sprintf("%d are on", len(alerts))
 	} else if len(alerts) > 0 {
@@ -191,7 +191,7 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 
 	hosts := auth.ParseHostList(v["redirect_allowed_hosts"])
 
-	key := systemTile{"Signing key", "Missing", "/settings/key", "bad"}
+	key := systemTile{"Signing key", "Missing", "/system/key", "bad"}
 	if status, err := h.oidcStorage.SigningKeyStatus(ctx); err == nil {
 		key.Text, key.State = "Changes in "+plural(max(0, int(time.Until(status.RotatesAt).Hours()/24)), "day"), "on-soft"
 	}
@@ -206,12 +206,12 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 
 	return []systemTile{
 		email, backups, social, signup,
-		{"Passwords", rules, "/settings/passwords", state(changed)},
-		{"Sessions", session, "/settings/sessions", state(v["session_ttl_hours"] != "8" || v["session_max_days"] != "30" || v["audit_retention_days"] != "90")},
+		{"Passwords", rules, "/system/passwords", state(changed)},
+		{"Sessions", session, "/system/sessions", state(v["session_ttl_hours"] != "8" || v["session_max_days"] != "30" || v["audit_retention_days"] != "90")},
 		notifications,
 		{"Admins", peopleCount(h.admins.Count(ctx)), "/admins", "on-soft"},
-		{"Look", choose(look, lookText), "/settings/look", state(look)},
-		{"Allowed redirects", choose(len(hosts) > 0, plural(len(hosts), "domain")), "/settings/redirects", state(len(hosts) > 0)},
+		{"Look", choose(look, lookText), "/system/look", state(look)},
+		{"Allowed redirects", choose(len(hosts) > 0, plural(len(hosts), "domain")), "/system/redirects", state(len(hosts) > 0)},
 		key, version,
 	}
 }
@@ -277,7 +277,7 @@ func (h *Handlers) PostSetting(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	back := h.adminBase + "/settings/" + id
+	back := h.adminBase + "/system/" + id
 	ctx := r.Context()
 	r.ParseForm()
 	for key, number := range section.Numbers {
@@ -350,5 +350,5 @@ func (h *Handlers) PostTestEmail(w http.ResponseWriter, r *http.Request) {
 	if err := h.mailer.SendTest(r.Context(), to); err != nil {
 		result = "?err=" + url.QueryEscape("The email was not sent: "+err.Error())
 	}
-	http.Redirect(w, r, h.adminBase+"/settings/email"+result, http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/system/email"+result, http.StatusSeeOther)
 }

@@ -11,7 +11,7 @@
   </section>
   <section class="stage">
     {{if eq .Form "user-groups"}}
-    <div class="todo">{{range .Groups}}<form method="POST" action="{{$.AdminBase}}/users/{{$.User.ID}}/groups/{{.ID}}/{{if .IsMember}}remove{{else}}add{{end}}"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}}</span><button type="submit" {{if .IsMember}}class="bad"{{end}}>{{if .IsMember}}Remove{{else}}Add{{end}}</button></form>{{end}}</div>
+    <div class="todo">{{range .Groups}}<form method="POST" action="{{$.AdminBase}}/people/{{$.User.ID}}/groups/{{.ID}}/{{if .IsMember}}remove{{else}}add{{end}}"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}}</span><button type="submit" {{if .IsMember}}class="bad"{{end}}>{{if .IsMember}}Remove{{else}}Add{{end}}</button></form>{{end}}</div>
     <div class="btns" style="margin-top:22px"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}{{$page.Back}}">Done</a></div>
     {{else}}
     <form method="POST" action="{{$.AdminBase}}{{$page.Action}}" class="form {{if eq .Form "webhook"}}wh-form{{end}}" {{if $page.Upload}}enctype="multipart/form-data"{{end}}>

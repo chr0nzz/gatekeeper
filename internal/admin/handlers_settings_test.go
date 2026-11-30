@@ -93,7 +93,7 @@ func TestSettingsSaveOnlyTouchesTheirSection(t *testing.T) {
 		for k, v := range start {
 			a.set(t, k, v)
 		}
-		rec := a.postForm("/settings/"+section, form, cookie)
+		rec := a.postForm("/system/"+section, form, cookie)
 		if rec.Code != http.StatusSeeOther || strings.Contains(adminLocation(rec), "err=") {
 			t.Fatalf("%s: %d %q", section, rec.Code, adminLocation(rec))
 		}
@@ -110,7 +110,7 @@ func TestSettingsSaveOnlyTouchesTheirSection(t *testing.T) {
 			}
 		}
 	}
-	if rec := a.postForm("/settings/nothing", nil, cookie); rec.Code != http.StatusNotFound {
+	if rec := a.postForm("/system/nothing", nil, cookie); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown section: %d", rec.Code)
 	}
 }
@@ -119,27 +119,27 @@ func TestSystemPagesRender(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	for path, want := range map[string]string{
-		"/settings":              "Allowed redirects",
-		"/settings/email":        `name="smtp_host"`,
-		"/settings/signup":       `name="registration_mode"`,
-		"/settings/email-design": `name="email_accent_color"`,
-		"/settings/passwords":    `name="password_min_length"`,
-		"/settings/sessions":     `name="audit_retention_days"`,
-		"/settings/look":         `name="login_app_name"`,
-		"/settings/redirects":    `name="redirect_allowed_hosts"`,
-		"/settings/key":          "RS256",
-		"/social":                "/auth/social/discord/callback",
-		"/webhooks":              "No notifications yet",
-		"/backups":               `name="backup_storage"`,
-		"/admins":                "admin@example.com",
-		"/profile":               "Password only.",
+		"/system":              "Allowed redirects",
+		"/system/email":        `name="smtp_host"`,
+		"/system/signup":       `name="registration_mode"`,
+		"/system/email-design": `name="email_accent_color"`,
+		"/system/passwords":    `name="password_min_length"`,
+		"/system/sessions":     `name="audit_retention_days"`,
+		"/system/look":         `name="login_app_name"`,
+		"/system/redirects":    `name="redirect_allowed_hosts"`,
+		"/system/key":          "RS256",
+		"/social":              "/auth/social/discord/callback",
+		"/notifications":       "No notifications yet",
+		"/backups":             `name="backup_storage"`,
+		"/admins":              "admin@example.com",
+		"/account":             "Password only.",
 	} {
 		rec := a.get(path, cookie)
 		if body := rec.Body.String(); rec.Code != http.StatusOK || !strings.Contains(body, want) || !strings.Contains(body, "</html>") {
 			t.Errorf("%s: %d, has %q: %v", path, rec.Code, want, strings.Contains(body, want))
 		}
 	}
-	for _, path := range []string{"/settings/nothing"} {
+	for _, path := range []string{"/system/nothing"} {
 		if rec := a.get(path, cookie); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
@@ -192,7 +192,7 @@ func TestSettingsRejectNumbersOutOfRange(t *testing.T) {
 	cookie := a.signIn(t)
 	a.set(t, "session_ttl_hours", "12")
 	for _, v := range []string{"", "0", "721", "abc"} {
-		rec := a.postForm("/settings/sessions", url.Values{"session_ttl_hours": {v}, "session_max_days": {"9"}}, cookie)
+		rec := a.postForm("/system/sessions", url.Values{"session_ttl_hours": {v}, "session_max_days": {"9"}}, cookie)
 		if !strings.Contains(adminLocation(rec), "err=") {
 			t.Errorf("%q was accepted", v)
 		}
@@ -208,7 +208,7 @@ func TestSettingsRejectNumbersOutOfRange(t *testing.T) {
 func TestTestEmailReportsFailure(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
-	if rec := a.postForm("/settings/email/test", nil, cookie); !strings.Contains(adminLocation(rec), "/settings/email?err=") {
+	if rec := a.postForm("/system/email/test", nil, cookie); !strings.Contains(adminLocation(rec), "/system/email?err=") {
 		t.Errorf("redirect %q", adminLocation(rec))
 	}
 }
@@ -219,20 +219,20 @@ func TestSettingsPasswordMinLengthRejectsOutOfRange(t *testing.T) {
 	ctx := context.Background()
 
 	for _, v := range []string{"7", "0", "-1", "129", "1000", "abc", "12.5"} {
-		a.postForm("/settings/passwords", url.Values{"password_min_length": {v}}, cookie)
+		a.postForm("/system/passwords", url.Values{"password_min_length": {v}}, cookie)
 		if got := a.settings.Get(ctx, "password_min_length", ""); got != "" {
 			t.Fatalf("password_min_length %q was accepted, stored %q", v, got)
 		}
 	}
 
 	for _, v := range []string{"8", "16", "128"} {
-		a.postForm("/settings/passwords", url.Values{"password_min_length": {v}}, cookie)
+		a.postForm("/system/passwords", url.Values{"password_min_length": {v}}, cookie)
 		if got := a.settings.Get(ctx, "password_min_length", ""); got != v {
 			t.Fatalf("password_min_length %q: stored %q", v, got)
 		}
 	}
 
-	a.postForm("/settings/passwords", url.Values{"password_min_length": {"4"}}, cookie)
+	a.postForm("/system/passwords", url.Values{"password_min_length": {"4"}}, cookie)
 	if got := a.settings.Get(ctx, "password_min_length", ""); got != "128" {
 		t.Fatalf("rejected value overwrote stored length: got %q want 128", got)
 	}
@@ -244,29 +244,29 @@ func TestSettingsRedirectAllowedHostsPersists(t *testing.T) {
 	ctx := context.Background()
 
 	a.set(t, "redirect_allowed_hosts", ".one.example, .two.example")
-	body := a.get("/settings/redirects", cookie).Body.String()
+	body := a.get("/system/redirects", cookie).Body.String()
 	for _, want := range []string{`value=".one.example"`, `value=".two.example"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("no field with %s", want)
 		}
 	}
-	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {" app.example.com ", "", "files.example.com,third.example"}}, cookie)
+	a.postForm("/system/redirects", url.Values{"redirect_allowed_hosts": {" app.example.com ", "", "files.example.com,third.example"}}, cookie)
 	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != "app.example.com,files.example.com,third.example" {
 		t.Fatalf("redirect_allowed_hosts: got %q", got)
 	}
 
-	a.postForm("/settings/signup", url.Values{"registration_mode": {"open"}, "allowed_email_domains": {"@one.example", "", "two.example"}, "registration_allowed_domains": {""}}, cookie)
+	a.postForm("/system/signup", url.Values{"registration_mode": {"open"}, "allowed_email_domains": {"@one.example", "", "two.example"}, "registration_allowed_domains": {""}}, cookie)
 	if got := a.settings.Get(ctx, "allowed_email_domains", "unset"); got != "one.example,two.example" {
 		t.Fatalf("allowed_email_domains: got %q", got)
 	}
 	if got := a.settings.Get(ctx, "registration_allowed_domains", "unset"); got != "" {
 		t.Fatalf("registration_allowed_domains: got %q", got)
 	}
-	if body := a.get("/settings/signup", cookie).Body.String(); strings.Count(body, `<input class="input mono" name="allowed_email_domains"`) != 2 || strings.Count(body, `<input class="input mono" name="registration_allowed_domains"`) != 1 {
+	if body := a.get("/system/signup", cookie).Body.String(); strings.Count(body, `<input class="input mono" name="allowed_email_domains"`) != 2 || strings.Count(body, `<input class="input mono" name="registration_allowed_domains"`) != 1 {
 		t.Error("wrong number of domain fields")
 	}
 
-	a.postForm("/settings/redirects", url.Values{"redirect_allowed_hosts": {""}}, cookie)
+	a.postForm("/system/redirects", url.Values{"redirect_allowed_hosts": {""}}, cookie)
 	if got := a.settings.Get(ctx, "redirect_allowed_hosts", "unset"); got != "" {
 		t.Fatalf("clearing redirect_allowed_hosts left %q", got)
 	}
@@ -278,7 +278,7 @@ func TestSettingsSMTPPasswordStoredEncrypted(t *testing.T) {
 	ctx := context.Background()
 
 	const secret = "s3cr3t-smtp-pass"
-	a.postForm("/settings/email", url.Values{
+	a.postForm("/system/email", url.Values{
 		"smtp_host":     {"mail.example.com"},
 		"smtp_username": {"postmaster@example.com"},
 		"smtp_password": {secret},
@@ -301,7 +301,7 @@ func TestSettingsSMTPPasswordStoredEncrypted(t *testing.T) {
 		t.Fatalf("smtp_username: got %q", got)
 	}
 
-	a.postForm("/settings/email", url.Values{"smtp_host": {"mail2.example.com"}}, cookie)
+	a.postForm("/system/email", url.Values{"smtp_host": {"mail2.example.com"}}, cookie)
 	if got := a.settings.Get(ctx, "smtp_password", ""); got != secret {
 		t.Fatalf("blank submit changed stored password: got %q", got)
 	}
@@ -362,7 +362,7 @@ func TestSettingsRejectsUnauthenticatedAndForgedRequests(t *testing.T) {
 
 	a.set(t, "login_app_name", "Original")
 
-	rec := a.postForm("/settings/look", url.Values{"login_app_name": {"Hijacked"}})
+	rec := a.postForm("/system/look", url.Values{"login_app_name": {"Hijacked"}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("anonymous save: got %d want redirect to login", rec.Code)
 	}
@@ -370,7 +370,7 @@ func TestSettingsRejectsUnauthenticatedAndForgedRequests(t *testing.T) {
 		t.Fatalf("anonymous request changed settings: got %q", got)
 	}
 
-	rec = a.postWithoutCSRF("/settings/look", cookie)
+	rec = a.postWithoutCSRF("/system/look", cookie)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("missing CSRF token: got %d want 403", rec.Code)
 	}
@@ -389,7 +389,7 @@ func TestCreateClientStoresCredentialsAndRedirectURIs(t *testing.T) {
 	cookie := a.signIn(t)
 	ctx := context.Background()
 
-	rec := a.postForm("/clients", url.Values{
+	rec := a.postForm("/apps/oidc", url.Values{
 		"client_id":     {"grafana"},
 		"client_secret": {"grafana-secret"},
 		"name":          {"Grafana"},
@@ -426,7 +426,7 @@ func TestCreateClientStoresCredentialsAndRedirectURIs(t *testing.T) {
 		t.Fatalf("client secret: got %q", got)
 	}
 
-	a.postForm("/clients", url.Values{
+	a.postForm("/apps/oidc", url.Values{
 		"client_id":     {"grafana"},
 		"client_secret": {"attacker-secret"},
 		"name":          {"Not Grafana"},
@@ -442,21 +442,21 @@ func TestDeleteClientRemovesOnlyTheNamedClient(t *testing.T) {
 	ctx := context.Background()
 
 	for _, id := range []string{"keep-me", "delete-me"} {
-		a.postForm("/clients", url.Values{
+		a.postForm("/apps/oidc", url.Values{
 			"client_id":     {id},
 			"client_secret": {id + "-secret"},
 			"name":          {id},
 		}, cookie)
 	}
 
-	if rec := a.postWithoutCSRF("/clients/delete-me/delete", cookie); rec.Code != http.StatusForbidden {
+	if rec := a.postWithoutCSRF("/apps/oidc/delete-me/delete", cookie); rec.Code != http.StatusForbidden {
 		t.Fatalf("delete without CSRF: got %d want 403", rec.Code)
 	}
 	if got := admSetClientSecret(t, a, "delete-me"); got != "delete-me-secret" {
 		t.Fatalf("client changed by forged request: %q", got)
 	}
 
-	if rec := a.postForm("/clients/delete-me/delete", nil, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/apps/oidc/delete-me/delete", nil, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("delete client: got %d", rec.Code)
 	}
 
@@ -471,14 +471,14 @@ func TestPolicyLifecycleAddsAndRemovesMembers(t *testing.T) {
 	cookie := a.signIn(t)
 	ctx := context.Background()
 
-	rec := a.postForm("/policies", url.Values{
+	rec := a.postForm("/rules", url.Values{
 		"name":        {"admins-only"},
 		"description": {"Internal tools"},
 	}, cookie)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("create policy: got %d", rec.Code)
 	}
-	id := admSetIDFromLocation(t, adminLocation(rec), "/policies/")
+	id := admSetIDFromLocation(t, adminLocation(rec), "/rules/")
 
 	pol, err := a.h.policies.GetByID(ctx, id)
 	if err != nil || pol == nil {
@@ -491,8 +491,8 @@ func TestPolicyLifecycleAddsAndRemovesMembers(t *testing.T) {
 	userID := a.addUser(t, "member@example.com")
 	otherID := a.addUser(t, "other@example.com")
 
-	a.postForm("/policies/"+id+"/members", url.Values{"user_id": {userID}}, cookie)
-	a.postForm("/policies/"+id+"/members", url.Values{"user_id": {otherID}}, cookie)
+	a.postForm("/rules/"+id+"/members", url.Values{"user_id": {userID}}, cookie)
+	a.postForm("/rules/"+id+"/members", url.Values{"user_id": {otherID}}, cookie)
 
 	members, _ := a.h.policies.GetMembers(ctx, id)
 	if len(members) != 2 {
@@ -502,7 +502,7 @@ func TestPolicyLifecycleAddsAndRemovesMembers(t *testing.T) {
 		t.Fatal("member was not added to the policy")
 	}
 
-	a.postForm("/policies/"+id+"/members/"+userID+"/remove", nil, cookie)
+	a.postForm("/rules/"+id+"/members/"+userID+"/remove", nil, cookie)
 	if in, _ := a.h.policies.IsUserInPolicyByID(ctx, id, userID); in {
 		t.Fatal("member still in policy after removal")
 	}
@@ -510,11 +510,11 @@ func TestPolicyLifecycleAddsAndRemovesMembers(t *testing.T) {
 		t.Fatal("removal dropped the wrong member")
 	}
 
-	a.postForm("/policies/"+id+"/delete", nil, cookie)
+	a.postForm("/rules/"+id+"/delete", nil, cookie)
 	if pol, _ := a.h.policies.GetByID(ctx, id); pol != nil {
 		t.Fatal("policy still present after delete")
 	}
-	if rec := a.get("/policies/"+id, cookie); rec.Code != http.StatusNotFound {
+	if rec := a.get("/rules/"+id, cookie); rec.Code != http.StatusNotFound {
 		t.Fatalf("deleted policy page: got %d want 404", rec.Code)
 	}
 }
@@ -524,7 +524,7 @@ func TestPolicyCreateIgnoresBlankName(t *testing.T) {
 	cookie := a.signIn(t)
 	ctx := context.Background()
 
-	rec := a.postForm("/policies", url.Values{"name": {"   "}}, cookie)
+	rec := a.postForm("/rules", url.Values{"name": {"   "}}, cookie)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("blank name: got %d want the page with an error", rec.Code)
 	}

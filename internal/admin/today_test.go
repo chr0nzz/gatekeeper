@@ -79,7 +79,7 @@ func TestTodayPage(t *testing.T) {
 	a.h.apps.Touch(ctx, id, key)
 
 	b := body("/")
-	for _, want := range []string{"1 sign-in.", "1 turned away.", "Sarah opened Immich", "with a passkey", "Sarah refused", `class="hour-row" href="/users/` + id + `"`, "<small>Immich with a passkey</small>", "Sarah signs in with email codes only", `class="app-tile letter"`} {
+	for _, want := range []string{"1 sign-in.", "1 turned away.", "Sarah opened Immich", "with a passkey", "Sarah refused", `class="hour-row" href="/people/` + id + `"`, "<small>Immich with a passkey</small>", "Sarah signs in with email codes only", `class="app-tile letter"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("today is missing %q", want)
 		}

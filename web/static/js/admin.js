@@ -76,29 +76,29 @@ var GK = (function () {
 
   var navCommands = [
     { group: 'Go to', icon: 'dashboard', label: 'Today', href: ADMIN_BASE + '/' },
-    { group: 'Go to', icon: 'users', label: 'People', href: ADMIN_BASE + '/users' },
+    { group: 'Go to', icon: 'users', label: 'People', href: ADMIN_BASE + '/people' },
     { group: 'Go to', icon: 'groups', label: 'Groups', href: ADMIN_BASE + '/groups' },
     { group: 'Go to', icon: 'invites', label: 'Invites', href: ADMIN_BASE + '/invites' },
     { group: 'Go to', icon: 'clients', label: 'Apps', href: ADMIN_BASE + '/apps' },
-    { group: 'Go to', icon: 'integrations', label: 'Setup guides', href: ADMIN_BASE + '/integrations' },
-    { group: 'Go to', icon: 'policies', label: 'Rules', href: ADMIN_BASE + '/policies' },
-    { group: 'Go to', icon: 'audit', label: 'Log', href: ADMIN_BASE + '/audit' },
-    { group: 'Go to', icon: 'settings', label: 'System', href: ADMIN_BASE + '/settings' },
-    { group: 'Go to', icon: 'settings', label: 'Email', href: ADMIN_BASE + '/settings/email' },
-    { group: 'Go to', icon: 'settings', label: 'Sign-up', href: ADMIN_BASE + '/settings/signup' },
-    { group: 'Go to', icon: 'settings', label: 'Passwords', href: ADMIN_BASE + '/settings/passwords' },
-    { group: 'Go to', icon: 'settings', label: 'Sessions', href: ADMIN_BASE + '/settings/sessions' },
-    { group: 'Go to', icon: 'settings', label: 'Look', href: ADMIN_BASE + '/settings/look' },
-    { group: 'Go to', icon: 'settings', label: 'Allowed redirects', href: ADMIN_BASE + '/settings/redirects' },
-    { group: 'Go to', icon: 'settings', label: 'Signing key', href: ADMIN_BASE + '/settings/key' },
+    { group: 'Go to', icon: 'integrations', label: 'Setup guides', href: ADMIN_BASE + '/guides' },
+    { group: 'Go to', icon: 'policies', label: 'Rules', href: ADMIN_BASE + '/rules' },
+    { group: 'Go to', icon: 'audit', label: 'Log', href: ADMIN_BASE + '/log' },
+    { group: 'Go to', icon: 'settings', label: 'System', href: ADMIN_BASE + '/system' },
+    { group: 'Go to', icon: 'settings', label: 'Email', href: ADMIN_BASE + '/system/email' },
+    { group: 'Go to', icon: 'settings', label: 'Sign-up', href: ADMIN_BASE + '/system/signup' },
+    { group: 'Go to', icon: 'settings', label: 'Passwords', href: ADMIN_BASE + '/system/passwords' },
+    { group: 'Go to', icon: 'settings', label: 'Sessions', href: ADMIN_BASE + '/system/sessions' },
+    { group: 'Go to', icon: 'settings', label: 'Look', href: ADMIN_BASE + '/system/look' },
+    { group: 'Go to', icon: 'settings', label: 'Allowed redirects', href: ADMIN_BASE + '/system/redirects' },
+    { group: 'Go to', icon: 'settings', label: 'Signing key', href: ADMIN_BASE + '/system/key' },
     { group: 'Go to', icon: 'social', label: 'Social login', href: ADMIN_BASE + '/social' },
-    { group: 'Go to', icon: 'webhooks', label: 'Notifications', href: ADMIN_BASE + '/webhooks' },
+    { group: 'Go to', icon: 'webhooks', label: 'Notifications', href: ADMIN_BASE + '/notifications' },
     { group: 'Go to', icon: 'backups', label: 'Backups', href: ADMIN_BASE + '/backups' },
     { group: 'Go to', icon: 'admins', label: 'Admins', href: ADMIN_BASE + '/admins' },
-    { group: 'Go to', icon: 'profile', label: 'My account', href: ADMIN_BASE + '/profile' },
-    { group: 'Add', icon: 'plus', label: 'Add a person', href: ADMIN_BASE + '/users/new' },
+    { group: 'Go to', icon: 'profile', label: 'My account', href: ADMIN_BASE + '/account' },
+    { group: 'Add', icon: 'plus', label: 'Add a person', href: ADMIN_BASE + '/people/new' },
     { group: 'Add', icon: 'plus', label: 'Add an app', href: ADMIN_BASE + '/apps/new' },
-    { group: 'Add', icon: 'plus', label: 'New rule', href: ADMIN_BASE + '/policies/new' },
+    { group: 'Add', icon: 'plus', label: 'New rule', href: ADMIN_BASE + '/rules/new' },
     { group: 'Add', icon: 'plus', label: 'New group', href: ADMIN_BASE + '/groups/new' },
     { group: 'Add', icon: 'plus', label: 'New invite', href: ADMIN_BASE + '/invites/new' },
   ];
@@ -255,7 +255,7 @@ var GK = (function () {
       gSeq += e.key;
       clearTimeout(gTimer);
       gTimer = setTimeout(function () { gSeq = ''; }, 700);
-      var navMap = { 'gd': ADMIN_BASE + '/', 'gu': ADMIN_BASE + '/users', 'gc': ADMIN_BASE + '/apps', 'ga': ADMIN_BASE + '/audit', 'gs': ADMIN_BASE + '/settings', 'gp': ADMIN_BASE + '/profile' };
+      var navMap = { 'gd': ADMIN_BASE + '/', 'gu': ADMIN_BASE + '/people', 'gc': ADMIN_BASE + '/apps', 'ga': ADMIN_BASE + '/log', 'gs': ADMIN_BASE + '/system', 'gp': ADMIN_BASE + '/account' };
       if (navMap[gSeq]) { window.location.href = navMap[gSeq]; gSeq = ''; }
     });
   });

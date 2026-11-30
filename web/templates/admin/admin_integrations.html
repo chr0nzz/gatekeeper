@@ -7,7 +7,7 @@
     <h1>Setup<br><span>guides.</span></h1>
     <p class="lede">Copy these values into your app or your proxy.</p>
     {{template "apps-tabs" .}}
-    <div class="todo">{{range .Sections}}<div>{{if eq $.Section .Key}}<b>{{.Label}}</b><span class="dim">Open</span>{{else}}<span>{{.Label}}</span><a href="{{$.AdminBase}}/integrations{{if ne .Key "oidc"}}/{{.Key}}{{end}}">Show</a>{{end}}</div>{{end}}</div>
+    <div class="todo">{{range .Sections}}<div>{{if eq $.Section .Key}}<b>{{.Label}}</b><span class="dim">Open</span>{{else}}<span>{{.Label}}</span><a href="{{$.AdminBase}}/guides{{if ne .Key "oidc"}}/{{.Key}}{{end}}">Show</a>{{end}}</div>{{end}}</div>
   </section>
   <section class="stage stack">
 {{if eq .Section "oidc"}}
@@ -188,7 +188,7 @@ app.immich:///oauth-callback</pre>
         </div>
         <div style="padding:10px 16px;border-top:1px solid var(--bd-0);font-size:11.5px;color:var(--tx-3)">
           On success GateKeeper sets <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-User</span>, <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Email</span>, and <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Groups</span> (comma-separated group names) headers on the forwarded request.
-          <span style="display:inline-block;margin-left:10px;padding-left:10px;border-left:1px solid var(--bd-1)">Using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">app sign-in</a>? Also add <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> to <span style="font-family:var(--font-mono);color:var(--tx-2)">authResponseHeaders</span>.</span>
+          <span style="display:inline-block;margin-left:10px;padding-left:10px;border-left:1px solid var(--bd-1)">Using <a href="{{$.AdminBase}}/rules" style="color:var(--ac)">app sign-in</a>? Also add <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> to <span style="font-family:var(--font-mono);color:var(--tx-2)">authResponseHeaders</span>.</span>
         </div>
       </div>
 
@@ -234,7 +234,7 @@ app.immich:///oauth-callback</pre>
 }</pre>
         </div>
         <div style="padding:10px 16px;border-top:1px solid var(--bd-0);font-size:11.5px;color:var(--tx-3)">
-          Requires <span style="font-family:var(--font-mono);color:var(--tx-2)">ngx_http_auth_request_module</span> - included in most Nginx builds. The <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> lines are only needed when using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">app sign-in</a>.
+          Requires <span style="font-family:var(--font-mono);color:var(--tx-2)">ngx_http_auth_request_module</span> - included in most Nginx builds. The <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> lines are only needed when using <a href="{{$.AdminBase}}/rules" style="color:var(--ac)">app sign-in</a>.
         </div>
       </div>
 
@@ -249,7 +249,7 @@ app.immich:///oauth-callback</pre>
 }</pre>
         </div>
         <div style="padding:10px 16px;border-top:1px solid var(--bd-0);font-size:11.5px;color:var(--tx-3)">
-          Requires Caddy v2.5+ with the <span style="font-family:var(--font-mono);color:var(--tx-2)">forward_auth</span> directive. <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> is only forwarded when using <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">app sign-in</a>.
+          Requires Caddy v2.5+ with the <span style="font-family:var(--font-mono);color:var(--tx-2)">forward_auth</span> directive. <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> is only forwarded when using <a href="{{$.AdminBase}}/rules" style="color:var(--ac)">app sign-in</a>.
         </div>
       </div>
     </div>
@@ -259,7 +259,7 @@ app.immich:///oauth-callback</pre>
     <div class="card" id="policies">
       <div class="card-head">
         <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v7c0 5 3.5 9 8 10 4.5-1 8-5 8-10V5z"/></svg>
-        <h3>Access policies</h3>
+        <h3>Rules</h3>
         <span style="margin-left:auto;font-size:11.5px;color:var(--tx-3)">Restrict specific routes to named user groups</span>
       </div>
       <div style="border-bottom:1px solid var(--bd-0)">
@@ -270,7 +270,7 @@ app.immich:///oauth-callback</pre>
         </div>
       </div>
       <div style="padding:14px 16px;border-bottom:1px solid var(--bd-0);background:var(--bg-2);font-size:12px;color:var(--tx-2);line-height:1.6">
-        Add <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">?policy=<i>name</i></span> to the verify URL. GateKeeper returns <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">403</span> if the user is not in that policy. Create and manage policies in <a href="{{$.AdminBase}}/policies" style="color:var(--ac)">Policies</a>.
+        Add <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">?policy=<i>name</i></span> to the verify URL. GateKeeper returns <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">403</span> if the person is not in that rule. Make rules under <a href="{{$.AdminBase}}/rules" style="color:var(--ac)">Rules</a>.
       </div>
 
       <div class="int-panel" data-panel="pol-traefik">

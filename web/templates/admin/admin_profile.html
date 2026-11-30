@@ -9,11 +9,11 @@
     <p class="lede">{{with .Admin}}{{.Email}}. {{end}}Your admin account.</p>
     {{template "flash" .}}
     <div class="todo">
-      <div><span>Name</span><a href="{{$.AdminBase}}/profile/name">Change</a></div>
-      <div><span>Password</span><a href="{{$.AdminBase}}/profile/password">Change</a></div>
-      <form method="POST" action="{{$.AdminBase}}/profile/revoke-sessions"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Signed in on {{if gt .SessionCount 1}}{{.SessionCount}} devices{{else}}this device{{end}}</span>{{if gt .SessionCount 1}}<button type="submit" data-confirm="Sign out on every other device?">Sign out the others</button>{{end}}</form>
+      <div><span>Name</span><a href="{{$.AdminBase}}/account/name">Change</a></div>
+      <div><span>Password</span><a href="{{$.AdminBase}}/account/password">Change</a></div>
+      <form method="POST" action="{{$.AdminBase}}/account/revoke-sessions"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Signed in on {{if gt .SessionCount 1}}{{.SessionCount}} devices{{else}}this device{{end}}</span>{{if gt .SessionCount 1}}<button type="submit" data-confirm="Sign out on every other device?">Sign out the others</button>{{end}}</form>
       <div><span>Account ID <span class="dim mono">{{.AdminID}}</span></span><button type="button" data-copy="{{.AdminID}}">Copy</button></div>
-      <form method="POST" action="{{$.AdminBase}}/profile/api-key/rotate"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>API key <span class="dim">{{if .HasAPIKey}}is set{{else}}is not set{{end}}</span></span>{{if .HasAPIKey}}<button type="submit" data-confirm="Make a new key? The one you have stops working.">Replace</button>{{else}}<button type="submit">Make one</button>{{end}}</form>
+      <form method="POST" action="{{$.AdminBase}}/account/api-key/rotate"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>API key <span class="dim">{{if .HasAPIKey}}is set{{else}}is not set{{end}}</span></span>{{if .HasAPIKey}}<button type="submit" data-confirm="Make a new key? The one you have stops working.">Replace</button>{{else}}<button type="submit">Make one</button>{{end}}</form>
     </div>
   </section>
   <section class="stage stack">
@@ -26,15 +26,15 @@
     <h2 class="stage-title">Save these recovery codes</h2>
     <div class="codes">{{range .RecoveryCodes}}<code>{{.}}</code>{{end}}</div>
     <p class="dim" style="margin:0">Each one works once, instead of a code from your phone. They are not shown again.</p>
-    <div class="btns"><a href="{{$.AdminBase}}/profile" class="btn btn-primary btn-lg">I saved them</a></div>
+    <div class="btns"><a href="{{$.AdminBase}}/account" class="btn btn-primary btn-lg">I saved them</a></div>
     {{else if .EnrollTOTP}}
     <h2 class="stage-title">Scan this with your authenticator app</h2>
     <div class="enroll">
       <img src="data:image/png;base64,{{.QRCodeB64}}" width="200" height="200" alt="QR code">
-      <form method="POST" action="{{$.AdminBase}}/profile/totp/enroll" class="form">
+      <form method="POST" action="{{$.AdminBase}}/account/totp/enroll" class="form">
         <input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="secret" value="{{.Secret}}">
         <label class="field"><span class="field-label">The 6 digits it shows</span><input class="input mono" name="code" required autofocus maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000"></label>
-        <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Turn on</button><a href="{{$.AdminBase}}/profile" class="btn btn-ghost btn-lg">Cancel</a></div>
+        <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Turn on</button><a href="{{$.AdminBase}}/account" class="btn btn-ghost btn-lg">Cancel</a></div>
       </form>
     </div>
     <div class="copy-line"><code>{{.Secret}}</code><button type="button" data-copy="{{.Secret}}">Copy</button></div>
@@ -43,7 +43,7 @@
     <div id="gk-passkey-error" class="alert alert-err" style="display:none;margin:0"></div>
     <div class="form">
       <label class="field"><span class="field-label">Name</span><input class="input" type="text" id="gk-passkey-name" value="Admin passkey"></label>
-      <div class="btns"><button type="button" id="gk-passkey-register-btn" data-begin="{{$.AdminBase}}/profile/passkey/begin" data-finish="{{$.AdminBase}}/profile/passkey/finish" data-done="{{$.AdminBase}}/profile?success=passkey" class="btn btn-primary btn-lg">Add passkey</button><a href="{{$.AdminBase}}/profile" class="btn btn-ghost btn-lg">Cancel</a></div>
+      <div class="btns"><button type="button" id="gk-passkey-register-btn" data-begin="{{$.AdminBase}}/account/passkey/begin" data-finish="{{$.AdminBase}}/account/passkey/finish" data-done="{{$.AdminBase}}/account?success=passkey" class="btn btn-primary btn-lg">Add passkey</button><a href="{{$.AdminBase}}/account" class="btn btn-ghost btn-lg">Cancel</a></div>
     </div>
     <script src="/static/js/passkey.js"></script>
     {{else}}
@@ -54,16 +54,16 @@
       <div class="slot-box {{if .TOTPEnabled}}on{{end}}"><b>Authenticator</b><span>{{if .TOTPEnabled}}After the password{{else}}Off{{end}}</span></div>
     </div>
     <div class="todo">
-      {{range .Passkeys}}<form method="POST" action="{{$.AdminBase}}/profile/passkey/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}} <span class="dim">passkey, added {{unixdate .CreatedAt}}</span></span><button type="submit" class="bad" data-confirm="Remove this passkey?">Remove</button></form>{{end}}
-      <div><span>{{if .Passkeys}}Another passkey{{else}}Passkey{{end}} <span class="dim">fingerprint, face or security key</span></span><a href="{{$.AdminBase}}/profile/passkey">Add</a></div>
+      {{range .Passkeys}}<form method="POST" action="{{$.AdminBase}}/account/passkey/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>{{.Name}} <span class="dim">passkey, added {{unixdate .CreatedAt}}</span></span><button type="submit" class="bad" data-confirm="Remove this passkey?">Remove</button></form>{{end}}
+      <div><span>{{if .Passkeys}}Another passkey{{else}}Passkey{{end}} <span class="dim">fingerprint, face or security key</span></span><a href="{{$.AdminBase}}/account/passkey">Add</a></div>
       {{if .TOTPEnabled}}<div><span>Authenticator app</span><span class="acts"><button type="button" data-open-dialog="codes-dialog">New recovery codes</button><button type="button" class="bad" data-open-dialog="totp-dialog">Remove</button></span></div>
-      {{else}}<div><span>Authenticator app <span class="dim">a code after your password</span></span><a href="{{$.AdminBase}}/profile/totp/enroll">Set up</a></div>{{end}}
+      {{else}}<div><span>Authenticator app <span class="dim">a code after your password</span></span><a href="{{$.AdminBase}}/account/totp/enroll">Set up</a></div>{{end}}
     </div>
     {{end}}
   </section>
 </div>
 {{if .TOTPEnabled}}
-<dialog id="codes-dialog"><div class="modal-head"><h2>New recovery codes</h2><p>The codes you have now stop working.</p></div><form method="POST" action="{{$.AdminBase}}/profile/totp/recovery-codes"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="code" required autocomplete="one-time-code"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Make new codes</button></div></form></dialog>
-<dialog id="totp-dialog"><div class="modal-head"><h2>Remove the authenticator?</h2><p>Your password alone will be enough to sign in.</p></div><form method="POST" action="{{$.AdminBase}}/profile/totp/disable"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="code" required autocomplete="one-time-code"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-danger">Remove</button></div></form></dialog>
+<dialog id="codes-dialog"><div class="modal-head"><h2>New recovery codes</h2><p>The codes you have now stop working.</p></div><form method="POST" action="{{$.AdminBase}}/account/totp/recovery-codes"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="code" required autocomplete="one-time-code"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Make new codes</button></div></form></dialog>
+<dialog id="totp-dialog"><div class="modal-head"><h2>Remove the authenticator?</h2><p>Your password alone will be enough to sign in.</p></div><form method="POST" action="{{$.AdminBase}}/account/totp/disable"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><div class="modal-body"><label class="field"><span class="field-label">Authenticator or recovery code</span><input class="input mono" name="code" required autocomplete="one-time-code"></label></div><div class="modal-foot"><button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button><button type="submit" class="btn btn-danger">Remove</button></div></form></dialog>
 {{end}}
 {{end}}

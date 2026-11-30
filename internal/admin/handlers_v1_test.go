@@ -45,10 +45,10 @@ func TestAdminNewRecoveryCodes(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	_, codes := enrollAdminTOTP(t, a, cookie)
-	if body := a.postForm("/profile/totp/recovery-codes", url.Values{"code": {"abcdef"}}, cookie).Body.String(); strings.Contains(body, "Save these recovery codes") {
+	if body := a.postForm("/account/totp/recovery-codes", url.Values{"code": {"abcdef"}}, cookie).Body.String(); strings.Contains(body, "Save these recovery codes") {
 		t.Fatal("a wrong code made new codes")
 	}
-	body := a.postForm("/profile/totp/recovery-codes", url.Values{"code": {codes[0]}}, cookie).Body.String()
+	body := a.postForm("/account/totp/recovery-codes", url.Values{"code": {codes[0]}}, cookie).Body.String()
 	if !strings.Contains(body, "Save these recovery codes") {
 		t.Fatal("no new codes")
 	}
@@ -81,7 +81,7 @@ func TestRemovingSomeoneFromARuleEndsTheirTokens(t *testing.T) {
 	if _, err := a.h.oidcStorage.TokenRequestByRefreshToken(ctx, "rta"); err != nil {
 		t.Errorf("a member could not refresh: %v", err)
 	}
-	a.postForm("/policies/"+pol.ID+"/members/"+gone+"/remove", nil, cookie)
+	a.postForm("/rules/"+pol.ID+"/members/"+gone+"/remove", nil, cookie)
 	var left string
 	a.db.QueryRow(`SELECT group_concat(id) FROM (SELECT id FROM oidc_tokens ORDER BY id)`).Scan(&left)
 	if left != "a,c,m" {
@@ -111,7 +111,7 @@ func TestRuleInUseCannotBeDeleted(t *testing.T) {
 	pol, _ := a.h.policies.GetByName(context.Background(), "family")
 	a.db.Exec(`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, created_at, policy_id) VALUES ('c','app','x','[]','App',0,?)`, pol.ID)
 
-	rec := a.postForm("/policies/"+pol.ID+"/delete", nil, cookie)
+	rec := a.postForm("/rules/"+pol.ID+"/delete", nil, cookie)
 	if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "An app still uses this rule") {
 		t.Error("no explanation")
 	}
@@ -119,7 +119,7 @@ func TestRuleInUseCannotBeDeleted(t *testing.T) {
 		t.Fatal("a rule in use was deleted")
 	}
 	a.db.Exec(`DELETE FROM oidc_clients`)
-	a.postForm("/policies/"+pol.ID+"/delete", nil, cookie)
+	a.postForm("/rules/"+pol.ID+"/delete", nil, cookie)
 	var members int
 	a.db.QueryRow(`SELECT COUNT(*) FROM policy_members`).Scan(&members)
 	if members != 0 {
@@ -135,14 +135,14 @@ func TestAdminChangesAreLogged(t *testing.T) {
 		path string
 		form url.Values
 	}{
-		"user.passwordless_changed": {"/users/" + id + "/passwordless", url.Values{"enabled": {"1"}}},
-		"client.created":            {"/clients", url.Values{"client_id": {"app"}, "name": {"App"}, "redirect_uris": {"https://a.example.com/cb"}}},
-		"settings.updated":          {"/settings/sessions", url.Values{"session_max_days": {"14"}}},
-		"policy.created":            {"/policies", url.Values{"name": {"p"}}},
+		"user.passwordless_changed": {"/people/" + id + "/passwordless", url.Values{"enabled": {"1"}}},
+		"client.created":            {"/apps/oidc", url.Values{"client_id": {"app"}, "name": {"App"}, "redirect_uris": {"https://a.example.com/cb"}}},
+		"settings.updated":          {"/system/sessions", url.Values{"session_max_days": {"14"}}},
+		"policy.created":            {"/rules", url.Values{"name": {"p"}}},
 		"group.created":             {"/groups", url.Values{"name": {"g"}}},
 		"social.settings_updated":   {"/social", nil},
 		"backup.settings_updated":   {"/backups/settings", nil},
-		"admin.profile_updated":     {"/profile/display-name", url.Values{"display_name": {"x"}}},
+		"admin.profile_updated":     {"/account/display-name", url.Values{"display_name": {"x"}}},
 	} {
 		a.postForm(req.path, req.form, cookie)
 		if n, actor := a.audits(event); n != 1 || actor != a.adminID {
@@ -158,7 +158,7 @@ func TestPasskeyCountsAsSecondFactor(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	id := a.addUser(t, "u@example.com")
-	if body := a.get("/users", cookie).Body.String(); !strings.Contains(body, "No 2FA") {
+	if body := a.get("/people", cookie).Body.String(); !strings.Contains(body, "No 2FA") {
 		t.Skip("users page has no 2FA filter")
 	}
 	count := func() (n int) {

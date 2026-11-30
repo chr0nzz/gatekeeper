@@ -9,16 +9,16 @@
     {{if .Description}}<p class="lede">{{.Description}}</p>{{end}}<p class="lede">Everyone below has a key to the apps in this rule.</p>
     {{template "flash" $}}
     <div class="chips">
-      {{range $.Members}}<form method="POST" action="{{$.AdminBase}}/policies/{{$.Current.ID}}/members/{{.ID}}/remove"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><a href="{{$.AdminBase}}/users/{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</a><button type="submit" aria-label="Remove {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}" data-confirm="Take the keys in this rule from {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}?"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
+      {{range $.Members}}<form method="POST" action="{{$.AdminBase}}/rules/{{$.Current.ID}}/members/{{.ID}}/remove"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><a href="{{$.AdminBase}}/people/{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</a><button type="submit" aria-label="Remove {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}" data-confirm="Take the keys in this rule from {{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}?"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></form>
       {{else}}<span class="dim">Nobody yet</span>{{end}}
     </div>
     {{if $.Others}}
-    <form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/members" class="inline-form"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><select class="input select" name="user_id" required aria-label="Person to add"><option value="">Choose a person</option>{{range $.Others}}<option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}} ({{.Email}}){{else}}{{.Email}}{{end}}</option>{{end}}</select><button type="submit" class="btn btn-primary btn-lg">Add</button></form>
+    <form method="POST" action="{{$.AdminBase}}/rules/{{.ID}}/members" class="inline-form"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><select class="input select" name="user_id" required aria-label="Person to add"><option value="">Choose a person</option>{{range $.Others}}<option value="{{.ID}}">{{if .DisplayName}}{{.DisplayName}} ({{.Email}}){{else}}{{.Email}}{{end}}</option>{{end}}</select><button type="submit" class="btn btn-primary btn-lg">Add</button></form>
     {{end}}
     <div class="todo">
       <div><span>Address for your proxy</span><button type="button" data-copy="{{$.Address}}">Copy</button></div>
-      <div><span>Sign in to the app for them{{if .SignIn}} <span class="dim">as {{.SignIn}}</span>{{end}}</span><a href="{{$.AdminBase}}/policies/{{.ID}}/sign-in">{{if .SignIn}}Change{{else}}Set up{{end}}</a></div>
-      <form method="POST" action="{{$.AdminBase}}/policies/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>Delete this rule</span><button type="submit" class="bad" data-confirm="Delete the rule {{.Name}}?">Delete</button></form>
+      <div><span>Sign in to the app for them{{if .SignIn}} <span class="dim">as {{.SignIn}}</span>{{end}}</span><a href="{{$.AdminBase}}/rules/{{.ID}}/sign-in">{{if .SignIn}}Change{{else}}Set up{{end}}</a></div>
+      <form method="POST" action="{{$.AdminBase}}/rules/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span>Delete this rule</span><button type="submit" class="bad" data-confirm="Delete the rule {{.Name}}?">Delete</button></form>
     </div>
     {{else}}
     <div class="kicker">Rules</div>
@@ -26,12 +26,12 @@
     <p class="lede">A rule says who may open an app. Make one, then choose it on the app.</p>
     {{template "flash" $}}
     {{end}}
-    <div class="btns"><a class="btn {{if .Current}}btn-ghost{{else}}btn-primary{{end}} btn-lg" href="{{$.AdminBase}}/policies/new">New rule</a></div>
+    <div class="btns"><a class="btn {{if .Current}}btn-ghost{{else}}btn-primary{{end}} btn-lg" href="{{$.AdminBase}}/rules/new">New rule</a></div>
   </section>
 
   <section class="stage stack">
     {{range .Rules}}
-    <a class="slot-box wide rule {{if eq .ID $.Current.ID}}on{{else if .MemberCount}}on-soft{{end}}" href="{{$.AdminBase}}/policies/{{.ID}}" {{if eq .ID $.Current.ID}}aria-current="true"{{end}}>
+    <a class="slot-box wide rule {{if eq .ID $.Current.ID}}on{{else if .MemberCount}}on-soft{{end}}" href="{{$.AdminBase}}/rules/{{.ID}}" {{if eq .ID $.Current.ID}}aria-current="true"{{end}}>
       <span><b>{{.Name}}</b><span>{{if eq .MemberCount 0}}Nobody yet{{else if eq .MemberCount 1}}1 person{{else}}{{.MemberCount}} people{{end}}{{if .SignIn}}. Signs in to the app as {{.SignIn}}{{end}}</span></span>
       <span class="rule-apps">{{range $i, $a := .Apps}}{{if lt $i 5}}{{template "app-icon" $a}}{{end}}{{end}}{{if gt (len .Apps) 5}}<span class="app-tile more">{{len .Apps}}</span>{{end}}</span>
     </a>

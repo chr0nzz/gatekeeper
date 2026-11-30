@@ -106,5 +106,5 @@ func (h *Handlers) PostAskForPasskey(w http.ResponseWriter, r *http.Request) {
 	} else {
 		h.auditLog.Log(r.Context(), "passkey.asked", id, h.adminIDFromRequest(r), r.RemoteAddr, "")
 	}
-	http.Redirect(w, r, h.adminBase+"/users/"+id+result, http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/people/"+id+result, http.StatusSeeOther)
 }

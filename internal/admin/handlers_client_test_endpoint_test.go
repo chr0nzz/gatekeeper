@@ -35,7 +35,7 @@ func seedTestClient(t *testing.T, a *adminHarness, clientID string, redirects []
 
 func fetchClientTest(t *testing.T, a *adminHarness, clientID string) clientTestResult {
 	t.Helper()
-	rec := a.get("/clients/"+clientID+"/test", a.signIn(t))
+	rec := a.get("/apps/oidc/"+clientID+"/test", a.signIn(t))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("test endpoint returned %d, want 200", rec.Code)
 	}
@@ -118,7 +118,7 @@ func TestClientTestRequiresAdminSession(t *testing.T) {
 	a := newAdminHarness(t)
 	seedTestClient(t, a, "private", []string{"https://app.example.com/cb"})
 
-	rec := a.get("/clients/private/test")
+	rec := a.get("/apps/oidc/private/test")
 	if rec.Code == http.StatusOK {
 		t.Error("the client test endpoint served an anonymous request")
 	}

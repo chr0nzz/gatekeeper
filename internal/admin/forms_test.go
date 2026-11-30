@@ -21,20 +21,20 @@ func TestFormPagesRender(t *testing.T) {
 	a.h.webhooks.CreateWebhook(ctx, queries.Webhook{Name: "Ops", Type: "ntfy", Topic: "alerts", Events: "login.failure"})
 	hooks, _ := a.h.webhooks.ListWebhooks(ctx)
 	for path, wants := range map[string][]string{
-		"/groups/new":                      {`action="/groups"`, `name="name"`},
-		"/policies/new":                    {`action="/policies"`, `name="name"`},
-		"/policies/" + pol.ID + "/sign-in": {`action="/policies/` + pol.ID + `/inject"`, `name="inject_username"`},
-		"/invites/new":                     {`action="/invites"`, `name="policy_ids"`},
-		"/admins/new":                      {`action="/admins"`, `name="confirm"`},
-		"/webhooks/new":                    {`action="/webhooks"`, `data-event="totp.recovery_used"`},
-		"/webhooks/" + hooks[0].ID:         {`action="/webhooks/` + hooks[0].ID + `/edit"`, `value="alerts"`, `value="login.failure"`},
-		"/backups/upload":                  {`action="/backups/upload"`, "multipart/form-data"},
-		"/users/" + id + "/name":           {`action="/users/` + id + `/name"`, `name="display_name"`},
-		"/users/" + id + "/groups":         {"/groups/", ">Add</button>"},
-		"/users/" + id + "/password":       {`action="/users/` + id + `/password"`},
-		"/users/" + id + "/make-admin":     {`action="/users/` + id + `/make-admin"`},
-		"/profile/name":                    {`action="/profile/display-name"`},
-		"/profile/password":                {`action="/profile/password"`, `name="current_password"`},
+		"/groups/new":                   {`action="/groups"`, `name="name"`},
+		"/rules/new":                    {`action="/rules"`, `name="name"`},
+		"/rules/" + pol.ID + "/sign-in": {`action="/rules/` + pol.ID + `/inject"`, `name="inject_username"`},
+		"/invites/new":                  {`action="/invites"`, `name="policy_ids"`},
+		"/admins/new":                   {`action="/admins"`, `name="confirm"`},
+		"/notifications/new":            {`action="/notifications"`, `data-event="totp.recovery_used"`},
+		"/notifications/" + hooks[0].ID: {`action="/notifications/` + hooks[0].ID + `/edit"`, `value="alerts"`, `value="login.failure"`},
+		"/backups/upload":               {`action="/backups/upload"`, "multipart/form-data"},
+		"/people/" + id + "/name":       {`action="/people/` + id + `/name"`, `name="display_name"`},
+		"/people/" + id + "/groups":     {"/groups/", ">Add</button>"},
+		"/people/" + id + "/password":   {`action="/people/` + id + `/password"`},
+		"/people/" + id + "/make-admin": {`action="/people/` + id + `/make-admin"`},
+		"/account/name":                 {`action="/account/display-name"`},
+		"/account/password":             {`action="/account/password"`, `name="current_password"`},
 	} {
 		rec := a.get(path, cookie)
 		body := rec.Body.String()
@@ -47,7 +47,7 @@ func TestFormPagesRender(t *testing.T) {
 			t.Errorf("%s opens without signing in", path)
 		}
 	}
-	for _, path := range []string{"/users/nope/name", "/policies/nope/sign-in", "/webhooks/nope"} {
+	for _, path := range []string{"/people/nope/name", "/rules/nope/sign-in", "/notifications/nope"} {
 		if rec := a.get(path, cookie); rec.Code != http.StatusNotFound {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
@@ -63,9 +63,9 @@ func TestFormErrorsKeepWhatWasTyped(t *testing.T) {
 		form url.Values
 		want string
 	}{
-		"/policies": {url.Values{"name": {"family"}, "description": {"typed"}}, `value="typed"`},
-		"/groups":   {url.Values{"name": {"staff"}, "description": {"typed"}}, `value="typed"`},
-		"/admins":   {url.Values{"email": {"typed@example.com"}, "password": {"a"}, "confirm": {"b"}}, `value="typed@example.com"`},
+		"/rules":  {url.Values{"name": {"family"}, "description": {"typed"}}, `value="typed"`},
+		"/groups": {url.Values{"name": {"staff"}, "description": {"typed"}}, `value="typed"`},
+		"/admins": {url.Values{"email": {"typed@example.com"}, "password": {"a"}, "confirm": {"b"}}, `value="typed@example.com"`},
 	} {
 		if body := a.postForm(path, c.form, cookie).Body.String(); !strings.Contains(body, "alert-err") || !strings.Contains(body, c.want) {
 			t.Errorf("%s lost the form", path)
@@ -79,7 +79,7 @@ func TestWebhookOwnNetwork(t *testing.T) {
 	ctx := context.Background()
 	for kind, want := range map[string]bool{"ntfy_self": true, "generic": true, "discord": false, "slack": false, "email": false} {
 		a.db.Exec(`DELETE FROM webhooks`)
-		a.postForm("/webhooks", url.Values{"name": {"n"}, "type": {kind}, "url": {"https://192.168.1.1"}, "topic": {"t"}, "local_network": {"1"}}, cookie)
+		a.postForm("/notifications", url.Values{"name": {"n"}, "type": {kind}, "url": {"https://192.168.1.1"}, "topic": {"t"}, "local_network": {"1"}}, cookie)
 		hooks, _ := a.h.webhooks.ListWebhooks(ctx)
 		if len(hooks) != 1 || hooks[0].Local != want {
 			t.Fatalf("%s: %+v", kind, hooks)
@@ -90,9 +90,9 @@ func TestWebhookOwnNetwork(t *testing.T) {
 		}
 	}
 	a.db.Exec(`DELETE FROM webhooks`)
-	a.postForm("/webhooks", url.Values{"name": {"n"}, "type": {"ntfy_self"}, "url": {"http://127.0.0.1:9"}, "topic": {"t"}}, cookie)
+	a.postForm("/notifications", url.Values{"name": {"n"}, "type": {"ntfy_self"}, "url": {"http://127.0.0.1:9"}, "topic": {"t"}}, cookie)
 	hooks, _ := a.h.webhooks.ListWebhooks(ctx)
-	path := "/webhooks/" + hooks[0].ID
+	path := "/notifications/" + hooks[0].ID
 	if hooks[0].Local {
 		t.Error("it is allowed without the tick")
 	}

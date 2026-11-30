@@ -36,7 +36,7 @@ func TestPeoplePageSlots(t *testing.T) {
 	a := newAdminHarness(t)
 	ctx := context.Background()
 	cookie := a.signIn(t)
-	if b := a.get("/users", cookie).Body.String(); !strings.Contains(b, "Nobody here yet") {
+	if b := a.get("/people", cookie).Body.String(); !strings.Contains(b, "Nobody here yet") {
 		t.Error("an empty list shows no message")
 	}
 	id := a.addUser(t, "sarah@example.com")
@@ -54,7 +54,7 @@ func TestPeoplePageSlots(t *testing.T) {
 	a.h.apps.Touch(ctx, id, shut)
 	a.users.CreatePending(ctx, "jonas@example.com", "x")
 
-	b := a.get("/users", cookie).Body.String()
+	b := a.get("/people", cookie).Body.String()
 	for _, want := range []string{"1 person.", "1 could be safer.", "Waiting for you", "jonas@example.com", "Waiting 1", `id="key-grid"`, `id="key-dialog"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("people page is missing %q", want)
@@ -86,7 +86,7 @@ func TestLongPeopleListFoldsByGroup(t *testing.T) {
 			a.h.groups.AddMember(ctx, groups[1].ID, id)
 		}
 	}
-	b := a.get("/users", cookie).Body.String()
+	b := a.get("/people", cookie).Body.String()
 	for _, want := range []string{`Family <span class="dim">3</span>`, `Work <span class="dim">1</span>`, `No group <span class="dim">20</span>`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("missing section %q", want)
@@ -113,28 +113,28 @@ func TestPersonPageActions(t *testing.T) {
 	a.db.Exec(`INSERT INTO otp_lockouts (user_id, lockout_type, attempts, window_start, locked_until) VALUES (?,'otp',5,1,9999999999)`, id)
 	a.db.Exec(`INSERT INTO trusted_devices (id, user_id, user_agent, created_at, expires_at, last_seen) VALUES ('t',?,'x',1,9999999999,1)`, id)
 
-	b := a.get("/users/"+id, cookie).Body.String()
+	b := a.get("/people/"+id, cookie).Body.String()
 	for _, want := range []string{"Locked after wrong codes", "Unlock", "1 trusted device", "Laptop", "/sessions/s0/revoke", "confirm_email"} {
 		if !strings.Contains(b, want) {
 			t.Errorf("person page is missing %q", want)
 		}
 	}
-	a.postForm("/users/"+id+"/sessions/s0/revoke", nil, cookie)
-	a.postForm("/users/"+id+"/sessions/s2/revoke", nil, cookie)
+	a.postForm("/people/"+id+"/sessions/s0/revoke", nil, cookie)
+	a.postForm("/people/"+id+"/sessions/s2/revoke", nil, cookie)
 	if count(`SELECT COUNT(*) FROM sessions WHERE id IN ('s1','s2')`) != 2 || count(`SELECT COUNT(*) FROM sessions WHERE id='s0'`) != 0 {
 		t.Error("the wrong sessions ended")
 	}
-	a.postForm("/users/"+id+"/passkeys/k0/delete", nil, cookie)
-	a.postForm("/users/"+id+"/passkeys/k2/delete", nil, cookie)
+	a.postForm("/people/"+id+"/passkeys/k0/delete", nil, cookie)
+	a.postForm("/people/"+id+"/passkeys/k2/delete", nil, cookie)
 	if count(`SELECT COUNT(*) FROM passkeys WHERE id IN ('k1','k2')`) != 2 || count(`SELECT COUNT(*) FROM passkeys WHERE id='k0'`) != 0 {
 		t.Error("the wrong passkeys were removed")
 	}
-	a.postForm("/users/"+id+"/unlock", nil, cookie)
-	a.postForm("/users/"+id+"/forget-devices", nil, cookie)
+	a.postForm("/people/"+id+"/unlock", nil, cookie)
+	a.postForm("/people/"+id+"/forget-devices", nil, cookie)
 	if count(`SELECT (SELECT COUNT(*) FROM otp_lockouts)+(SELECT COUNT(*) FROM trusted_devices)`) != 0 {
 		t.Error("the lock or the trusted device is still there")
 	}
-	a.postForm("/users/"+id+"/name", url.Values{"display_name": {" Sarah Chen "}}, cookie)
+	a.postForm("/people/"+id+"/name", url.Values{"display_name": {" Sarah Chen "}}, cookie)
 	if u, _ := a.users.GetByID(ctx, id); u.DisplayName != "Sarah Chen" {
 		t.Errorf("name = %q", u.DisplayName)
 	}
@@ -144,7 +144,7 @@ func TestPersonPageActions(t *testing.T) {
 		}
 	}
 	for _, path := range []string{"name", "unlock", "forget-devices", "sessions/s1/revoke", "passkeys/k1/delete"} {
-		if rec := a.postWithoutCSRF("/users/"+id+"/"+path, cookie); rec.Code != http.StatusForbidden {
+		if rec := a.postWithoutCSRF("/people/"+id+"/"+path, cookie); rec.Code != http.StatusForbidden {
 			t.Errorf("%s without CSRF = %d", path, rec.Code)
 		}
 	}
@@ -155,12 +155,12 @@ func TestDeletingAPersonNeedsTheirEmail(t *testing.T) {
 	cookie := a.signIn(t)
 	id := a.addUser(t, "sarah@example.com")
 	for _, typed := range []string{"", "wrong@example.com"} {
-		rec := a.postForm("/users/"+id+"/delete", url.Values{"confirm_email": {typed}}, cookie)
+		rec := a.postForm("/people/"+id+"/delete", url.Values{"confirm_email": {typed}}, cookie)
 		if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "nothing was deleted") {
 			t.Errorf("typing %q did not explain", typed)
 		}
 	}
-	a.postForm("/users/"+id+"/delete", url.Values{"confirm_email": {" Sarah@Example.com "}}, cookie)
+	a.postForm("/people/"+id+"/delete", url.Values{"confirm_email": {" Sarah@Example.com "}}, cookie)
 	if u, _ := a.users.GetByID(context.Background(), id); u != nil {
 		t.Error("still there")
 	}
@@ -172,13 +172,13 @@ func TestAddPersonWithNameAndKeys(t *testing.T) {
 	cookie := a.signIn(t)
 	a.policies(t, "family")
 	pol, _ := a.h.policies.GetByName(ctx, "family")
-	if b := a.get("/users/new", cookie).Body.String(); !strings.Contains(b, `name="policy_ids"`) {
+	if b := a.get("/people/new", cookie).Body.String(); !strings.Contains(b, `name="policy_ids"`) {
 		t.Error("the form has no rules")
 	}
-	if b := a.postForm("/users", url.Values{"email": {"x@example.com"}, "password": {"x"}}, cookie).Body.String(); !strings.Contains(b, "at least 12") || !strings.Contains(b, `name="policy_ids"`) {
+	if b := a.postForm("/people", url.Values{"email": {"x@example.com"}, "password": {"x"}}, cookie).Body.String(); !strings.Contains(b, "at least 12") || !strings.Contains(b, `name="policy_ids"`) {
 		t.Error("a weak password breaks the form")
 	}
-	a.postForm("/users", url.Values{"email": {"new@example.com"}, "passwordless": {"1"}, "display_name": {"New Person"}, "policy_ids": {pol.ID, "ghost"}}, cookie)
+	a.postForm("/people", url.Values{"email": {"new@example.com"}, "passwordless": {"1"}, "display_name": {"New Person"}, "policy_ids": {pol.ID, "ghost"}}, cookie)
 	u, _ := a.users.GetByEmail(ctx, "new@example.com")
 	if u == nil || u.DisplayName != "New Person" {
 		t.Fatalf("user = %+v", u)

@@ -16,22 +16,22 @@ var admAuthzGetPages = []struct {
 	path string
 }{
 	{"dashboard", "/"},
-	{"users", "/users"},
-	{"new user", "/users/new"},
+	{"users", "/people"},
+	{"new user", "/people/new"},
 	{"apps", "/apps"},
 	{"new app", "/apps/new"},
-	{"policies", "/policies"},
+	{"policies", "/rules"},
 	{"groups", "/groups"},
 	{"invites", "/invites"},
-	{"audit", "/audit"},
-	{"audit export", "/audit/export.csv"},
-	{"settings", "/settings"},
+	{"audit", "/log"},
+	{"audit export", "/log/export.csv"},
+	{"settings", "/system"},
 	{"social", "/social"},
-	{"webhooks", "/webhooks"},
-	{"integrations", "/integrations"},
+	{"webhooks", "/notifications"},
+	{"integrations", "/guides"},
 	{"backups", "/backups"},
 	{"admins", "/admins"},
-	{"profile", "/profile"},
+	{"profile", "/account"},
 	{"dashboard stats api", "/api/dashboard-stats"},
 	{"search api", "/api/search"},
 }
@@ -90,7 +90,7 @@ func TestAdminPageDeniesForgedSessionCookie(t *testing.T) {
 	a.signIn(t)
 
 	forged := &http.Cookie{Name: "gk_admin", Value: "00000000-0000-0000-0000-000000000000"}
-	admAuthzAssertDenied(t, a.get("/users", forged), "GET /users with an unknown session id")
+	admAuthzAssertDenied(t, a.get("/people", forged), "GET /people with an unknown session id")
 }
 
 func TestAdminMutationsDenyAnonymousCallers(t *testing.T) {
@@ -107,17 +107,17 @@ func TestAdminMutationsDenyAnonymousCallers(t *testing.T) {
 	}{
 		{
 			name: "create user",
-			path: "/users",
+			path: "/people",
 			form: url.Values{"email": {"intruder@example.com"}, "passwordless": {"1"}},
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM users WHERE email=?`, "intruder@example.com"); n != 0 {
-					t.Fatalf("anonymous POST /users created %d users", n)
+					t.Fatalf("anonymous POST /people created %d users", n)
 				}
 			},
 		},
 		{
 			name: "disable user",
-			path: "/users/" + victim + "/disable",
+			path: "/people/" + victim + "/disable",
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM users WHERE id=? AND disabled=1`, victim); n != 0 {
 					t.Fatalf("anonymous POST disabled the user")
@@ -126,7 +126,7 @@ func TestAdminMutationsDenyAnonymousCallers(t *testing.T) {
 		},
 		{
 			name: "delete user",
-			path: "/users/" + victim + "/delete",
+			path: "/people/" + victim + "/delete",
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM users WHERE id=?`, victim); n != 1 {
 					t.Fatalf("anonymous POST deleted the user")
@@ -135,15 +135,15 @@ func TestAdminMutationsDenyAnonymousCallers(t *testing.T) {
 		},
 		{
 			name: "revoke user sessions",
-			path: "/users/" + victim + "/revoke-sessions",
+			path: "/people/" + victim + "/revoke-sessions",
 		},
 		{
 			name: "create client",
-			path: "/clients",
+			path: "/apps/oidc",
 			form: url.Values{"client_id": {"stolen"}, "redirect_uris": {"https://evil.example.com/cb"}},
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM oidc_clients`); n != 0 {
-					t.Fatalf("anonymous POST /clients registered %d clients", n)
+					t.Fatalf("anonymous POST /apps/oidc registered %d clients", n)
 				}
 			},
 		},
@@ -159,11 +159,11 @@ func TestAdminMutationsDenyAnonymousCallers(t *testing.T) {
 		},
 		{
 			name: "create policy",
-			path: "/policies",
+			path: "/rules",
 			form: url.Values{"name": {"intruders"}},
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM policies`); n != 0 {
-					t.Fatalf("anonymous POST /policies created %d policies", n)
+					t.Fatalf("anonymous POST /rules created %d policies", n)
 				}
 			},
 		},
@@ -179,27 +179,27 @@ func TestAdminMutationsDenyAnonymousCallers(t *testing.T) {
 		},
 		{
 			name: "create webhook",
-			path: "/webhooks",
+			path: "/notifications",
 			form: url.Values{"type": {"generic"}, "url": {"https://evil.example.com/hook"}},
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM webhooks`); n != 0 {
-					t.Fatalf("anonymous POST /webhooks created %d webhooks", n)
+					t.Fatalf("anonymous POST /notifications created %d webhooks", n)
 				}
 			},
 		},
 		{
 			name: "save settings",
-			path: "/settings/look",
+			path: "/system/look",
 			form: url.Values{"login_app_name": {"Pwned"}, "allowed_email_domains": {"evil.example.com"}},
 			verify: func(t *testing.T) {
 				if got := a.settings.Get(context.Background(), "login_app_name", ""); got != "GateKeeper" {
-					t.Fatalf("login_app_name is %q, anonymous POST /settings was applied", got)
+					t.Fatalf("login_app_name is %q, anonymous POST /system was applied", got)
 				}
 			},
 		},
 		{
 			name: "rotate api key",
-			path: "/profile/api-key/rotate",
+			path: "/account/api-key/rotate",
 			verify: func(t *testing.T) {
 				if a.admins.HasAPIKey(context.Background(), a.adminID) {
 					t.Fatalf("anonymous POST minted an API key")
@@ -243,7 +243,7 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 	}{
 		{
 			name: "delete user",
-			path: "/users/" + victim + "/delete",
+			path: "/people/" + victim + "/delete",
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM users WHERE id=?`, victim); n != 1 {
 					t.Fatalf("forged POST deleted the user")
@@ -252,7 +252,7 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 		},
 		{
 			name: "disable user",
-			path: "/users/" + victim + "/disable",
+			path: "/people/" + victim + "/disable",
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM users WHERE id=? AND disabled=1`, victim); n != 0 {
 					t.Fatalf("forged POST disabled the user")
@@ -261,7 +261,7 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 		},
 		{
 			name: "make user admin",
-			path: "/users/" + victim + "/make-admin",
+			path: "/people/" + victim + "/make-admin",
 			verify: func(t *testing.T) {
 				if n := admAuthzCount(t, a, `SELECT COUNT(*) FROM admin_users`); n != 1 {
 					t.Fatalf("forged POST promoted a user to admin")
@@ -270,10 +270,10 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 		},
 		{
 			name: "save settings",
-			path: "/settings/look",
+			path: "/system/look",
 			verify: func(t *testing.T) {
 				if got := a.settings.Get(context.Background(), "login_app_name", ""); got != "GateKeeper" {
-					t.Fatalf("login_app_name is %q, forged POST /settings was applied", got)
+					t.Fatalf("login_app_name is %q, forged POST /system was applied", got)
 				}
 			},
 		},
@@ -288,7 +288,7 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 		},
 		{
 			name: "change display name",
-			path: "/profile/display-name",
+			path: "/account/display-name",
 			verify: func(t *testing.T) {
 				admin, err := a.admins.GetByID(context.Background(), a.adminID)
 				if err != nil || admin == nil {
@@ -301,7 +301,7 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 		},
 		{
 			name: "rotate api key",
-			path: "/profile/api-key/rotate",
+			path: "/account/api-key/rotate",
 			verify: func(t *testing.T) {
 				if a.admins.GetByAPIKey(context.Background(), "admauthz-existing-key") != a.adminID {
 					t.Fatalf("forged POST rotated the API key")
@@ -317,12 +317,12 @@ func TestAdminMutationsRejectMissingCSRFToken(t *testing.T) {
 				}
 			},
 		},
-		{"create user", "/users", nil},
-		{"create client", "/clients", nil},
+		{"create user", "/people", nil},
+		{"create client", "/apps/oidc", nil},
 		{"create group", "/groups", nil},
-		{"create policy", "/policies", nil},
+		{"create policy", "/rules", nil},
 		{"create invite", "/invites", nil},
-		{"create webhook", "/webhooks", nil},
+		{"create webhook", "/notifications", nil},
 		{"run backup", "/backups/now", nil},
 		{"social settings", "/social", nil},
 	}
@@ -345,7 +345,7 @@ func TestAdminMutationSucceedsWithCSRFToken(t *testing.T) {
 	cookie := a.signIn(t)
 	victim := a.addUser(t, "victim@example.com")
 
-	rec := a.postForm("/users/"+victim+"/disable", nil, cookie)
+	rec := a.postForm("/people/"+victim+"/disable", nil, cookie)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("POST disable with a CSRF token returned %d, want 302", rec.Code)
 	}
@@ -368,9 +368,9 @@ func TestAdminAPIKeyHeaderAuthenticates(t *testing.T) {
 		t.Fatalf("GET /api/dashboard-stats with a valid API key returned %d, want 200", rec.Code)
 	}
 
-	rec = admAuthzGetWithAPIKey(a, "/users", key)
+	rec = admAuthzGetWithAPIKey(a, "/people", key)
 	if rec.Code != http.StatusForbidden {
-		t.Fatalf("GET /users with an API key returned %d, want 403", rec.Code)
+		t.Fatalf("GET /people with an API key returned %d, want 403", rec.Code)
 	}
 	if strings.Contains(rec.Body.String(), admAuthzChrome) {
 		t.Fatal("an API key rendered the admin panel")
@@ -382,6 +382,6 @@ func TestAdminAPIKeyHeaderDoesNotMatchAdminsWithoutAKey(t *testing.T) {
 	a.signIn(t)
 
 	for _, key := range []string{" ", "''", "%", "\x00"} {
-		admAuthzAssertDenied(t, admAuthzGetWithAPIKey(a, "/users", key), "GET /users with blank key")
+		admAuthzAssertDenied(t, admAuthzGetWithAPIKey(a, "/people", key), "GET /people with blank key")
 	}
 }

@@ -9,11 +9,11 @@
     <p class="lede">{{if .App.PolicyID}}{{.Keys}} of {{.People}} {{if eq .People 1}}person has{{else}}people have{{end}} a key.{{else}}Open to everyone who can sign in.{{end}}{{if .App.LastAt}} Last opened by {{.App.LastUser}}, {{timeago (unixtime .App.LastAt)}}.{{end}}</p>
     {{template "flash" .}}
     <div class="todo">
-      <div><span>Rule: {{if .App.PolicyID}}{{.App.PolicyName}}{{else}}<span class="dim">none</span>{{end}}</span>{{if .App.PolicyID}}<a href="{{$.AdminBase}}/policies/{{.App.PolicyID}}">Open rule</a>{{end}}</div>
+      <div><span>Rule: {{if .App.PolicyID}}{{.App.PolicyName}}{{else}}<span class="dim">none</span>{{end}}</span>{{if .App.PolicyID}}<a href="{{$.AdminBase}}/rules/{{.App.PolicyID}}">Open rule</a>{{end}}</div>
       {{if .App.LaunchURL}}<div><span class="clip">{{.App.LaunchURL}}</span><a href="{{.App.LaunchURL}}" target="_blank" rel="noopener">Open app</a></div>{{end}}
       {{if eq .App.Kind "oidc"}}
-      <div><span>Check the setup</span><button type="button" data-test-client="{{$.AdminBase}}/clients/{{.App.ID}}/test">Run</button></div>
-      <form method="POST" action="{{$.AdminBase}}/clients/{{.App.ID}}/delete"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Delete this app</span><button type="submit" class="bad" data-confirm="Delete {{.App.Name}}? People can no longer sign in to it.">Delete</button></form>
+      <div><span>Check the setup</span><button type="button" data-test-client="{{$.AdminBase}}/apps/oidc/{{.App.ID}}/test">Run</button></div>
+      <form method="POST" action="{{$.AdminBase}}/apps/oidc/{{.App.ID}}/delete"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Delete this app</span><button type="submit" class="bad" data-confirm="Delete {{.App.Name}}? People can no longer sign in to it.">Delete</button></form>
       {{else}}
       <form method="POST" action="{{$.AdminBase}}/apps/delete"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><input type="hidden" name="key" value="{{.App.Key}}"><span>Remove from the list</span><button type="submit" class="bad" data-confirm="Remove {{.App.Name}}? Its rule no longer applies. It comes back when someone opens it.">Remove</button></form>
       {{end}}
@@ -37,10 +37,10 @@
     {{else if eq .Tab "claims"}}
     <p class="lede" style="margin:0">Extra values sent to this app when someone signs in.</p>
     <div class="todo">
-      {{range .Claims}}<form method="POST" action="{{$.AdminBase}}/clients/{{$.App.ID}}/claims/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span><b>{{.ClaimKey}}</b> <span class="dim">{{if eq .ValueSource "user.id"}}User ID{{else if eq .ValueSource "user.email"}}Email{{else if eq .ValueSource "user.display_name"}}Name{{else if eq .ValueSource "groups"}}Groups{{else}}{{.ValueSource}}{{end}}</span></span><button type="submit" class="bad">Remove</button></form>
+      {{range .Claims}}<form method="POST" action="{{$.AdminBase}}/apps/oidc/{{$.App.ID}}/claims/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span><b>{{.ClaimKey}}</b> <span class="dim">{{if eq .ValueSource "user.id"}}User ID{{else if eq .ValueSource "user.email"}}Email{{else if eq .ValueSource "user.display_name"}}Name{{else if eq .ValueSource "groups"}}Groups{{else}}{{.ValueSource}}{{end}}</span></span><button type="submit" class="bad">Remove</button></form>
       {{else}}<div><span class="dim">No extra claims</span></div>{{end}}
     </div>
-    <form method="POST" action="{{$.AdminBase}}/clients/{{.App.ID}}/claims" class="form">
+    <form method="POST" action="{{$.AdminBase}}/apps/oidc/{{.App.ID}}/claims" class="form">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label class="field"><span class="field-label">Claim</span><input class="input mono" name="claim_key" required pattern="[a-zA-Z0-9_]+" title="Letters, digits and underscores" placeholder="role"></label>
       <label class="field"><span class="field-label">Value</span><select class="input select" name="value_source" data-toggle-literal="1"><option value="user.id">User ID</option><option value="user.email">Email</option><option value="user.display_name">Name</option><option value="groups">Groups</option><option value="literal">A fixed value</option></select></label>

@@ -110,10 +110,10 @@ func (h *Handlers) PostCreatePolicy(w http.ResponseWriter, r *http.Request) {
 	}
 	h.auditLog.Log(r.Context(), "policy.created", "", h.adminIDFromRequest(r), r.RemoteAddr, name)
 	if pol, _ := h.policies.GetByName(r.Context(), name); pol != nil {
-		http.Redirect(w, r, h.adminBase+"/policies/"+pol.ID, http.StatusFound)
+		http.Redirect(w, r, h.adminBase+"/rules/"+pol.ID, http.StatusFound)
 		return
 	}
-	http.Redirect(w, r, h.adminBase+"/policies", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/rules", http.StatusFound)
 }
 
 func (h *Handlers) PostDeletePolicy(w http.ResponseWriter, r *http.Request) {
@@ -124,12 +124,12 @@ func (h *Handlers) PostDeletePolicy(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	pol, _ := h.policies.GetByID(r.Context(), id)
 	if pol == nil {
-		http.Redirect(w, r, h.adminBase+"/policies", http.StatusFound)
+		http.Redirect(w, r, h.adminBase+"/rules", http.StatusFound)
 		return
 	}
 	err := h.policies.Delete(r.Context(), id)
 	if errors.Is(err, queries.ErrPolicyInUse) {
-		http.Redirect(w, r, h.adminBase+"/policies/"+id+"?err=in_use", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/rules/"+id+"?err=in_use", http.StatusSeeOther)
 		return
 	}
 	if err != nil {
@@ -137,5 +137,5 @@ func (h *Handlers) PostDeletePolicy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), "policy.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, pol.Name)
-	http.Redirect(w, r, h.adminBase+"/policies", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/rules", http.StatusFound)
 }

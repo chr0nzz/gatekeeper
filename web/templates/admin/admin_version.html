@@ -3,7 +3,7 @@
 {{define "content"}}
 <div class="split guides" id="version" data-check="{{$.AdminBase}}/api/version-check">
   <section class="hero lead">
-    <div class="kicker"><a href="{{$.AdminBase}}/settings" aria-label="Back to System"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>System</div>
+    <div class="kicker"><a href="{{$.AdminBase}}/system" aria-label="Back to System"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>System</div>
     <h1>Version<br><span>{{.AppVersion}}</span></h1>
     <p class="lede" id="version-state" role="status">Looking for a newer version.</p>
     <div class="btns"><a class="btn btn-ghost btn-lg" id="version-link" href="https://github.com/chr0nzz/gatekeeper/releases" target="_blank" rel="noopener">All versions on GitHub</a></div>

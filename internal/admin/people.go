@@ -269,7 +269,7 @@ func (h *Handlers) PostUserName(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), "user.renamed", id, h.adminIDFromRequest(r), r.RemoteAddr, name)
-	http.Redirect(w, r, h.adminBase+"/users/"+id+"?success=saved", http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=saved", http.StatusSeeOther)
 }
 
 func (h *Handlers) PostUserSessionRevoke(w http.ResponseWriter, r *http.Request) {
@@ -280,7 +280,7 @@ func (h *Handlers) PostUserSessionRevoke(w http.ResponseWriter, r *http.Request)
 	id := chi.URLParam(r, "id")
 	h.sessions.RevokeSession(r.Context(), id, chi.URLParam(r, "session"))
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, id, h.adminIDFromRequest(r), r.RemoteAddr, "admin-one")
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusSeeOther)
 }
 
 func (h *Handlers) PostUserForgetDevices(w http.ResponseWriter, r *http.Request) {
@@ -291,7 +291,7 @@ func (h *Handlers) PostUserForgetDevices(w http.ResponseWriter, r *http.Request)
 	id := chi.URLParam(r, "id")
 	h.trustedDevices.RevokeAll(r.Context(), id)
 	h.auditLog.Log(r.Context(), "user.devices_forgotten", id, h.adminIDFromRequest(r), r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusSeeOther)
 }
 
 func (h *Handlers) PostUserUnlock(w http.ResponseWriter, r *http.Request) {
@@ -302,7 +302,7 @@ func (h *Handlers) PostUserUnlock(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	h.db.ExecContext(r.Context(), `DELETE FROM otp_lockouts WHERE user_id=?`, id)
 	h.auditLog.Log(r.Context(), "user.unlocked", id, h.adminIDFromRequest(r), r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users/"+id+"?success=saved", http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=saved", http.StatusSeeOther)
 }
 
 func (h *Handlers) PostUserPasskeyDelete(w http.ResponseWriter, r *http.Request) {
@@ -317,7 +317,7 @@ func (h *Handlers) PostUserPasskeyDelete(w http.ResponseWriter, r *http.Request)
 	}
 	h.passkeys.DeleteCredential(r.Context(), id, chi.URLParam(r, "passkey"))
 	h.auditLog.Log(r.Context(), audit.EventPasskeyRevoked, id, h.adminIDFromRequest(r), r.RemoteAddr, "admin")
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusSeeOther)
 }
 
 type groupMembership struct {

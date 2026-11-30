@@ -7,9 +7,9 @@
     <h1>{{.Title}}<br><span>in order.</span></h1>
     <p class="lede">Solid came in. Red was refused. Dashed is a change an admin made.</p>
     <nav class="subnav flat" aria-label="Show">{{range .Views}}<a class="{{if .On}}on{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</nav>
-    <form method="GET" action="{{$.AdminBase}}/audit" class="inline-form"><input type="hidden" name="days" value="{{.Range}}">{{if .Show}}<input type="hidden" name="show" value="{{.Show}}">{{end}}<input class="input" type="search" name="find" value="{{.Find}}" placeholder="Person, app or address" aria-label="Find in the log"></form>
+    <form method="GET" action="{{$.AdminBase}}/log" class="inline-form"><input type="hidden" name="days" value="{{.Range}}">{{if .Show}}<input type="hidden" name="show" value="{{.Show}}">{{end}}<input class="input" type="search" name="find" value="{{.Find}}" placeholder="Person, app or address" aria-label="Find in the log"></form>
     <nav class="subnav flat" aria-label="Days">{{range .Ranges}}<a class="{{if .On}}on{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</nav>
-    <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/audit/export.csv?days={{.Range}}">Download as CSV</a></div>
+    <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/log/export.csv?days={{.Range}}">Download as CSV</a></div>
   </section>
   <section class="stage" id="log-list">
     {{if .Later}}<p><a class="link" href="{{.First}}">Back to the newest</a></p>{{end}}

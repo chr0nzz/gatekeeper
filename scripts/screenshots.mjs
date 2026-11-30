@@ -38,13 +38,13 @@ const pages = [
   { name: 'security', url: PUBLIC + '/security', auth: 'user' },
   { name: 'devices', url: PUBLIC + '/devices', auth: 'user' },
   { name: 'today', url: ADMIN + '/', auth: 'admin' },
-  { name: 'people', url: ADMIN + '/users', auth: 'admin' },
-  { name: 'person', url: ADMIN + '/users', auth: 'admin', click: 'th[scope=row] a' },
+  { name: 'people', url: ADMIN + '/people', auth: 'admin' },
+  { name: 'person', url: ADMIN + '/people', auth: 'admin', click: 'th[scope=row] a' },
   { name: 'apps', url: ADMIN + '/apps', auth: 'admin' },
   { name: 'app', url: ADMIN + '/apps/view?key=oidc%3Aimmich', auth: 'admin' },
-  { name: 'rules', url: ADMIN + '/policies', auth: 'admin' },
-  { name: 'log', url: ADMIN + '/audit', auth: 'admin' },
-  { name: 'system', url: ADMIN + '/settings', auth: 'admin' },
+  { name: 'rules', url: ADMIN + '/rules', auth: 'admin' },
+  { name: 'log', url: ADMIN + '/log', auth: 'admin' },
+  { name: 'system', url: ADMIN + '/system', auth: 'admin' },
 ]
 
 const mobilePages = new Set(['login', 'home', 'today', 'people', 'setup', 'welcome'])

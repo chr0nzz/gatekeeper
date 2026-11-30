@@ -50,7 +50,7 @@ func TestAppsPageAndKeys(t *testing.T) {
 	if rec := a.postForm("/apps/key", url.Values{"key": {"fa:nope"}, "user_id": {id}}, cookie); rec.Code != http.StatusNotFound {
 		t.Errorf("unknown app = %d", rec.Code)
 	}
-	for _, path := range []string{"/apps/key", "/apps/edit", "/apps/delete", "/requests/x/approve", "/requests/x/decline", "/users/" + id + "/ask-passkey"} {
+	for _, path := range []string{"/apps/key", "/apps/edit", "/apps/delete", "/requests/x/approve", "/requests/x/decline", "/people/" + id + "/ask-passkey"} {
 		if rec := a.postWithoutCSRF(path, cookie); rec.Code != http.StatusForbidden {
 			t.Errorf("%s without CSRF = %d", path, rec.Code)
 		}
@@ -167,7 +167,7 @@ func TestPasskeyReminderReportsAFailedEmail(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	id := a.addUser(t, "u@example.com")
-	rec := a.postForm("/users/"+id+"/ask-passkey", nil, cookie)
+	rec := a.postForm("/people/"+id+"/ask-passkey", nil, cookie)
 	if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "could not be sent") {
 		t.Error("a failed email was not shown")
 	}
@@ -250,7 +250,7 @@ func TestOIDCAppPage(t *testing.T) {
 	a := newAdminHarness(t)
 	ctx := context.Background()
 	cookie := a.signIn(t)
-	post := func(form url.Values) *httptest.ResponseRecorder { return a.postForm("/clients", form, cookie) }
+	post := func(form url.Values) *httptest.ResponseRecorder { return a.postForm("/apps/oidc", form, cookie) }
 	for _, bad := range []url.Values{{"name": {"X"}}, {"client_id": {"x"}}, {"name": {"X"}, "client_id": {"x"}, "policy_id": {"ghost"}}} {
 		if rec := post(bad); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "alert-err") {
 			t.Errorf("%v = %d", bad, rec.Code)
@@ -292,7 +292,7 @@ func TestOIDCAppPage(t *testing.T) {
 	if read(); scopes != "a b" || name != "Photos" {
 		t.Errorf("machine access = %q", scopes)
 	}
-	a.postForm("/clients/immich/claims", url.Values{"claim_key": {"role"}, "value_source": {"literal"}, "literal_value": {"x"}}, cookie)
+	a.postForm("/apps/oidc/immich/claims", url.Values{"claim_key": {"role"}, "value_source": {"literal"}, "literal_value": {"x"}}, cookie)
 	if b := a.get("/apps/view?key=oidc%3Aimmich&tab=claims", cookie).Body.String(); !strings.Contains(b, "<b>role</b>") {
 		t.Error("the claim is not listed")
 	}

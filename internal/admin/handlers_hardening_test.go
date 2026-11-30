@@ -32,7 +32,7 @@ func TestUserRoutesRefuseAdmins(t *testing.T) {
 	cookie := a.signIn(t)
 	a.db.Exec(`UPDATE admin_users SET totp_enabled=1, totp_secret='x'`)
 	for _, action := range []string{"revoke-totp", "unlock", "disable", "password", "forget-devices"} {
-		if rec := a.postForm("/users/admin:"+a.adminID+"/"+action, nil, cookie); rec.Code != http.StatusNotFound {
+		if rec := a.postForm("/people/admin:"+a.adminID+"/"+action, nil, cookie); rec.Code != http.StatusNotFound {
 			t.Errorf("%s = %d", action, rec.Code)
 		}
 	}
@@ -42,7 +42,7 @@ func TestUserRoutesRefuseAdmins(t *testing.T) {
 		t.Error("the admin authenticator was removed")
 	}
 	id := a.addUser(t, "u@example.com")
-	if rec := a.postForm("/users/"+id+"/unlock", nil, cookie); rec.Code != http.StatusSeeOther {
+	if rec := a.postForm("/people/"+id+"/unlock", nil, cookie); rec.Code != http.StatusSeeOther {
 		t.Errorf("unlock of a real user = %d", rec.Code)
 	}
 }
@@ -51,7 +51,7 @@ func TestExportKeepsFormulasAsText(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	a.db.Exec(`INSERT INTO audit_log (id, event, detail, created_at) VALUES ('x','login.failure','=HYPERLINK("https://evil.test","a, b")', strftime('%s','now'))`)
-	body := a.get("/audit/export.csv", cookie).Body.String()
+	body := a.get("/log/export.csv", cookie).Body.String()
 	if !strings.Contains(body, `"'=HYPERLINK(""https://evil.test"",""a, b"")"`) {
 		t.Errorf("export:\n%s", body)
 	}
@@ -60,9 +60,9 @@ func TestExportKeepsFormulasAsText(t *testing.T) {
 func TestSignupSettingsAreChecked(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
-	a.postForm("/settings/signup", url.Values{"registration_mode": {"approval"}, "registration_allowed_domains": {"example.com"}}, cookie)
-	a.postForm("/settings/signup", url.Values{"registration_mode": {"anything"}}, cookie)
-	a.postForm("/settings/signup", url.Values{"registration_mode": {"open"}, "registration_allowed_domains": {"@"}}, cookie)
+	a.postForm("/system/signup", url.Values{"registration_mode": {"approval"}, "registration_allowed_domains": {"example.com"}}, cookie)
+	a.postForm("/system/signup", url.Values{"registration_mode": {"anything"}}, cookie)
+	a.postForm("/system/signup", url.Values{"registration_mode": {"open"}, "registration_allowed_domains": {"@"}}, cookie)
 	ctx := context.Background()
 	if got := a.settings.Get(ctx, "registration_mode", ""); got != "approval" {
 		t.Errorf("mode = %q", got)
@@ -90,7 +90,7 @@ func TestVersionIsAPage(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `data-check="/api/version-check"`) || strings.Contains(rec.Body.String(), "update-modal") {
 		t.Fatalf("version page = %d", rec.Code)
 	}
-	if !strings.Contains(a.get("/settings", cookie).Body.String(), `href="/version"`) {
+	if !strings.Contains(a.get("/system", cookie).Body.String(), `href="/version"`) {
 		t.Error("the Version tile does not open the page")
 	}
 	if a.get("/version").Code == http.StatusOK {
@@ -135,13 +135,13 @@ func TestFirstTodayPage(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 	body := a.get("/", cookie).Body.String()
-	for _, want := range []string{"Welcome.", "Four steps", `href="/profile/passkey"`, `href="/settings/email"`} {
+	for _, want := range []string{"Welcome.", "Four steps", `href="/account/passkey"`, `href="/system/email"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the first page is missing %q", want)
 		}
 	}
 	a.db.Exec(`UPDATE admin_users SET totp_enabled=1`)
-	if strings.Contains(a.get("/", cookie).Body.String(), `href="/profile/passkey"`) {
+	if strings.Contains(a.get("/", cookie).Body.String(), `href="/account/passkey"`) {
 		t.Error("an authenticator does not finish the step")
 	}
 }
@@ -156,5 +156,35 @@ func TestAdminPagesUseTheAdminIcon(t *testing.T) {
 		if strings.Contains(body, `"/static/favicon.svg"`) || !strings.Contains(body, "/static/favicon-admin.svg") || !strings.Contains(body, "icon-admin-180.png") || strings.Count(body, `rel="icon"`) != 1 {
 			t.Errorf("%s does not use the admin icon", path)
 		}
+	}
+}
+
+func TestOldPagesMove(t *testing.T) {
+	a := newAdminHarness(t)
+	cookie := a.signIn(t)
+	for old, want := range map[string]string{
+		"/users": "/people", "/users/": "/people/", "/users/x/name?a=b&c=d": "/people/x/name?a=b&c=d", "/policies/new": "/rules/new",
+		"/audit?days=7": "/log?days=7", "/audit/export.csv": "/log/export.csv", "/settings/email": "/system/email", "/webhooks": "/notifications",
+		"/integrations/traefik": "/guides/traefik", "/profile/passkey": "/account/passkey", "/clients/a%2Fb/test": "/apps/oidc/a%2Fb/test",
+		"/users//evil.com": "/people/evil.com", "/users/%0d%0aX:y": "/people/%0d%0aX:y",
+	} {
+		rec := a.get(old, cookie)
+		if rec.Code != http.StatusTemporaryRedirect || adminLocation(rec) != want {
+			t.Errorf("%s went to %d %q, want %q", old, rec.Code, adminLocation(rec), want)
+		}
+	}
+	for _, page := range []string{"/people", "/rules", "/log", "/system", "/notifications", "/guides", "/account"} {
+		if rec := a.get(page, cookie); rec.Code != http.StatusOK {
+			t.Errorf("%s = %d", page, rec.Code)
+		}
+		if rec := a.get(page); rec.Code == http.StatusOK {
+			t.Errorf("%s opens without signing in", page)
+		}
+	}
+	if rec := a.postForm("/policies", url.Values{"name": {"x"}}, cookie); rec.Code != http.StatusTemporaryRedirect || adminLocation(rec) != "/rules" {
+		t.Errorf("a posted form went to %d %q", rec.Code, adminLocation(rec))
+	}
+	if rec := a.get("/userspace", cookie); rec.Code != http.StatusNotFound {
+		t.Errorf("/userspace = %d", rec.Code)
 	}
 }

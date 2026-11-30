@@ -68,11 +68,11 @@ func TestAdminCreateUserStoresHashedPassword(t *testing.T) {
 	a := newAdminHarness(t)
 	cookie := a.signIn(t)
 
-	rec := a.postForm("/users", url.Values{
+	rec := a.postForm("/people", url.Values{
 		"email":    {"new@example.com"},
 		"password": {admUsersLongPassword},
 	}, cookie)
-	if rec.Code != http.StatusFound || adminLocation(rec) != "/users?ok=created" {
+	if rec.Code != http.StatusFound || adminLocation(rec) != "/people?ok=created" {
 		t.Fatalf("create user: status %d location %q", rec.Code, adminLocation(rec))
 	}
 
@@ -96,11 +96,11 @@ func TestAdminCreateUserRejectsDuplicateEmail(t *testing.T) {
 	cookie := a.signIn(t)
 
 	form := url.Values{"email": {"dupe@example.com"}, "password": {admUsersLongPassword}}
-	if rec := a.postForm("/users", form, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/people", form, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("first create: status %d", rec.Code)
 	}
 
-	rec := a.postForm("/users", url.Values{
+	rec := a.postForm("/people", url.Values{
 		"email":    {"dupe@example.com"},
 		"password": {admUsersLongPassword + "-other"},
 	}, cookie)
@@ -117,7 +117,7 @@ func TestAdminCreateUserEnforcesConfiguredPasswordPolicy(t *testing.T) {
 	cookie := a.signIn(t)
 	a.set(t, "password_min_length", "20")
 
-	rec := a.postForm("/users", url.Values{
+	rec := a.postForm("/people", url.Values{
 		"email":    {"weak@example.com"},
 		"password": {admUsersShortPassword},
 	}, cookie)
@@ -132,7 +132,7 @@ func TestAdminCreateUserEnforcesConfiguredPasswordPolicy(t *testing.T) {
 	if len(compliant) < 20 {
 		t.Fatalf("test password is only %d characters", len(compliant))
 	}
-	rec = a.postForm("/users", url.Values{
+	rec = a.postForm("/people", url.Values{
 		"email":    {"strong@example.com"},
 		"password": {compliant},
 	}, cookie)
@@ -151,7 +151,7 @@ func TestAdminSetPasswordEnforcesConfiguredPasswordPolicy(t *testing.T) {
 	a.set(t, "password_min_length", "20")
 
 	before := admUsersPasswordHash(t, a, id)
-	rec := a.postForm("/users/"+id+"/password", url.Values{"password": {admUsersShortPassword}}, cookie)
+	rec := a.postForm("/people/"+id+"/password", url.Values{"password": {admUsersShortPassword}}, cookie)
 	if loc := adminLocation(rec); !strings.Contains(loc, "err=") {
 		t.Errorf("short password accepted: status %d location %q", rec.Code, loc)
 	}
@@ -160,7 +160,7 @@ func TestAdminSetPasswordEnforcesConfiguredPasswordPolicy(t *testing.T) {
 	}
 
 	compliant := "zyxwvutsrq9876543210"
-	rec = a.postForm("/users/"+id+"/password", url.Values{"password": {compliant}}, cookie)
+	rec = a.postForm("/people/"+id+"/password", url.Values{"password": {compliant}}, cookie)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("compliant password rejected: status %d location %q", rec.Code, adminLocation(rec))
 	}
@@ -182,7 +182,7 @@ func TestAdminSetPasswordRevokesExistingSessions(t *testing.T) {
 	id := a.addUser(t, "rotate@example.com")
 	admUsersSeedSession(t, a, id, "rotate-session")
 
-	rec := a.postForm("/users/"+id+"/password", url.Values{"password": {admUsersLongPassword}}, cookie)
+	rec := a.postForm("/people/"+id+"/password", url.Values{"password": {admUsersLongPassword}}, cookie)
 	if rec.Code != http.StatusFound {
 		t.Fatalf("set password: status %d location %q", rec.Code, adminLocation(rec))
 	}
@@ -197,7 +197,7 @@ func TestAdminDisableUserBlocksActiveStateAndEnableRestoresIt(t *testing.T) {
 	id := a.addUser(t, "disable@example.com")
 	admUsersSeedSession(t, a, id, "disable-session")
 
-	if rec := a.postForm("/users/"+id+"/disable", nil, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/people/"+id+"/disable", nil, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("disable: status %d", rec.Code)
 	}
 	if !admUsersDisabled(t, a, id) {
@@ -207,7 +207,7 @@ func TestAdminDisableUserBlocksActiveStateAndEnableRestoresIt(t *testing.T) {
 		t.Errorf("disabled user kept %d sessions, want 0", n)
 	}
 
-	if rec := a.postForm("/users/"+id+"/enable", nil, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/people/"+id+"/enable", nil, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("enable: status %d", rec.Code)
 	}
 	if admUsersDisabled(t, a, id) {
@@ -220,7 +220,7 @@ func TestAdminDeleteUserRemovesRow(t *testing.T) {
 	cookie := a.signIn(t)
 	id := a.addUser(t, "gone@example.com")
 
-	if rec := a.postForm("/users/"+id+"/delete", url.Values{"confirm_email": {"GONE@example.com"}}, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/people/"+id+"/delete", url.Values{"confirm_email": {"GONE@example.com"}}, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("delete: status %d", rec.Code)
 	}
 	if n := admUsersCountByEmail(t, a, "gone@example.com"); n != 0 {
@@ -241,7 +241,7 @@ func TestAdminRevokeSessionsOnlyClearsThatUser(t *testing.T) {
 	admUsersSeedSession(t, a, id, "revoke-two")
 	admUsersSeedSession(t, a, other, "bystander-one")
 
-	if rec := a.postForm("/users/"+id+"/revoke-sessions", nil, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/people/"+id+"/revoke-sessions", nil, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("revoke sessions: status %d", rec.Code)
 	}
 	if n := admUsersSessionCount(t, a, id); n != 0 {
@@ -262,10 +262,10 @@ func TestAdminUserWritesRequireAnAdminSession(t *testing.T) {
 		path string
 		form url.Values
 	}{
-		{"/users", url.Values{"email": {"intruder@example.com"}, "password": {admUsersLongPassword}}},
-		{"/users/" + id + "/password", url.Values{"password": {admUsersLongPassword}}},
-		{"/users/" + id + "/delete", nil},
-		{"/users/" + id + "/disable", nil},
+		{"/people", url.Values{"email": {"intruder@example.com"}, "password": {admUsersLongPassword}}},
+		{"/people/" + id + "/password", url.Values{"password": {admUsersLongPassword}}},
+		{"/people/" + id + "/delete", nil},
+		{"/people/" + id + "/disable", nil},
 	}
 	for _, tc := range cases {
 		rec := a.postForm(tc.path, tc.form)
@@ -318,7 +318,7 @@ func TestAdminDisableUserRevokesOIDCTokens(t *testing.T) {
 	admUsersSeedOIDCToken(t, a, id, "dis-one")
 	admUsersSeedOIDCToken(t, a, other, "dis-bystander")
 
-	if rec := a.postForm("/users/"+id+"/disable", nil, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/people/"+id+"/disable", nil, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("disable: status %d", rec.Code)
 	}
 	if n := admUsersOIDCTokenCount(t, a, id); n != 0 {
@@ -338,7 +338,7 @@ func TestAdminRevokeSessionsRevokesOIDCTokens(t *testing.T) {
 	admUsersSeedOIDCToken(t, a, id, "rev-two")
 	admUsersSeedOIDCToken(t, a, other, "rev-bystander")
 
-	if rec := a.postForm("/users/"+id+"/revoke-sessions", nil, cookie); rec.Code != http.StatusFound {
+	if rec := a.postForm("/people/"+id+"/revoke-sessions", nil, cookie); rec.Code != http.StatusFound {
 		t.Fatalf("revoke sessions: status %d", rec.Code)
 	}
 	if n := admUsersOIDCTokenCount(t, a, id); n != 0 {

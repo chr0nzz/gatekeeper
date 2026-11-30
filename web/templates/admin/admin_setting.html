@@ -10,7 +10,7 @@
 {{$v := .V}}
 <div class="split">
   <section class="hero lead">
-    {{if eq .Section "email-design"}}<div class="kicker"><a href="{{$.AdminBase}}/settings/email" aria-label="Back to Email"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>Email</div>{{else}}{{template "back-system" .}}{{end}}
+    {{if eq .Section "email-design"}}<div class="kicker"><a href="{{$.AdminBase}}/system/email" aria-label="Back to Email"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>Email</div>{{else}}{{template "back-system" .}}{{end}}
     {{if eq .Section "email"}}
     <h1>Email<br><span>{{if $v.smtp_host}}is set up.{{else}}is off.{{end}}</span></h1>
     <p class="lede">Used for sign-in codes, invites and password resets.</p>
@@ -39,12 +39,12 @@
     {{template "flash" .}}
     {{if eq .Section "email"}}
     <div class="todo">
-      <form method="POST" action="{{$.AdminBase}}/settings/email/test"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Send a test email <span class="dim">to you, with the saved settings</span></span><button type="submit">Send</button></form>
-      <div><span>Email design</span><a href="{{$.AdminBase}}/settings/email-design">Open</a></div>
+      <form method="POST" action="{{$.AdminBase}}/system/email/test"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Send a test email <span class="dim">to you, with the saved settings</span></span><button type="submit">Send</button></form>
+      <div><span>Email design</span><a href="{{$.AdminBase}}/system/email-design">Open</a></div>
     </div>
     {{end}}
-    {{if eq .Section "key"}}<div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/settings">Back</a></div>
-    {{else}}<div class="btns"><button type="submit" form="setting" class="btn btn-primary btn-lg">Save changes</button><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/settings{{if eq .Section "email-design"}}/email{{end}}">Cancel</a></div>{{end}}
+    {{if eq .Section "key"}}<div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/system">Back</a></div>
+    {{else}}<div class="btns"><button type="submit" form="setting" class="btn btn-primary btn-lg">Save changes</button><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/system{{if eq .Section "email-design"}}/email{{end}}">Cancel</a></div>{{end}}
   </section>
   <section class="stage">
     {{if eq .Section "key"}}
@@ -58,7 +58,7 @@
     </div>
     {{else}}<div class="slot-box empty-box"><b>No signing key</b><span>Restart GateKeeper to make one.</span></div>{{end}}
     {{else}}
-    <form method="POST" action="{{$.AdminBase}}/settings/{{.Section}}" class="form" id="setting">
+    <form method="POST" action="{{$.AdminBase}}/system/{{.Section}}" class="form" id="setting">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       {{if eq .Section "email"}}
       <div class="pair wide-first">

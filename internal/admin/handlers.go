@@ -281,8 +281,29 @@ func (h *Handlers) requireUser(next http.Handler) http.Handler {
 	})
 }
 
+// movedPages are the addresses pages had before v1.0.2.
+var movedPages = map[string]string{
+	"/users": "/people", "/policies": "/rules", "/audit": "/log", "/settings": "/system",
+	"/webhooks": "/notifications", "/integrations": "/guides", "/profile": "/account", "/clients": "/apps/oidc",
+}
+
+func (h *Handlers) movedTo(old, now string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		target := h.adminBase + now + strings.TrimPrefix(r.URL.EscapedPath(), h.adminBase+old)
+		if r.URL.RawQuery != "" {
+			target += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+	}
+}
+
 // Mount registers all admin routes on the given router.
 func (h *Handlers) Mount(r chi.Router) {
+	for old, now := range movedPages {
+		move := h.movedTo(old, now)
+		r.Handle(old, move)
+		r.Handle(old+"/*", move)
+	}
 	r.Get("/setup", h.GetSetup)
 	r.Post("/setup", h.PostSetup)
 	r.Get("/login", h.GetLogin)
@@ -302,35 +323,35 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Get("/api/search", h.GetSearch)
 		r.Get("/api/version-check", h.GetVersionCheck)
 		r.Get("/version", h.GetVersion)
-		r.Get("/users", h.GetUsers)
-		r.Get("/users/new", h.GetNewUser)
-		r.Post("/users", h.PostCreateUser)
+		r.Get("/people", h.GetUsers)
+		r.Get("/people/new", h.GetNewUser)
+		r.Post("/people", h.PostCreateUser)
 		r.Group(func(r chi.Router) {
 			r.Use(h.requireUser)
-			r.Get("/users/{id}", h.GetUser)
-			r.Post("/users/{id}/password", h.PostSetPassword)
-			r.Get("/users/{id}/name", h.getUserForm("user-name"))
-			r.Get("/users/{id}/groups", h.getUserForm("user-groups"))
-			r.Get("/users/{id}/password", h.getUserForm("user-password"))
-			r.Get("/users/{id}/make-admin", h.getUserForm("user-admin"))
-			r.Post("/users/{id}/reset-email", h.PostSendReset)
-			r.Post("/users/{id}/disable", h.PostDisableUser)
-			r.Post("/users/{id}/enable", h.PostEnableUser)
-			r.Post("/users/{id}/delete", h.PostDeleteUser)
-			r.Post("/users/{id}/revoke-sessions", h.PostRevokeSessions)
-			r.Post("/users/{id}/revoke-totp", h.PostRevokeTOTP)
-			r.Post("/users/{id}/passwordless", h.PostTogglePasswordless)
-			r.Post("/users/{id}/approve", h.PostApproveUser)
-			r.Post("/users/{id}/reject", h.PostRejectUser)
-			r.Post("/users/{id}/make-admin", h.PostMakeUserAdmin)
-			r.Post("/users/{id}/groups/{groupID}/add", h.PostAddUserToGroup)
-			r.Post("/users/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
-			r.Post("/users/{id}/ask-passkey", h.PostAskForPasskey)
-			r.Post("/users/{id}/name", h.PostUserName)
-			r.Post("/users/{id}/unlock", h.PostUserUnlock)
-			r.Post("/users/{id}/forget-devices", h.PostUserForgetDevices)
-			r.Post("/users/{id}/sessions/{session}/revoke", h.PostUserSessionRevoke)
-			r.Post("/users/{id}/passkeys/{passkey}/delete", h.PostUserPasskeyDelete)
+			r.Get("/people/{id}", h.GetUser)
+			r.Post("/people/{id}/password", h.PostSetPassword)
+			r.Get("/people/{id}/name", h.getUserForm("user-name"))
+			r.Get("/people/{id}/groups", h.getUserForm("user-groups"))
+			r.Get("/people/{id}/password", h.getUserForm("user-password"))
+			r.Get("/people/{id}/make-admin", h.getUserForm("user-admin"))
+			r.Post("/people/{id}/reset-email", h.PostSendReset)
+			r.Post("/people/{id}/disable", h.PostDisableUser)
+			r.Post("/people/{id}/enable", h.PostEnableUser)
+			r.Post("/people/{id}/delete", h.PostDeleteUser)
+			r.Post("/people/{id}/revoke-sessions", h.PostRevokeSessions)
+			r.Post("/people/{id}/revoke-totp", h.PostRevokeTOTP)
+			r.Post("/people/{id}/passwordless", h.PostTogglePasswordless)
+			r.Post("/people/{id}/approve", h.PostApproveUser)
+			r.Post("/people/{id}/reject", h.PostRejectUser)
+			r.Post("/people/{id}/make-admin", h.PostMakeUserAdmin)
+			r.Post("/people/{id}/groups/{groupID}/add", h.PostAddUserToGroup)
+			r.Post("/people/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
+			r.Post("/people/{id}/ask-passkey", h.PostAskForPasskey)
+			r.Post("/people/{id}/name", h.PostUserName)
+			r.Post("/people/{id}/unlock", h.PostUserUnlock)
+			r.Post("/people/{id}/forget-devices", h.PostUserForgetDevices)
+			r.Post("/people/{id}/sessions/{session}/revoke", h.PostUserSessionRevoke)
+			r.Post("/people/{id}/passkeys/{passkey}/delete", h.PostUserPasskeyDelete)
 		})
 		r.Get("/apps", h.GetApps)
 		r.Post("/apps/edit", h.PostAppEdit)
@@ -339,25 +360,25 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/apps/key", h.PostAppKey)
 		r.Post("/requests/{id}/approve", h.PostRequestApprove)
 		r.Post("/requests/{id}/decline", h.PostRequestDecline)
-		r.Get("/clients", h.redirectToApps)
+		r.Get("/apps/oidc", h.redirectToApps)
 		r.Get("/apps/new", h.GetNewApp)
 		r.Get("/apps/view", h.GetApp)
-		r.Post("/clients", h.PostCreateClient)
-		r.Post("/clients/{id}/delete", h.PostDeleteClient)
-		r.Get("/clients/{id}/icon", h.GetClientIcon)
-		r.Post("/clients/{id}/claims", h.PostCreateClaim)
-		r.Post("/clients/{id}/claims/{claimID}/delete", h.PostDeleteClaim)
-		r.Get("/clients/{id}/test", h.GetClientTest)
-		r.Get("/policies", h.GetPolicies)
-		r.Post("/policies", h.PostCreatePolicy)
-		r.Get("/policies/new", h.getForm("rule"))
-		r.Get("/policies/{id}", h.GetPolicy)
-		r.Get("/policies/{id}/sign-in", h.GetPolicySignIn)
-		r.Post("/policies/{id}/delete", h.PostDeletePolicy)
-		r.Post("/policies/{id}/members", h.PostAddPolicyMember)
-		r.Post("/policies/{id}/members/{userID}/remove", h.PostRemovePolicyMember)
-		r.Post("/policies/{id}/inject", h.PostPolicyInject)
-		r.Post("/policies/{id}/inject/clear", h.PostPolicyInjectClear)
+		r.Post("/apps/oidc", h.PostCreateClient)
+		r.Post("/apps/oidc/{id}/delete", h.PostDeleteClient)
+		r.Get("/apps/oidc/{id}/icon", h.GetClientIcon)
+		r.Post("/apps/oidc/{id}/claims", h.PostCreateClaim)
+		r.Post("/apps/oidc/{id}/claims/{claimID}/delete", h.PostDeleteClaim)
+		r.Get("/apps/oidc/{id}/test", h.GetClientTest)
+		r.Get("/rules", h.GetPolicies)
+		r.Post("/rules", h.PostCreatePolicy)
+		r.Get("/rules/new", h.getForm("rule"))
+		r.Get("/rules/{id}", h.GetPolicy)
+		r.Get("/rules/{id}/sign-in", h.GetPolicySignIn)
+		r.Post("/rules/{id}/delete", h.PostDeletePolicy)
+		r.Post("/rules/{id}/members", h.PostAddPolicyMember)
+		r.Post("/rules/{id}/members/{userID}/remove", h.PostRemovePolicyMember)
+		r.Post("/rules/{id}/inject", h.PostPolicyInject)
+		r.Post("/rules/{id}/inject/clear", h.PostPolicyInjectClear)
 		r.Get("/invites", h.GetInvites)
 		r.Get("/invites/new", h.getForm("invite"))
 		r.Post("/invites", h.PostCreateInvite)
@@ -369,24 +390,24 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/groups/{id}/delete", h.PostDeleteGroup)
 		r.Post("/groups/{id}/members", h.PostAddGroupMember)
 		r.Post("/groups/{id}/members/{userID}/remove", h.PostRemoveGroupMember)
-		r.Get("/integrations", h.GetIntegrations)
-		r.Get("/integrations/{section}", h.GetIntegrations)
-		r.Get("/audit", h.GetAudit)
-		r.Get("/audit/export.csv", h.GetAuditExport)
-		r.Get("/settings", h.GetSettings)
-		r.Get("/settings/{section}", h.GetSetting)
-		r.Post("/settings/{section}", h.PostSetting)
-		r.Post("/settings/email/test", h.PostTestEmail)
+		r.Get("/guides", h.GetIntegrations)
+		r.Get("/guides/{section}", h.GetIntegrations)
+		r.Get("/log", h.GetAudit)
+		r.Get("/log/export.csv", h.GetAuditExport)
+		r.Get("/system", h.GetSettings)
+		r.Get("/system/{section}", h.GetSetting)
+		r.Post("/system/{section}", h.PostSetting)
+		r.Post("/system/email/test", h.PostTestEmail)
 		r.Get("/social", h.GetSocialSettings)
 		r.Post("/social", h.PostSocialSettings)
-		r.Get("/webhooks", h.GetWebhooks)
-		r.Get("/webhooks/new", h.getForm("webhook"))
-		r.Get("/webhooks/{id}", h.GetWebhook)
-		r.Post("/webhooks", h.PostCreateWebhook)
-		r.Post("/webhooks/{id}/edit", h.PostEditWebhook)
-		r.Post("/webhooks/{id}/delete", h.PostDeleteWebhook)
-		r.Post("/webhooks/{id}/toggle", h.PostToggleWebhook)
-		r.Post("/webhooks/{id}/test", h.PostTestWebhook)
+		r.Get("/notifications", h.GetWebhooks)
+		r.Get("/notifications/new", h.getForm("webhook"))
+		r.Get("/notifications/{id}", h.GetWebhook)
+		r.Post("/notifications", h.PostCreateWebhook)
+		r.Post("/notifications/{id}/edit", h.PostEditWebhook)
+		r.Post("/notifications/{id}/delete", h.PostDeleteWebhook)
+		r.Post("/notifications/{id}/toggle", h.PostToggleWebhook)
+		r.Post("/notifications/{id}/test", h.PostTestWebhook)
 
 		r.Get("/backups", h.GetBackups)
 		r.Post("/backups/settings", h.PostBackupSettings)
@@ -402,21 +423,21 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/admins/{id}/delete", h.PostDeleteAdmin)
 		r.Post("/admins/{id}/reset-2fa", h.PostResetAdmin2FA)
 
-		r.Get("/profile", h.GetProfile)
-		r.Get("/profile/name", h.getForm("my-name"))
-		r.Get("/profile/password", h.getForm("my-password"))
-		r.Post("/profile/display-name", h.PostProfileDisplayName)
-		r.Post("/profile/password", h.PostProfilePassword)
-		r.Post("/profile/revoke-sessions", h.PostProfileRevokeSessions)
-		r.Post("/profile/api-key/rotate", h.PostProfileAPIKeyRotate)
-		r.Get("/profile/totp/enroll", h.GetProfileTOTPEnroll)
-		r.Post("/profile/totp/enroll", h.PostProfileTOTPEnroll)
-		r.Post("/profile/totp/disable", h.PostProfileTOTPDisable)
-		r.Post("/profile/totp/recovery-codes", h.PostProfileRecoveryCodes)
-		r.Get("/profile/passkey", h.GetProfilePasskey)
-		r.Post("/profile/passkey/begin", h.PostProfilePasskeyBegin)
-		r.Post("/profile/passkey/finish", h.PostProfilePasskeyFinish)
-		r.Post("/profile/passkey/{id}/delete", h.PostProfilePasskeyDelete)
+		r.Get("/account", h.GetProfile)
+		r.Get("/account/name", h.getForm("my-name"))
+		r.Get("/account/password", h.getForm("my-password"))
+		r.Post("/account/display-name", h.PostProfileDisplayName)
+		r.Post("/account/password", h.PostProfilePassword)
+		r.Post("/account/revoke-sessions", h.PostProfileRevokeSessions)
+		r.Post("/account/api-key/rotate", h.PostProfileAPIKeyRotate)
+		r.Get("/account/totp/enroll", h.GetProfileTOTPEnroll)
+		r.Post("/account/totp/enroll", h.PostProfileTOTPEnroll)
+		r.Post("/account/totp/disable", h.PostProfileTOTPDisable)
+		r.Post("/account/totp/recovery-codes", h.PostProfileRecoveryCodes)
+		r.Get("/account/passkey", h.GetProfilePasskey)
+		r.Post("/account/passkey/begin", h.PostProfilePasskeyBegin)
+		r.Post("/account/passkey/finish", h.PostProfilePasskeyFinish)
+		r.Post("/account/passkey/{id}/delete", h.PostProfilePasskeyDelete)
 	})
 }
 
@@ -860,7 +881,7 @@ func (h *Handlers) GetSearch(w http.ResponseWriter, r *http.Request) {
 			for rows.Next() {
 				var id, label, email string
 				rows.Scan(&id, &label, &email)
-				results = append(results, Result{Label: label, Sub: email, Icon: "user", URL: h.adminBase + "/users/" + id})
+				results = append(results, Result{Label: label, Sub: email, Icon: "user", URL: h.adminBase + "/people/" + id})
 			}
 		}
 
@@ -1015,7 +1036,7 @@ func (h *Handlers) PostCreateUser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.auditLog.Log(r.Context(), audit.EventUserCreated, id, adminID, r.RemoteAddr, email)
-	http.Redirect(w, r, h.adminBase+"/users?ok=created", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people?ok=created", http.StatusFound)
 }
 
 func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
@@ -1026,7 +1047,7 @@ func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	password := r.FormValue("password")
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+id+"/password?err=weak_password", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+id+"/password?err=weak_password", http.StatusSeeOther)
 		return
 	}
 	hash, err := auth.HashPassword(password)
@@ -1043,7 +1064,7 @@ func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
 	h.sessions.RevokeAll(r.Context(), id)
 	h.trustedDevices.RevokeAll(r.Context(), id)
 	h.revokeOIDCTokens(r.Context(), id)
-	http.Redirect(w, r, h.adminBase+"/users/"+id+"?success=password", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=password", http.StatusFound)
 }
 
 func (h *Handlers) PostSendReset(w http.ResponseWriter, r *http.Request) {
@@ -1069,7 +1090,7 @@ func (h *Handlers) PostSendReset(w http.ResponseWriter, r *http.Request) {
 		adminID := h.adminIDFromRequest(r)
 		h.auditLog.Log(r.Context(), audit.EventPasswordResetReq, id, adminID, r.RemoteAddr, "admin-triggered")
 	}
-	http.Redirect(w, r, h.adminBase+"/users/"+id+result, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+id+result, http.StatusFound)
 }
 
 func (h *Handlers) PostDisableUser(w http.ResponseWriter, r *http.Request) {
@@ -1084,7 +1105,7 @@ func (h *Handlers) PostDisableUser(w http.ResponseWriter, r *http.Request) {
 	h.revokeOIDCTokens(r.Context(), id)
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventUserDisabled, id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostEnableUser(w http.ResponseWriter, r *http.Request) {
@@ -1096,7 +1117,7 @@ func (h *Handlers) PostEnableUser(w http.ResponseWriter, r *http.Request) {
 	h.users.SetDisabled(r.Context(), id, false)
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventUserEnabled, id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostDeleteUser(w http.ResponseWriter, r *http.Request) {
@@ -1111,7 +1132,7 @@ func (h *Handlers) PostDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !strings.EqualFold(strings.TrimSpace(r.FormValue("confirm_email")), user.Email) {
-		http.Redirect(w, r, h.adminBase+"/users/"+id+"?err=delete_email", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+id+"?err=delete_email", http.StatusSeeOther)
 		return
 	}
 	adminID := h.adminIDFromRequest(r)
@@ -1119,7 +1140,7 @@ func (h *Handlers) PostDeleteUser(w http.ResponseWriter, r *http.Request) {
 	h.trustedDevices.RevokeAll(r.Context(), id)
 	h.users.Delete(r.Context(), id)
 	h.auditLog.Log(r.Context(), audit.EventUserDeleted, id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users?ok=deleted", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people?ok=deleted", http.StatusFound)
 }
 
 func (h *Handlers) PostApproveUser(w http.ResponseWriter, r *http.Request) {
@@ -1131,7 +1152,7 @@ func (h *Handlers) PostApproveUser(w http.ResponseWriter, r *http.Request) {
 	adminID := h.adminIDFromRequest(r)
 	h.users.Approve(r.Context(), id)
 	h.auditLog.Log(r.Context(), "user.approved", id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users?ok=approved", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people?ok=approved", http.StatusFound)
 }
 
 func (h *Handlers) PostRejectUser(w http.ResponseWriter, r *http.Request) {
@@ -1143,7 +1164,7 @@ func (h *Handlers) PostRejectUser(w http.ResponseWriter, r *http.Request) {
 	adminID := h.adminIDFromRequest(r)
 	h.users.Delete(r.Context(), id)
 	h.auditLog.Log(r.Context(), "user.rejected", id, adminID, r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/users", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people", http.StatusFound)
 }
 
 func (h *Handlers) PostRevokeSessions(w http.ResponseWriter, r *http.Request) {
@@ -1157,7 +1178,7 @@ func (h *Handlers) PostRevokeSessions(w http.ResponseWriter, r *http.Request) {
 	h.revokeOIDCTokens(r.Context(), id)
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, id, adminID, r.RemoteAddr, "admin-all")
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusFound)
 }
 
 // revokeOIDCTokens deletes every OIDC access and refresh token issued to a user.
@@ -1182,7 +1203,7 @@ func (h *Handlers) PostRevokeTOTP(w http.ResponseWriter, r *http.Request) {
 	h.totp.Revoke(r.Context(), id)
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventTOTPRevoked, id, adminID, r.RemoteAddr, "admin")
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostTogglePasswordless(w http.ResponseWriter, r *http.Request) {
@@ -1194,7 +1215,7 @@ func (h *Handlers) PostTogglePasswordless(w http.ResponseWriter, r *http.Request
 	enabled := r.FormValue("enabled") == "1"
 	h.users.SetPasswordless(r.Context(), id, enabled)
 	h.auditLog.Log(r.Context(), "user.passwordless_changed", id, h.adminIDFromRequest(r), r.RemoteAddr, strconv.FormatBool(enabled))
-	http.Redirect(w, r, h.adminBase+"/users/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusFound)
 }
 
 func (h *Handlers) GetClientIcon(w http.ResponseWriter, r *http.Request) {
@@ -1626,25 +1647,25 @@ func (h *Handlers) PostMakeUserAdmin(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	confirm := r.FormValue("confirm")
 	if password == "" {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_missing", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+userID+"/make-admin?err=admin_missing", http.StatusSeeOther)
 		return
 	}
 	if password != confirm {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_mismatch", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+userID+"/make-admin?err=admin_mismatch", http.StatusSeeOther)
 		return
 	}
 	if err := h.passwordPolicy(r.Context()).Check(password); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=weak_password", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+userID+"/make-admin?err=weak_password", http.StatusSeeOther)
 		return
 	}
 	existing, _ := h.admins.GetByEmail(r.Context(), user.Email)
 	if existing != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_exists", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+userID+"/make-admin?err=admin_exists", http.StatusSeeOther)
 		return
 	}
 	hash, err := auth.HashPassword(password)
 	if err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_server", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+userID+"/make-admin?err=admin_server", http.StatusSeeOther)
 		return
 	}
 	displayName := user.DisplayName
@@ -1652,11 +1673,11 @@ func (h *Handlers) PostMakeUserAdmin(w http.ResponseWriter, r *http.Request) {
 		displayName = user.Email
 	}
 	if err := h.admins.Create(r.Context(), user.Email, hash, displayName); err != nil {
-		http.Redirect(w, r, h.adminBase+"/users/"+userID+"/make-admin?err=admin_server", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/people/"+userID+"/make-admin?err=admin_server", http.StatusSeeOther)
 		return
 	}
 	h.auditLog.Log(r.Context(), "admin.admin_created", userID, h.adminIDFromRequest(r), r.RemoteAddr, user.Email)
-	http.Redirect(w, r, h.adminBase+"/users/"+userID+"?success=admin_promoted", http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/people/"+userID+"?success=admin_promoted", http.StatusSeeOther)
 }
 
 func (h *Handlers) profilePageData(r *http.Request) map[string]interface{} {
@@ -1701,7 +1722,7 @@ func (h *Handlers) PostProfileDisplayName(w http.ResponseWriter, r *http.Request
 	name := strings.TrimSpace(r.FormValue("display_name"))
 	h.db.ExecContext(r.Context(), `UPDATE admin_users SET display_name=? WHERE id=?`, name, adminID)
 	h.auditLog.Log(r.Context(), "admin.profile_updated", "", h.adminIDFromRequest(r), r.RemoteAddr, name)
-	http.Redirect(w, r, h.adminBase+"/profile?success=display_name", http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/account?success=display_name", http.StatusSeeOther)
 }
 
 func (h *Handlers) PostProfileAPIKeyRotate(w http.ResponseWriter, r *http.Request) {
@@ -1739,7 +1760,7 @@ func (h *Handlers) PostProfileRevokeSessions(w http.ResponseWriter, r *http.Requ
 	}
 	h.adminSess.DestroyAllExcept(r.Context(), adminID, currentSessID)
 	h.auditLog.Log(r.Context(), "session.revoked", adminID, h.adminIDFromRequest(r), r.RemoteAddr, "admin other sessions")
-	http.Redirect(w, r, h.adminBase+"/profile?success=sessions_revoked", http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/account?success=sessions_revoked", http.StatusSeeOther)
 }
 
 func (h *Handlers) PostProfilePassword(w http.ResponseWriter, r *http.Request) {
@@ -1786,7 +1807,7 @@ func (h *Handlers) PostProfilePassword(w http.ResponseWriter, r *http.Request) {
 		h.adminSess.DestroyAllExcept(r.Context(), adminID, cookie.Value)
 	}
 	h.auditLog.Log(r.Context(), audit.EventPasswordChanged, adminID, "", r.RemoteAddr, "admin")
-	http.Redirect(w, r, h.adminBase+"/profile?success=password", http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/account?success=password", http.StatusSeeOther)
 }
 
 func (h *Handlers) GetProfileTOTPEnroll(w http.ResponseWriter, r *http.Request) {
@@ -1796,7 +1817,7 @@ func (h *Handlers) GetProfileTOTPEnroll(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if enabled, _ := h.totp.Enabled(r.Context(), "admin:"+admin.ID); enabled {
-		http.Redirect(w, r, h.adminBase+"/profile", http.StatusFound)
+		http.Redirect(w, r, h.adminBase+"/account", http.StatusFound)
 		return
 	}
 	key, err := auth.GenerateSecret(adminTOTPIssuer, admin.Email)
@@ -1834,7 +1855,7 @@ func (h *Handlers) PostProfileTOTPEnroll(w http.ResponseWriter, r *http.Request)
 	secret := r.FormValue("secret")
 	codes, err := h.totp.ConfirmEnrollment(r.Context(), "admin:"+admin.ID, secret, strings.TrimSpace(r.FormValue("code")))
 	if errors.Is(err, auth.ErrTOTPAlreadyEnrolled) {
-		http.Redirect(w, r, h.adminBase+"/profile", http.StatusSeeOther)
+		http.Redirect(w, r, h.adminBase+"/account", http.StatusSeeOther)
 		return
 	}
 	if err != nil {
@@ -1870,7 +1891,7 @@ func (h *Handlers) PostProfileTOTPDisable(w http.ResponseWriter, r *http.Request
 		return
 	}
 	h.auditLog.Log(r.Context(), audit.EventTOTPRevoked, adminID, "", r.RemoteAddr, "admin self")
-	http.Redirect(w, r, h.adminBase+"/profile?success=totp_removed", http.StatusSeeOther)
+	http.Redirect(w, r, h.adminBase+"/account?success=totp_removed", http.StatusSeeOther)
 }
 
 func (h *Handlers) PostProfileRecoveryCodes(w http.ResponseWriter, r *http.Request) {
@@ -1979,7 +2000,7 @@ func (h *Handlers) PostProfilePasskeyDelete(w http.ResponseWriter, r *http.Reque
 	id := chi.URLParam(r, "id")
 	h.passkeys.DeleteCredential(r.Context(), "admin:"+adminID, id)
 	h.auditLog.Log(r.Context(), audit.EventPasskeyRevoked, adminID, "", r.RemoteAddr, "")
-	http.Redirect(w, r, h.adminBase+"/profile", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/account", http.StatusFound)
 }
 
 func (h *Handlers) PostAddPolicyMember(w http.ResponseWriter, r *http.Request) {
@@ -1993,7 +2014,7 @@ func (h *Handlers) PostAddPolicyMember(w http.ResponseWriter, r *http.Request) {
 		h.auditLog.Log(r.Context(), "policy.member_added", userID, h.adminIDFromRequest(r), r.RemoteAddr, id)
 		h.policies.AddMember(r.Context(), id, userID)
 	}
-	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/rules/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostRemovePolicyMember(w http.ResponseWriter, r *http.Request) {
@@ -2006,7 +2027,7 @@ func (h *Handlers) PostRemovePolicyMember(w http.ResponseWriter, r *http.Request
 	h.policies.RemoveMember(r.Context(), id, userID)
 	h.enforcePolicies(r.Context())
 	h.auditLog.Log(r.Context(), "policy.member_removed", userID, h.adminIDFromRequest(r), r.RemoteAddr, id)
-	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/rules/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostPolicyInject(w http.ResponseWriter, r *http.Request) {
@@ -2020,7 +2041,7 @@ func (h *Handlers) PostPolicyInject(w http.ResponseWriter, r *http.Request) {
 	if username == "" {
 		h.auditLog.Log(r.Context(), "policy.sign_in_cleared", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
 		h.db.ExecContext(r.Context(), `UPDATE policies SET inject_username='', inject_password='' WHERE id=?`, id)
-		http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
+		http.Redirect(w, r, h.adminBase+"/rules/"+id, http.StatusFound)
 		return
 	}
 	var encPass string
@@ -2036,7 +2057,7 @@ func (h *Handlers) PostPolicyInject(w http.ResponseWriter, r *http.Request) {
 	}
 	h.db.ExecContext(r.Context(), `UPDATE policies SET inject_username=?, inject_password=? WHERE id=?`, username, encPass, id)
 	h.auditLog.Log(r.Context(), "policy.sign_in_set", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
-	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/rules/"+id, http.StatusFound)
 }
 
 func (h *Handlers) PostPolicyInjectClear(w http.ResponseWriter, r *http.Request) {
@@ -2047,7 +2068,7 @@ func (h *Handlers) PostPolicyInjectClear(w http.ResponseWriter, r *http.Request)
 	id := chi.URLParam(r, "id")
 	h.db.ExecContext(r.Context(), `UPDATE policies SET inject_username='', inject_password='' WHERE id=?`, id)
 	h.auditLog.Log(r.Context(), "policy.sign_in_cleared", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
-	http.Redirect(w, r, h.adminBase+"/policies/"+id, http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/rules/"+id, http.StatusFound)
 }
 
 func (h *Handlers) GetInvites(w http.ResponseWriter, r *http.Request) {
@@ -2197,7 +2218,7 @@ func (h *Handlers) PostAddUserToGroup(w http.ResponseWriter, r *http.Request) {
 	groupID := chi.URLParam(r, "groupID")
 	h.groups.AddMember(r.Context(), groupID, userID)
 	h.auditLog.Log(r.Context(), "group.member_added", userID, h.adminIDFromRequest(r), r.RemoteAddr, groupID)
-	http.Redirect(w, r, h.adminBase+"/users/"+userID+"/groups", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+userID+"/groups", http.StatusFound)
 }
 
 func (h *Handlers) PostRemoveUserFromGroup(w http.ResponseWriter, r *http.Request) {
@@ -2209,7 +2230,7 @@ func (h *Handlers) PostRemoveUserFromGroup(w http.ResponseWriter, r *http.Reques
 	groupID := chi.URLParam(r, "groupID")
 	h.groups.RemoveMember(r.Context(), groupID, userID)
 	h.auditLog.Log(r.Context(), "group.member_removed", userID, h.adminIDFromRequest(r), r.RemoteAddr, groupID)
-	http.Redirect(w, r, h.adminBase+"/users/"+userID+"/groups", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/people/"+userID+"/groups", http.StatusFound)
 }
 
 // PostCreateWebhook creates a new webhook.
@@ -2240,7 +2261,7 @@ func (h *Handlers) PostCreateWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	h.webhooks.CreateWebhook(r.Context(), wh)
 	h.auditLog.Log(r.Context(), "webhook.created", "", h.adminIDFromRequest(r), r.RemoteAddr, webhookDetail(wh))
-	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/notifications", http.StatusFound)
 }
 
 // PostEditWebhook updates an existing webhook.
@@ -2274,7 +2295,7 @@ func (h *Handlers) PostEditWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	h.webhooks.UpdateWebhook(r.Context(), wh)
 	h.auditLog.Log(r.Context(), "webhook.updated", "", h.adminIDFromRequest(r), r.RemoteAddr, webhookDetail(wh))
-	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/notifications", http.StatusFound)
 }
 
 // PostDeleteWebhook removes a webhook.
@@ -2285,7 +2306,7 @@ func (h *Handlers) PostDeleteWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	h.webhooks.DeleteWebhook(r.Context(), chi.URLParam(r, "id"))
 	h.auditLog.Log(r.Context(), "webhook.deleted", "", h.adminIDFromRequest(r), r.RemoteAddr, chi.URLParam(r, "id"))
-	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/notifications", http.StatusFound)
 }
 
 // PostToggleWebhook toggles the enabled state of a webhook.
@@ -2300,7 +2321,7 @@ func (h *Handlers) PostToggleWebhook(w http.ResponseWriter, r *http.Request) {
 		h.webhooks.SetEnabled(r.Context(), id, !wh.Enabled)
 	}
 	h.auditLog.Log(r.Context(), "webhook.toggled", "", h.adminIDFromRequest(r), r.RemoteAddr, id)
-	http.Redirect(w, r, h.adminBase+"/webhooks", http.StatusFound)
+	http.Redirect(w, r, h.adminBase+"/notifications", http.StatusFound)
 }
 
 func (h *Handlers) cachedHasUpdate(ctx context.Context) bool {

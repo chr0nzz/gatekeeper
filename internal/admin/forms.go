@@ -24,25 +24,25 @@ type formPage struct {
 var formPages = map[string]formPage{
 	"group": {Dock: "groups", Back: "/groups", BackLabel: "Groups", Title: "New", Sub: "group.",
 		Lede: "Apps receive the name exactly as you type it.", Action: "/groups", Button: "Make group"},
-	"rule": {Dock: "policies", Back: "/policies", BackLabel: "Rules", Title: "New", Sub: "rule.",
-		Lede: "A rule says who may open an app. Make it, add people, then choose it on the app.", Action: "/policies", Button: "Make rule"},
+	"rule": {Dock: "policies", Back: "/rules", BackLabel: "Rules", Title: "New", Sub: "rule.",
+		Lede: "A rule says who may open an app. Make it, add people, then choose it on the app.", Action: "/rules", Button: "Make rule"},
 	"rule-sign-in": {Dock: "policies", BackLabel: "Rules", Title: "Sign in", Sub: "for them.",
 		Lede: "For forward-auth apps that ask for a username and password with HTTP Basic. Your proxy must pass on the Authorization header.", Button: "Save"},
 	"invite": {Dock: "invites", Back: "/invites", BackLabel: "Invites", Title: "New", Sub: "invite.",
 		Lede: "You get a link to send. They choose their own password.", Action: "/invites", Button: "Make the link"},
 	"admin": {Dock: "settings", Back: "/admins", BackLabel: "Admins", Title: "New", Sub: "admin.",
 		Lede: "An admin can change everything here.", Action: "/admins", Button: "Add admin"},
-	"webhook": {Dock: "settings", Back: "/webhooks", BackLabel: "Notifications", Title: "New", Sub: "notification.",
-		Lede: "Choose where to send it and what to send.", Action: "/webhooks", Button: "Add"},
+	"webhook": {Dock: "settings", Back: "/notifications", BackLabel: "Notifications", Title: "New", Sub: "notification.",
+		Lede: "Choose where to send it and what to send.", Action: "/notifications", Button: "Add"},
 	"upload": {Dock: "settings", Back: "/backups", BackLabel: "Backups", Title: "Restore", Sub: "from a file.",
 		Lede: "It must come from a GateKeeper with the same SECRET_KEY. Everything here is replaced after you restart GateKeeper, and everyone is signed out.", Action: "/backups/upload", Button: "Restore", Danger: true, Upload: true},
 	"user-name":     {Dock: "users", Title: "Name", Sub: "of %s.", Button: "Save"},
 	"user-groups":   {Dock: "users", Title: "Groups", Sub: "of %s.", Lede: "Groups are sent to apps that use them."},
 	"user-password": {Dock: "users", Title: "New password", Sub: "for %s.", Lede: "They are signed out everywhere and choose a new password at the next sign-in.", Button: "Set password"},
 	"user-admin":    {Dock: "users", Title: "Make an admin", Sub: "of %s.", Lede: "This makes a separate admin account with its own password.", Button: "Make an admin"},
-	"my-name":       {Dock: "settings", Back: "/profile", BackLabel: "My account", Title: "Your", Sub: "name.", Action: "/profile/display-name", Button: "Save"},
-	"my-password": {Dock: "settings", Back: "/profile", BackLabel: "My account", Title: "Change your", Sub: "password.",
-		Lede: "You are signed out on every other device.", Action: "/profile/password", Button: "Change password"},
+	"my-name":       {Dock: "settings", Back: "/account", BackLabel: "My account", Title: "Your", Sub: "name.", Action: "/account/display-name", Button: "Save"},
+	"my-password": {Dock: "settings", Back: "/account", BackLabel: "My account", Title: "Change your", Sub: "password.",
+		Lede: "You are signed out on every other device.", Action: "/account/password", Button: "Change password"},
 }
 
 func (h *Handlers) renderForm(w http.ResponseWriter, r *http.Request, form string, page formPage, data map[string]interface{}) {
@@ -86,8 +86,8 @@ func (h *Handlers) getUserForm(form string) http.HandlerFunc {
 		}
 		page := formPages[form]
 		name := personName(*user)
-		page.Back, page.BackLabel, page.Sub = "/users/"+id, name, fmt.Sprintf(page.Sub, name)
-		page.Action = "/users/" + id + "/" + map[string]string{
+		page.Back, page.BackLabel, page.Sub = "/people/"+id, name, fmt.Sprintf(page.Sub, name)
+		page.Action = "/people/" + id + "/" + map[string]string{
 			"user-name": "name", "user-password": "password", "user-admin": "make-admin",
 		}[form]
 		data := map[string]interface{}{"User": user, "Error": h.userErrors(ctx)[r.URL.Query().Get("err")]}
@@ -108,7 +108,7 @@ func (h *Handlers) GetPolicySignIn(w http.ResponseWriter, r *http.Request) {
 	var username string
 	h.db.QueryRowContext(r.Context(), `SELECT inject_username FROM policies WHERE id=?`, id).Scan(&username)
 	page := formPages["rule-sign-in"]
-	page.Back, page.BackLabel, page.Action = "/policies/"+id, pol.Name, "/policies/"+id+"/inject"
+	page.Back, page.BackLabel, page.Action = "/rules/"+id, pol.Name, "/rules/"+id+"/inject"
 	h.renderForm(w, r, "rule-sign-in", page, map[string]interface{}{"SignIn": username})
 }
 
@@ -119,6 +119,6 @@ func (h *Handlers) GetWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page := formPages["webhook"]
-	page.Title, page.Sub, page.Action, page.Button = wh.Name, "notification.", "/webhooks/"+wh.ID+"/edit", "Save"
+	page.Title, page.Sub, page.Action, page.Button = wh.Name, "notification.", "/notifications/"+wh.ID+"/edit", "Save"
 	h.renderForm(w, r, "webhook", page, map[string]interface{}{"W": *wh, "Types": webhookTypes, "Groups": webhookGroups})
 }

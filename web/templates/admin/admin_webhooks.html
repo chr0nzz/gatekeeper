@@ -7,17 +7,17 @@
     <h1>Notifications<br><span>{{if eq .On 0}}are off.{{else if eq .On 1}}go to 1 place.{{else}}go to {{.On}} places.{{end}}</span></h1>
     <p class="lede">Get a message when something happens here.</p>
     {{template "flash" .}}
-    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/webhooks/new">Add one</a></div>
+    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/notifications/new">Add one</a></div>
   </section>
   <section class="stage stack">
     {{range .Webhooks}}
     <div class="slot-box wide hook {{if .Enabled}}on-soft{{end}}">
       <span><b>{{.Name}}</b><span>{{index $.TypeNames .Type}}, {{if eq .Events "all"}}everything{{else}}some events{{end}}{{if not .Enabled}}, off{{end}}</span></span>
       <span class="acts">
-        <form method="POST" action="{{$.AdminBase}}/webhooks/{{.ID}}/test"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">Test</button></form>
-        <a class="link" href="{{$.AdminBase}}/webhooks/{{.ID}}">Change</a>
-        <form method="POST" action="{{$.AdminBase}}/webhooks/{{.ID}}/toggle"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">{{if .Enabled}}Turn off{{else}}Turn on{{end}}</button></form>
-        <form method="POST" action="{{$.AdminBase}}/webhooks/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link bad" data-confirm="Delete {{.Name}}?">Delete</button></form>
+        <form method="POST" action="{{$.AdminBase}}/notifications/{{.ID}}/test"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">Test</button></form>
+        <a class="link" href="{{$.AdminBase}}/notifications/{{.ID}}">Change</a>
+        <form method="POST" action="{{$.AdminBase}}/notifications/{{.ID}}/toggle"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link">{{if .Enabled}}Turn off{{else}}Turn on{{end}}</button></form>
+        <form method="POST" action="{{$.AdminBase}}/notifications/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link bad" data-confirm="Delete {{.Name}}?">Delete</button></form>
       </span>
     </div>
     {{else}}<div class="slot-box empty-box"><b>No notifications yet</b><span>Discord, Slack, Telegram, ntfy, email or any address that takes JSON.</span></div>{{end}}

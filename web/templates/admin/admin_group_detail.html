@@ -17,7 +17,7 @@
   </section>
   <section class="stage">
     <div class="todo">
-      {{range .Members}}<form method="POST" action="{{$.AdminBase}}/groups/{{$.Group.ID}}/members/{{.ID}}/remove"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span><a class="plain" href="{{$.AdminBase}}/users/{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</a>{{if .DisplayName}} <span class="dim">{{.Email}}</span>{{end}}</span><button type="submit" class="bad">Remove</button></form>
+      {{range .Members}}<form method="POST" action="{{$.AdminBase}}/groups/{{$.Group.ID}}/members/{{.ID}}/remove"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><span><a class="plain" href="{{$.AdminBase}}/people/{{.ID}}">{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</a>{{if .DisplayName}} <span class="dim">{{.Email}}</span>{{end}}</span><button type="submit" class="bad">Remove</button></form>
       {{else}}<div><span class="dim">Nobody in this group yet</span></div>{{end}}
     </div>
   </section>

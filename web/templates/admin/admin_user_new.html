@@ -3,14 +3,14 @@
 {{define "content"}}
 <div class="split">
   <section class="hero">
-    <div class="kicker"><a href="{{$.AdminBase}}/users" aria-label="Back to people"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>People</div>
+    <div class="kicker"><a href="{{$.AdminBase}}/people" aria-label="Back to people"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>People</div>
     <h1>Add a<br><span>person.</span></h1>
     <p class="lede">They can sign in as soon as you add them. To let someone choose their own password, send an invite instead.</p>
     {{template "flash" .}}
     <div class="btns"><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/invites#new-invite-dialog">Send an invite</a></div>
   </section>
   <section class="stage">
-    <form method="POST" action="{{$.AdminBase}}/users" class="form">
+    <form method="POST" action="{{$.AdminBase}}/people" class="form">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label class="field"><span class="field-label">Email</span><input class="input" type="email" name="email" required autofocus autocomplete="off" placeholder="person@example.com"></label>
       <label class="field"><span class="field-label">Name, optional</span><input class="input" type="text" name="display_name" autocomplete="off"></label>
@@ -27,7 +27,7 @@
         <label class="field"><span class="field-label">First password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" id="pw-input" required minlength="{{.PasswordMinLength}}" autocomplete="new-password"><span class="field-hint">They choose a new one at the first sign-in.</span></label>
       </div>
       {{if .Policies}}<div class="field"><span class="field-label">Give them keys from</span><div class="checks">{{range .Policies}}<label><input type="checkbox" name="policy_ids" value="{{.ID}}"> {{.Name}}</label>{{end}}</div></div>{{end}}
-      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Add person</button><a href="{{$.AdminBase}}/users" class="btn btn-ghost btn-lg">Cancel</a></div>
+      <div class="btns"><button type="submit" class="btn btn-primary btn-lg">Add person</button><a href="{{$.AdminBase}}/people" class="btn btn-ghost btn-lg">Cancel</a></div>
     </form>
   </section>
 </div>

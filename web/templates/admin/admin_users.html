@@ -14,7 +14,7 @@
     {{end}}
     {{template "people-tabs" .}}
     {{if gt .Total 6}}<input class="input" type="search" id="people-filter" placeholder="Find a name, email or sign-in method" aria-label="Find a person" style="height:46px;font-size:15.5px">{{end}}
-    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/users/new">Add a person</a><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/invites#new-invite-dialog">Send an invite</a></div>
+    <div class="btns"><a class="btn btn-primary btn-lg" href="{{$.AdminBase}}/people/new">Add a person</a><a class="btn btn-ghost btn-lg" href="{{$.AdminBase}}/invites#new-invite-dialog">Send an invite</a></div>
   </section>
 
   <section class="stage">
@@ -25,8 +25,8 @@
       <div>
         <span><b>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</b>{{if .DisplayName}} <span class="dim">{{.Email}}</span>{{end}}</span>
         <span class="acts">
-          <form method="POST" action="{{$.AdminBase}}/users/{{.ID}}/approve"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Approve</button></form>
-          <form method="POST" action="{{$.AdminBase}}/users/{{.ID}}/reject"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="bad" data-confirm="Decline {{.Email}}? The request is deleted.">Decline</button></form>
+          <form method="POST" action="{{$.AdminBase}}/people/{{.ID}}/approve"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit">Approve</button></form>
+          <form method="POST" action="{{$.AdminBase}}/people/{{.ID}}/reject"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="bad" data-confirm="Decline {{.Email}}? The request is deleted.">Decline</button></form>
         </span>
       </div>
       {{end}}
@@ -43,7 +43,7 @@
         <tbody {{if and .Name (not .Open)}}hidden{{end}}>
           {{range .Rows}}{{$row := .}}
           <tr data-search="{{.Search}}">
-            <th scope="row"><a href="{{$.AdminBase}}/users/{{.User.ID}}"><b>{{.Name}}</b><span class="{{if .Weak}}warn{{end}}">{{.Strength}}</span></a></th>
+            <th scope="row"><a href="{{$.AdminBase}}/people/{{.User.ID}}"><b>{{.Name}}</b><span class="{{if .Weak}}warn{{end}}">{{.Strength}}</span></a></th>
             {{range .Slots}}<td>{{template "key-slot" dict "Slot" . "UserID" $row.User.ID "Name" $row.Name}}</td>{{end}}
           </tr>
           {{end}}

@@ -338,7 +338,7 @@ func (h *Handlers) GetAudit(w http.ResponseWriter, r *http.Request) {
 			row.Name = "Someone"
 		}
 		if x.userID != "" && row.Name == x.user {
-			row.UserURL = h.adminBase + "/users/" + x.userID
+			row.UserURL = h.adminBase + "/people/" + x.userID
 		}
 		list[len(list)-1].Rows = append(list[len(list)-1].Rows, row)
 	}
@@ -350,7 +350,7 @@ func (h *Handlers) GetAudit(w http.ResponseWriter, r *http.Request) {
 		if find != "" {
 			v.Set("find", find)
 		}
-		return h.adminBase + "/audit?" + v.Encode()
+		return h.adminBase + "/log?" + v.Encode()
 	}
 	type option struct {
 		Label string

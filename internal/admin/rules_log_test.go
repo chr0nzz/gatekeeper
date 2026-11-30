@@ -13,7 +13,7 @@ func TestRulesPage(t *testing.T) {
 	a := newAdminHarness(t)
 	ctx := context.Background()
 	cookie := a.signIn(t)
-	if b := a.get("/policies", cookie).Body.String(); !strings.Contains(b, "Everyone gets in") {
+	if b := a.get("/rules", cookie).Body.String(); !strings.Contains(b, "Everyone gets in") {
 		t.Error("no message without rules")
 	}
 	id := a.addUser(t, "sarah@example.com")
@@ -25,7 +25,7 @@ func TestRulesPage(t *testing.T) {
 	key, _ := a.h.apps.Discover(ctx, "immich.example.com")
 	a.h.apps.SetPolicy(ctx, key, family.ID)
 
-	b := a.get("/policies", cookie).Body.String()
+	b := a.get("/rules", cookie).Body.String()
 	for _, want := range []string{"opens immich.", "sarah@example.com", "other@example.com (", "verify?policy=a&#43;family", "Nobody yet", "1 person"} {
 		if !strings.Contains(b, want) && want != "other@example.com (" {
 			t.Errorf("rules page is missing %q", want)
@@ -34,20 +34,20 @@ func TestRulesPage(t *testing.T) {
 	if strings.Contains(b, "ZgotmplZ") {
 		t.Error("a value was blocked by the template")
 	}
-	if b := a.get("/policies/"+staff.ID, cookie).Body.String(); !strings.Contains(b, "opens nothing yet.") {
+	if b := a.get("/rules/"+staff.ID, cookie).Body.String(); !strings.Contains(b, "opens nothing yet.") {
 		t.Error("the chosen rule is not shown")
 	}
-	if b := a.postForm("/policies", url.Values{"name": {"staff"}}, cookie).Body.String(); !strings.Contains(b, "already a rule with that name") {
+	if b := a.postForm("/rules", url.Values{"name": {"staff"}}, cookie).Body.String(); !strings.Contains(b, "already a rule with that name") {
 		t.Error("a duplicate name is not explained")
 	}
-	if b := a.postForm("/policies", url.Values{"name": {" "}}, cookie).Body.String(); !strings.Contains(b, "needs a name") {
+	if b := a.postForm("/rules", url.Values{"name": {" "}}, cookie).Body.String(); !strings.Contains(b, "needs a name") {
 		t.Error("an empty name is not explained")
 	}
-	rec := a.postForm("/policies/"+family.ID+"/delete", nil, cookie)
+	rec := a.postForm("/rules/"+family.ID+"/delete", nil, cookie)
 	if !strings.Contains(a.get(adminLocation(rec), cookie).Body.String(), "An app still uses this rule") {
 		t.Error("deleting a used rule is not explained")
 	}
-	a.postForm("/policies/"+staff.ID+"/delete", nil, cookie)
+	a.postForm("/rules/"+staff.ID+"/delete", nil, cookie)
 	var detail string
 	a.db.QueryRow(`SELECT detail FROM audit_log WHERE event='policy.deleted'`).Scan(&detail)
 	if detail != "staff" {
@@ -100,7 +100,7 @@ func TestLogPageFilters(t *testing.T) {
 	todayEvent(a, "4", "login.passkey", id, "", "", now.AddDate(0, 0, -3))
 	a.db.Exec(`UPDATE audit_log SET ip='203.0.113.9:0' WHERE id='2'`)
 	rows := func(query string) (string, int) {
-		b := a.get("/audit?"+query, cookie).Body.String()
+		b := a.get("/log?"+query, cookie).Body.String()
 		return b, strings.Count(b, "<time>")
 	}
 	for query, want := range map[string]int{"": 3, "show=in": 1, "show=refused": 1, "show=changes": 1, "days=7": 4, "days=0": 4, "show=nonsense": 3, "find=203.0.113": 1, "find=sarah": 2, "find=nobody": 0, "days=-5": 3, "days=x": 3} {
@@ -110,7 +110,7 @@ func TestLogPageFilters(t *testing.T) {
 	}
 	todayEvent(a, "5", "login.failure", "", "", "unknown email: x@y.z", now)
 	b, _ := rows("")
-	for _, want := range []string{"<b>Someone</b> was refused, unknown email", `class="in"`, `class="refused"`, `class="change"`, "203.0.113.9<", "/users/" + id} {
+	for _, want := range []string{"<b>Someone</b> was refused, unknown email", `class="in"`, `class="refused"`, `class="change"`, "203.0.113.9<", "/people/" + id} {
 		if !strings.Contains(b, want) {
 			t.Errorf("log is missing %q", want)
 		}

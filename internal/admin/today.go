@@ -310,9 +310,9 @@ func (h *Handlers) todoItems(ctx context.Context) []todoItem {
 	}
 	switch {
 	case len(pending) == 1:
-		out = append(out, todoItem{name(pending[0]) + " wants an account", "Approve", "/users/" + pending[0].ID + "/approve", true})
+		out = append(out, todoItem{name(pending[0]) + " wants an account", "Approve", "/people/" + pending[0].ID + "/approve", true})
 	case len(pending) > 1:
-		out = append(out, todoItem{fmt.Sprintf("%d people want accounts", len(pending)), "Review", "/users", false})
+		out = append(out, todoItem{fmt.Sprintf("%d people want accounts", len(pending)), "Review", "/people", false})
 	}
 	requests, _ := h.apps.Requests(ctx)
 	switch {
@@ -322,19 +322,19 @@ func (h *Handlers) todoItems(ctx context.Context) []todoItem {
 		out = append(out, todoItem{fmt.Sprintf("%d people want keys", len(requests)), "Review", "/apps", false})
 	}
 	if locked > 0 {
-		out = append(out, todoItem{plural(locked, "account") + " locked after wrong codes", "Review", "/users", false})
+		out = append(out, todoItem{plural(locked, "account") + " locked after wrong codes", "Review", "/people", false})
 	}
 	switch {
 	case len(weak) == 1:
-		out = append(out, todoItem{firstName(name(weak[0])) + " signs in with email codes only", "Open", "/users/" + weak[0].ID, false})
+		out = append(out, todoItem{firstName(name(weak[0])) + " signs in with email codes only", "Open", "/people/" + weak[0].ID, false})
 	case len(weak) > 1 && len(weak) <= 3:
 		var names []string
 		for _, u := range weak {
 			names = append(names, firstName(name(u)))
 		}
-		out = append(out, todoItem{joinNames(names) + " use email codes only", "Review", "/users", false})
+		out = append(out, todoItem{joinNames(names) + " use email codes only", "Review", "/people", false})
 	case len(weak) > 3:
-		out = append(out, todoItem{fmt.Sprintf("%d people use email codes only", len(weak)), "Review", "/users", false})
+		out = append(out, todoItem{fmt.Sprintf("%d people use email codes only", len(weak)), "Review", "/people", false})
 	}
 	if days, stale := h.backupAge(ctx); stale {
 		item := todoItem{"No backup yet", "Set up", "/backups", false}

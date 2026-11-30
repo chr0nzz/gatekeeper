@@ -16,7 +16,7 @@ func TestLogShowsOpenedApps(t *testing.T) {
 	a.users.SetDisplayName(ctx, id, "Sarah Chen")
 	key, _ := a.h.apps.Discover(ctx, "sonarr.example.com")
 	a.h.apps.Update(ctx, key, "Sonarr", false)
-	page := func(query string) string { return a.get("/audit?"+query, cookie).Body.String() }
+	page := func(query string) string { return a.get("/log?"+query, cookie).Body.String() }
 	const line = "opened Sonarr, already signed in"
 
 	if strings.Contains(page(""), line) {

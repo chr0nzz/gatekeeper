@@ -30,7 +30,7 @@ func enrollAdminTOTP(t *testing.T, a *adminHarness, cookie *http.Cookie) (string
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := a.postForm("/profile/totp/enroll", url.Values{"secret": {key.Secret()}, "code": {adminTOTPCode(t, key.Secret())}}, cookie)
+	rec := a.postForm("/account/totp/enroll", url.Values{"secret": {key.Secret()}, "code": {adminTOTPCode(t, key.Secret())}}, cookie)
 	codes := regexp.MustCompile(`>([0-9A-Za-z]{2}(?:-[0-9A-Za-z]{2}){4})</code>`).FindAllStringSubmatch(rec.Body.String(), -1)
 	if len(codes) != 8 {
 		t.Fatalf("enroll showed %d recovery codes, want 8", len(codes))
@@ -138,22 +138,22 @@ func TestAdminTOTPDisableAndPasswordChange(t *testing.T) {
 	cookie := a.signIn(t)
 	_, codes := enrollAdminTOTP(t, a, cookie)
 
-	if body := a.get("/profile/password", cookie).Body.String(); !strings.Contains(body, `name="totp_code"`) {
+	if body := a.get("/account/password", cookie).Body.String(); !strings.Contains(body, `name="totp_code"`) {
 		t.Fatal("password form has no code field")
 	}
 	form := url.Values{"current_password": {adminTestPassword}, "new_password": {"another-long-password"}, "confirm_password": {"another-long-password"}}
-	if rec := a.postForm("/profile/password", form, cookie); adminLocation(rec) != "" {
+	if rec := a.postForm("/account/password", form, cookie); adminLocation(rec) != "" {
 		t.Fatal("password changed without a code")
 	}
 	form.Set("totp_code", codes[0])
-	if rec := a.postForm("/profile/password", form, cookie); adminLocation(rec) != "/profile?success=password" {
+	if rec := a.postForm("/account/password", form, cookie); adminLocation(rec) != "/account?success=password" {
 		t.Fatalf("password change with a code = %d", rec.Code)
 	}
-	a.postForm("/profile/totp/disable", url.Values{"code": {"abcdef"}}, cookie)
+	a.postForm("/account/totp/disable", url.Values{"code": {"abcdef"}}, cookie)
 	if on, _ := a.h.totp.Enabled(context.Background(), "admin:"+a.adminID); !on {
 		t.Fatal("a wrong code removed the authenticator")
 	}
-	if rec := a.postForm("/profile/totp/disable", url.Values{"code": {codes[1]}}, cookie); adminLocation(rec) != "/profile?success=totp_removed" {
+	if rec := a.postForm("/account/totp/disable", url.Values{"code": {codes[1]}}, cookie); adminLocation(rec) != "/account?success=totp_removed" {
 		t.Fatalf("disable = %d", rec.Code)
 	}
 	if rec := a.postForm("/login", url.Values{"email": {"admin@example.com"}, "password": {"another-long-password"}}); !hasAdminSession(rec.Result()) {

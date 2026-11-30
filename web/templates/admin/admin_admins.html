@@ -14,7 +14,7 @@
     <div class="slot-box wide hook on-soft">
       <span><b>{{if .DisplayName}}{{.DisplayName}}{{else}}{{.Email}}{{end}}</b><span>{{if .DisplayName}}{{.Email}}, {{end}}added {{.CreatedAt}}{{if .TOTPEnabled}}, has an authenticator{{end}}</span></span>
       <span class="acts">
-        {{if .IsSelf}}<a class="link" href="{{$.AdminBase}}/profile">My account</a>
+        {{if .IsSelf}}<a class="link" href="{{$.AdminBase}}/account">My account</a>
         {{else}}
         {{if .TOTPEnabled}}<form method="POST" action="{{$.AdminBase}}/admins/{{.ID}}/reset-2fa"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link" data-confirm="Remove the authenticator of {{.Email}}?">Remove authenticator</button></form>{{end}}
         <form method="POST" action="{{$.AdminBase}}/admins/{{.ID}}/delete"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="link bad" data-confirm="Delete the admin {{.Email}}?">Delete</button></form>
