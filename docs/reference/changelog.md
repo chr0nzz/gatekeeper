@@ -16,6 +16,8 @@ search: false
 - QR codes have the colors of the theme.
 - The red dots on Today no longer touch the hours next to them.
 - Today refreshes itself every 15 seconds, like the Log.
+- Admin addresses match the names of their pages, such as `/rules`, `/people` and `/system`. The old ones redirect.
+- Forward-auth takes `?rule=`. `?policy=` still works. Do not use `?rule=` with v1.0.1 or older, which let everyone who is signed in through. See [Rules](/admin/rules).
 
 ## v1.0.1
 
@@ -380,7 +382,7 @@ The icon field on an OIDC client said an icon would be detected automatically if
 
 - **The field says what it does** - Paste a direct link to an image file. The three places a client icon can be set, the new client form on the Clients page, the one on the Dashboard, and the edit form, now carry the same wording. The edit form previously offered no guidance at all.
 - **Finding an icon** - [selfh.st/icons](https://selfh.st/icons/) covers most self-hosted applications. Search for the application, copy the image address, and paste it in.
-- **Documented limitation** - An icon hosted only on your internal network cannot be used. GateKeeper downloads the image when you save, and outbound requests to private and loopback addresses are refused. See [Managing clients](/admin/managing-clients).
+- **Documented limitation** - An icon hosted only on your internal network cannot be used. GateKeeper downloads the image when you save, and outbound requests to private and loopback addresses are refused. See [Managing clients](/admin/oidc-apps).
 
 ### Documentation
 
@@ -562,7 +564,7 @@ The admin panel can use passkeys when it runs on its own subdomain (e.g. `admin.
 
 ### Credential injection
 
-- **Per-policy auto-login** - Store a username and password on any access policy. When `/auth/verify` approves a request, GateKeeper returns an `Authorization: Basic` header that your reverse proxy forwards to the upstream app. The app receives a pre-authenticated request and skips its own login prompt - the same pattern as Authentik's outpost proxy. See [Access policies - Credential injection](/admin/policies#credential-injection).
+- **Per-policy auto-login** - Store a username and password on any access policy. When `/auth/verify` approves a request, GateKeeper returns an `Authorization: Basic` header that your reverse proxy forwards to the upstream app. The app receives a pre-authenticated request and skips its own login prompt - the same pattern as Authentik's outpost proxy. See [Access policies - Credential injection](/admin/rules#credential-injection).
 - **Encrypted storage** - Injected passwords are encrypted with AES-256-GCM using a key derived from `SECRET_KEY` before being written to the database.
 - **Traefik, Nginx, and Caddy support** - The integrations page documents how to configure each reverse proxy to forward the injected `Authorization` header.
 
@@ -643,7 +645,7 @@ The admin panel can use passkeys when it runs on its own subdomain (e.g. `admin.
 
 ### User self-registration
 
-- **Registration modes** - Choose between disabled, invite-only, open, and approval-required modes from Settings. In open mode anyone can create an account immediately. In approval mode accounts are held in a pending queue until an admin approves or rejects them from the Users page. A "Create account" link appears on the sign-in page when registration is open or approval-mode. Domain restrictions can limit which email domains are allowed to self-register. See [Registration](/admin/registration).
+- **Registration modes** - Choose between disabled, invite-only, open, and approval-required modes from Settings. In open mode anyone can create an account immediately. In approval mode accounts are held in a pending queue until an admin approves or rejects them from the Users page. A "Create account" link appears on the sign-in page when registration is open or approval-mode. Domain restrictions can limit which email domains are allowed to self-register. See [Registration](/admin/sign-up).
 
 ### Invite links
 
@@ -652,9 +654,9 @@ The admin panel can use passkeys when it runs on its own subdomain (e.g. `admin.
 ### OIDC improvements
 
 - **RP-initiated logout** - Signing out of an OIDC client (e.g., Grafana) now also clears the GateKeeper session cookie. The `post_logout_redirect_uri` parameter is honoured so users land back on the correct page.
-- **Token introspection** - The `/oauth/introspect` endpoint (RFC 7662) is supported. APIs and services can verify bearer tokens server-side by calling the endpoint with their client credentials. See [Managing clients](/admin/managing-clients).
+- **Token introspection** - The `/oauth/introspect` endpoint (RFC 7662) is supported. APIs and services can verify bearer tokens server-side by calling the endpoint with their client credentials. See [Managing clients](/admin/oidc-apps).
 - **Client credentials flow** - Enable machine-to-machine auth per client by setting a list of allowed scopes on the client.
-- **Custom claims** - Inject extra fields into tokens on a per-client basis. Map user ID, email, display name, group membership, or a literal string to any claim key. Manage from the claims icon on the OIDC Clients page. See [Custom claims](/admin/custom-claims). Services call `POST /oauth/token` with `grant_type=client_credentials` and receive an access token with `sub` set to the client ID. See [Managing clients](/admin/managing-clients).
+- **Custom claims** - Inject extra fields into tokens on a per-client basis. Map user ID, email, display name, group membership, or a literal string to any claim key. Manage from the claims icon on the OIDC Clients page. See [Custom claims](/admin/custom-claims). Services call `POST /oauth/token` with `grant_type=client_credentials` and receive an access token with `sub` set to the client ID. See [Managing clients](/admin/oidc-apps).
 
 ### Dashboard
 

@@ -102,7 +102,7 @@ Immich's **Role Claim** expects a single value of `user` or `admin`, and **Stora
 
 By default anyone with a GateKeeper account can sign in to Immich, and Auto Register creates an Immich account for them on first use.
 
-To limit it, make a [rule](/admin/policies) such as `photos`, add people to it, and choose it on the Immich app. Everyone else sees a page that says they have no key.
+To limit it, make a [rule](/admin/rules) such as `photos`, add people to it, and choose it on the Immich app. Everyone else sees a page that says they have no key.
 
 ## Troubleshooting
 

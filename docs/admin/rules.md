@@ -8,7 +8,7 @@ description: A rule is a list of people. Link it to apps, and only they have a k
 
 Open **Add**, then **Rule**. Use a short name with lowercase letters, digits and dashes. It is part of the address in your proxy, so it cannot be changed later.
 
-Open the rule at `/policies` to add people.
+Open the rule at `/rules` to add people.
 
 ## Link it to an app
 
@@ -25,12 +25,16 @@ http:
   middlewares:
     gk-family:
       forwardAuth:
-        address: "http://gatekeeper:8282/auth/verify?policy=family"
+        address: "http://gatekeeper:8282/auth/verify?rule=family"
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
           - X-Auth-Groups
 ```
+
+::: warning Needs v1.0.2
+v1.0.1 and older do not know `?rule=` and let everyone who is signed in through. Use `?policy=` there. It still works in newer versions too. Do not use both.
+:::
 
 For other proxies see [Caddy](/integrations/caddy) and [Nginx](/integrations/nginx).
 
@@ -44,7 +48,7 @@ An app with its own sign-in page cannot be signed in this way. Look for a settin
 
 1. Open the rule and choose **Set up** next to **Sign in to the app for them**.
 2. Enter the app's username and password. The password is stored encrypted.
-3. Link the app to the rule, or add `?policy=` with its name to the address in your proxy.
+3. Link the app to the rule, or add `?rule=` with its name to the address in your proxy.
 4. Let your proxy pass on the `Authorization` header.
 
 ```yaml
@@ -52,7 +56,7 @@ http:
   middlewares:
     sonarr-auth:
       forwardAuth:
-        address: "http://gatekeeper:8282/auth/verify?policy=sonarr"
+        address: "http://gatekeeper:8282/auth/verify?rule=sonarr"
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
@@ -71,7 +75,7 @@ Caddy:
 
 ```text
 forward_auth gatekeeper:8282 {
-    uri /auth/verify?policy=sonarr
+    uri /auth/verify?rule=sonarr
     copy_headers X-Auth-User X-Auth-Email X-Auth-Groups Authorization
 }
 ```

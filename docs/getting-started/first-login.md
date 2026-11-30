@@ -11,7 +11,7 @@ Open your admin address, the value of `ADMIN_URL`. GateKeeper asks for an email 
 <img class="screenshot dark-only" src="/screenshots/setup-dark.png" alt="Setup">
 <img class="screenshot light-only" src="/screenshots/setup-light.png" alt="Setup">
 
-Paths on this site such as `/settings` are on the admin address.
+Paths on this site such as `/system` are on the admin address.
 
 ## 2. Add email
 
@@ -30,7 +30,7 @@ Open **Add**, then **Person**, or make an [invite](/admin/invites) and send the 
 
 ## 5. Connect an app
 
-- Apps that support OIDC (a standard way for apps to share one sign-in): see [OIDC apps](/admin/managing-clients).
+- Apps that support OIDC (a standard way for apps to share one sign-in): see [OIDC apps](/admin/oidc-apps).
 - Everything else goes behind your proxy with forward-auth: see [Traefik](/integrations/traefik-forwardauth), [Caddy](/integrations/caddy) or [Nginx](/integrations/nginx).
 
 ## 6. Try it

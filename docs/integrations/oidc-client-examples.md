@@ -6,7 +6,7 @@ description: Code for connecting your own app.
 
 These examples show how to connect applications to GateKeeper using the OIDC (OpenID Connect) protocol. All examples use the authorization code flow with PKCE.
 
-[Add the app](/admin/managing-clients) first. You need its client ID, client secret and redirect address.
+[Add the app](/admin/oidc-apps) first. You need its client ID, client secret and redirect address.
 
 ## Discovery URL
 

@@ -8,12 +8,12 @@ description: Every app, who can open it, and who opened it last.
 
 ## Where apps come from
 
-- **OIDC apps** appear when you [add them](/admin/managing-clients).
+- **OIDC apps** appear when you [add them](/admin/oidc-apps).
 - **Forward-auth apps** appear the first time someone opens them, if their domain is covered by your cookie domain or by **System**, **Allowed redirects**.
 
 ## Keys
 
-Link an app to a [rule](/admin/policies), and only people in that rule have a key. An app without a rule is open to everyone who can sign in.
+Link an app to a [rule](/admin/rules), and only people in that rule have a key. An app without a rule is open to everyone who can sign in.
 
 Click a slot on the People page, on a person, or under **Who has a key** on the app, to give a key or take it back.
 
@@ -22,10 +22,10 @@ Click a slot on the People page, on a person, or under **Who has a key** on the 
 
 ## Forward-auth and rules
 
-GateKeeper finds the app from the `X-Forwarded-Host` header your proxy sends. If the address in your proxy also has `?policy=`, the person must be in both rules.
+GateKeeper finds the app from the `X-Forwarded-Host` header your proxy sends. If the address in your proxy also has `?rule=`, the person must be in both rules.
 
 ::: warning
-The proxy must set `X-Forwarded-Host` itself and call GateKeeper directly, not through the GateKeeper domain. Keep `?policy=` on apps that matter most.
+The proxy must set `X-Forwarded-Host` itself and call GateKeeper directly, not through the GateKeeper domain. Keep `?rule=` on apps that matter most.
 :::
 
 Removing a forward-auth app from the list also removes its link to the rule. It comes back without a rule the next time someone opens it.

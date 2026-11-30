@@ -18,7 +18,7 @@ To change your password, you need:
 
 - Every other device is signed out, trusted devices are forgotten, and app tokens end.
 - GateKeeper sends a notification email to your address confirming the change.
-- It is written to the [log](/admin/audit-log).
+- It is written to the [log](/admin/log).
 
 ## Forced password change
 

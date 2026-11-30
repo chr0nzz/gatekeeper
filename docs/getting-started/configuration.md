@@ -50,7 +50,7 @@ These are starting values. What you save in the admin panel wins.
 
 ## In the admin panel
 
-Everything else is under [System](/admin/settings). Changes work straight away.
+Everything else is under [System](/admin/system). Changes work straight away.
 
 ## Minimal compose file
 

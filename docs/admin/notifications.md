@@ -14,7 +14,7 @@ Open **System**, then **Notifications**, then **Add one**. Choose where to send 
 | ntfy.sh | A topic |
 | Your own ntfy | The server address and a topic. Username and password if it needs them. |
 | JSON to any address | An address that accepts a POST with JSON |
-| Email | An address. Set up [email](/admin/settings) first. |
+| Email | An address. Set up [email](/admin/system) first. |
 
 Use **Test** to send a message now, **Change** to edit, and **Turn off** to pause it.
 
@@ -31,7 +31,7 @@ Use **Test** to send a message now, **Change** to edit, and **Turn off** to paus
 }
 ```
 
-The event names are in the [log](/admin/audit-log).
+The event names are in the [log](/admin/log).
 
 ## On your own network
 

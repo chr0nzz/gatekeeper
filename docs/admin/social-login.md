@@ -20,7 +20,7 @@ Open **System**, then **Social login**.
 
 - **The account is connected**: they are signed in.
 - **The email belongs to someone here**: they must sign in to that account first, within 10 minutes. Then it is connected.
-- **Nobody has that email**: your [sign-up](/admin/registration) choice decides.
+- **Nobody has that email**: your [sign-up](/admin/sign-up) choice decides.
 
 | Sign-up | Result |
 |---|---|

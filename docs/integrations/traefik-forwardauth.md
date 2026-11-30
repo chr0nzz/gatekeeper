@@ -84,7 +84,7 @@ http:
   middlewares:
     sonarr-auth:
       forwardAuth:
-        address: "http://gatekeeper:8282/auth/verify?policy=sonarr"
+        address: "http://gatekeeper:8282/auth/verify?rule=sonarr"
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
@@ -92,7 +92,9 @@ http:
           - Authorization
 ```
 
-See [Rules](/admin/policies#sign-in-to-the-app-for-them).
+`?rule=` needs v1.0.2 or newer. Older versions use `?policy=` and let everyone who is signed in through if they get `?rule=`.
+
+See [Rules](/admin/rules#sign-in-to-the-app-for-them).
 
 ## Read the headers in your own app
 

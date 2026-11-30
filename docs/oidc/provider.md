@@ -25,7 +25,7 @@ Apps that support OIDC discovery only need the discovery URL - everything else a
 
 ## Supported flow
 
-Authorization code with PKCE (an extra check that stops a stolen code from being used). The implicit flow is not supported. Services can sign in as themselves with [machine access](/admin/managing-clients#machine-access).
+Authorization code with PKCE (an extra check that stops a stolen code from being used). The implicit flow is not supported. Services can sign in as themselves with [machine access](/admin/oidc-apps#machine-access).
 
 ## Supported scopes
 
@@ -38,7 +38,7 @@ Authorization code with PKCE (an extra check that stops a stolen code from being
 
 ## Add an app
 
-See [OIDC apps](/admin/managing-clients).
+See [OIDC apps](/admin/oidc-apps).
 
 ## Configuring an app
 
@@ -87,7 +87,7 @@ It shows the name and icon of the app people come from.
 | Token | Lifetime |
 |---|---|
 | Access token | 15 minutes |
-| Refresh token | 30 days from the sign-in, or less if people must [sign in again](/admin/settings#sessions) sooner |
+| Refresh token | 30 days from the sign-in, or less if people must [sign in again](/admin/system#sessions) sooner |
 | ID token | 15 minutes |
 
 ## Phone and desktop apps

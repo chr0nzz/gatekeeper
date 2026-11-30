@@ -33,7 +33,7 @@ Short-lived tokens limit the window an attacker has if a token is stolen.
 | Token | Lifetime |
 |---|---|
 | Access token | 15 minutes |
-| Refresh token | 30 days from the sign-in, or less if people must [sign in again](/admin/settings#sessions) sooner |
+| Refresh token | 30 days from the sign-in, or less if people must [sign in again](/admin/system#sessions) sooner |
 | ID token | 15 minutes |
 
 Only a hash (a one-way fingerprint) of each token is stored. Each refresh token works once and needs the client secret. It ends when the person is disabled, signed out everywhere, changes their password or loses the key. Using it issues a new access and refresh token and ends the old pair, so apps must save the new refresh token.

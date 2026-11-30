@@ -106,15 +106,17 @@ Change `127.0.0.1:8282` to where GateKeeper runs. Replace `auth.example.com` wit
 
 ## Rules
 
-Link the app to a [rule](/admin/policies) in GateKeeper, or name the rule in the address:
+Link the app to a [rule](/admin/rules) in GateKeeper, or name the rule in the address:
 
 ```nginx
 location = /gk-auth {
     internal;
-    proxy_pass http://127.0.0.1:8282/auth/verify?policy=my-policy;
+    proxy_pass http://127.0.0.1:8282/auth/verify?rule=my-rule;
     ...
 }
 ```
+
+`?rule=` needs v1.0.2 or newer. Older versions use `?policy=` and let everyone who is signed in through if they get `?rule=`.
 
 ## Identity headers
 

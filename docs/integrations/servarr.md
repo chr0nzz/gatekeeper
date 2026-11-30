@@ -132,7 +132,7 @@ With `External`, the application trusts that whatever is in front of it did the 
 
 ## Why not let GateKeeper sign in for them
 
-A rule can hold a username and password and send them as an `Authorization: Basic` header. See [Rules](/admin/policies#sign-in-to-the-app-for-them).
+A rule can hold a username and password and send them as an `Authorization: Basic` header. See [Rules](/admin/rules#sign-in-to-the-app-for-them).
 
 That only works with HTTP Basic. Of these four applications only Sonarr still offers it, and it is marked obsolete there, so it will go the same way. Form based login cannot be filled in this way: it needs a form submission and the application's own session cookie, which a header cannot provide.
 

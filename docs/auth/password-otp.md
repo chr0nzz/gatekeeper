@@ -12,7 +12,7 @@ The person chooses **Password** on the sign-in page and enters their email and p
 
 GateKeeper looks up the user by email, checks the password using argon2id (a slow, memory-hard hashing algorithm that makes brute-force attacks expensive), and if it matches, moves on to step 2.
 
-If the password is wrong, the login attempt is rejected and written to the [log](/admin/audit-log). The error message deliberately does not distinguish between "email not found" and "wrong password" to avoid confirming whether an account exists.
+If the password is wrong, the login attempt is rejected and written to the [log](/admin/log). The error message deliberately does not distinguish between "email not found" and "wrong password" to avoid confirming whether an account exists.
 
 If the user has a TOTP authenticator app enrolled, they are sent to the TOTP challenge page instead of email OTP. See [TOTP](/auth/totp) for details.
 
@@ -35,4 +35,4 @@ To prevent brute-force attacks against the OTP code:
 
 After successful OTP verification, GateKeeper creates a server-side session with a 32-byte random token. The session ID is stored in an `HttpOnly`, `Secure`, `SameSite=Lax` cookie. The actual session data (user ID, timestamps) lives in the database, not in the cookie.
 
-The session ends after 8 hours without use. Someone who keeps using it signs in again after 30 days. Change both under [System](/admin/settings#sessions).
+The session ends after 8 hours without use. Someone who keeps using it signs in again after 30 days. Change both under [System](/admin/system#sessions).

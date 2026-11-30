@@ -42,7 +42,7 @@ description: Every address GateKeeper answers on.
 
 | Method | Path | What it is |
 |---|---|---|
-| `GET` | `/auth/verify` | `200` with the headers below, a redirect to the sign-in page without a session, `403` without a key. `?policy=` names a [rule](/admin/policies). |
+| `GET` | `/auth/verify` | `200` with the headers below, a redirect to the sign-in page without a session, `403` without a key. `?rule=` (`?policy=` before v1.0.2) names a [rule](/admin/rules). |
 
 | Header | Value |
 |---|---|

@@ -18,13 +18,13 @@ const states: Record<string, string> = { u: 'is-used', k: 'is-key', n: '' }
 const doors = [
   { name: 'OIDC', text: 'The app sends people here to sign in', apps: ['Immich', 'Grafana', 'Gitea'], link: '/oidc/provider' },
   { name: 'Forward-auth', text: 'Your proxy asks before it opens the app', apps: ['Radarr', 'Vault', 'Komodo'], link: '/integrations/traefik-forwardauth' },
-  { name: 'Forward-auth with sign-in', text: 'GateKeeper also signs in to the app for them', apps: ['Sonarr', 'Paperless'], link: '/admin/policies' },
+  { name: 'Forward-auth with sign-in', text: 'GateKeeper also signs in to the app for them', apps: ['Sonarr', 'Paperless'], link: '/admin/rules' },
 ]
 
 const tiles = [
   { name: 'Backups', text: 'Encrypted, to a folder or S3', link: '/admin/backups' },
-  { name: 'Log', text: 'Every sign-in, in plain words', link: '/admin/audit-log' },
-  { name: 'Notifications', text: 'Discord, Slack, Telegram, ntfy, email', link: '/admin/webhooks' },
+  { name: 'Log', text: 'Every sign-in, in plain words', link: '/admin/log' },
+  { name: 'Notifications', text: 'Discord, Slack, Telegram, ntfy, email', link: '/admin/notifications' },
   { name: 'Social login', text: 'GitHub, Google, Discord', link: '/admin/social-login' },
   { name: 'Invites', text: 'A link that works once', link: '/admin/invites' },
   { name: 'Groups', text: 'Sent to apps that use them', link: '/admin/groups' },

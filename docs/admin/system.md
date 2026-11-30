@@ -4,7 +4,7 @@ sub: in one place.
 description: Everything you can set, on one page of tiles.
 ---
 
-`/settings` shows a tile for each part. Solid is set up, dashed is still on its default, red needs you. Changes work straight away.
+`/system` shows a tile for each part. Solid is set up, dashed is still on its default, red needs you. Changes work straight away.
 
 ## Email
 
@@ -23,7 +23,7 @@ See [Social login](/admin/social-login).
 
 ## Sign-up
 
-See [Sign-up](/admin/registration).
+See [Sign-up](/admin/sign-up).
 
 ## Passwords
 
@@ -39,7 +39,7 @@ The shortest password allowed (8 to 128, normally 12), and whether it needs a ca
 
 ## Notifications
 
-See [Notifications](/admin/webhooks).
+See [Notifications](/admin/notifications).
 
 ## Admins
 

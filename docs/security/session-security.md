@@ -45,7 +45,7 @@ Sessions are revoked (deleted from the database) in these situations:
 
 ## Longest session
 
-Even someone who keeps using it signs in again after 30 days. Change it under [System](/admin/settings#sessions).
+Even someone who keeps using it signs in again after 30 days. Change it under [System](/admin/system#sessions).
 
 ## Admin sessions
 

@@ -38,18 +38,20 @@ Replace `auth.example.com` with your GateKeeper `BASE_URL` and `app.example.com`
 
 ## Rules
 
-Link the app to a [rule](/admin/policies) in GateKeeper, or name the rule in the address:
+Link the app to a [rule](/admin/rules) in GateKeeper, or name the rule in the address:
 
 ```text
 app.example.com {
     forward_auth localhost:8282 {
-        uri /auth/verify?policy=my-policy
+        uri /auth/verify?rule=my-rule
         copy_headers X-Auth-User X-Auth-Email X-Auth-Groups
     }
 
     reverse_proxy localhost:8081
 }
 ```
+
+`?rule=` needs v1.0.2 or newer. Older versions use `?policy=` and let everyone who is signed in through if they get `?rule=`.
 
 ## Identity headers
 

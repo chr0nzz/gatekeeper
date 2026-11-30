@@ -1,0 +1,7 @@
+/admin/policies /admin/rules 301
+/admin/audit-log /admin/log 301
+/admin/managing-users /admin/people 301
+/admin/managing-clients /admin/oidc-apps 301
+/admin/registration /admin/sign-up 301
+/admin/webhooks /admin/notifications 301
+/admin/settings /admin/system 301

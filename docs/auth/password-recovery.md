@@ -34,4 +34,4 @@ When a limit is hit, GateKeeper still shows the same generic confirmation messag
 
 ## In the log
 
-Every request, reset and bad link is in the [log](/admin/audit-log).
+Every request, reset and bad link is in the [log](/admin/log).

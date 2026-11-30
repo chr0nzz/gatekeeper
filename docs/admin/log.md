@@ -4,17 +4,17 @@ sub: in plain words.
 description: Every sign-in and every change.
 ---
 
-`/audit` shows what happened, newest first. Solid came in, red was refused, dashed is a change an admin made.
+`/log` shows what happened, newest first. Solid came in, red was refused, dashed is a change an admin made.
 
 - Choose what to show, how many days, or search for a name, app or address.
 - Click a person to open their page.
 - **Download as CSV** saves it as a spreadsheet, with the event names below.
 
-Entries are kept for 90 days. Change it under [System](/admin/settings#sessions).
+Entries are kept for 90 days. Change it under [System](/admin/system#sessions).
 
 ## Events
 
-The names below are in the CSV file and in [notifications](/admin/webhooks).
+The names below are in the CSV file and in [notifications](/admin/notifications).
 
 ### Signing in
 

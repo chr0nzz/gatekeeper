@@ -30,7 +30,7 @@ Open **Add**, then **App**.
 | Client ID | A short public name, such as `grafana`. Lowercase letters, digits, dashes and underscores. It cannot be changed later. |
 | Client secret | The app's password. Copy it now, it is not shown again. |
 | Where to send people after sign-in | The app's callback addresses, also called redirect URIs. One per line, exactly as the app gives them. |
-| Who may open it | A [rule](/admin/policies), or everyone |
+| Who may open it | A [rule](/admin/rules), or everyone |
 | Icon address | An image on the web. You can upload one after adding the app. |
 
 Then copy the discovery address, client ID and secret into the app.

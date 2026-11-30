@@ -4,7 +4,7 @@ sub: and their keys.
 description: Add people, see how they sign in, and give them keys to apps.
 ---
 
-`/users` shows every person and every app. A slot is one person and one app.
+`/people` shows every person and every app. A slot is one person and one app.
 
 | Slot | Meaning |
 |---|---|
@@ -22,7 +22,7 @@ Open **Add**, then **Person**.
 - **With a password**: you choose a first password. It must follow your [password rules](/security/password-policy), and they change it at the first sign-in.
 - **Email code only**: no password. They sign in with a code sent by email.
 
-You can also send an [invite](/admin/invites), or let people [sign up](/admin/registration).
+You can also send an [invite](/admin/invites), or let people [sign up](/admin/sign-up).
 
 ## A person's page
 
