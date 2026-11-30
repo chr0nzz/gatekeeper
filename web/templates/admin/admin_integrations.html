@@ -270,7 +270,7 @@ app.immich:///oauth-callback</pre>
         </div>
       </div>
       <div style="padding:14px 16px;border-bottom:1px solid var(--bd-0);background:var(--bg-2);font-size:12px;color:var(--tx-2);line-height:1.6">
-        Add <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">?policy=<i>name</i></span> to the verify URL. GateKeeper returns <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">403</span> if the person is not in that rule. Make rules under <a href="{{$.AdminBase}}/rules" style="color:var(--ac)">Rules</a>.
+        Add <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">?rule=<i>name</i></span> to the verify URL. GateKeeper returns <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">403</span> if the person is not in that rule. Rules from before v1.0.2 use <span style="font-family:var(--font-mono);font-size:11px;color:var(--tx-1)">?policy=</span>, which still works. Do not use both. Make rules under <a href="{{$.AdminBase}}/rules" style="color:var(--ac)">Rules</a>.
       </div>
 
       <div class="int-panel" data-panel="pol-traefik">
@@ -283,11 +283,11 @@ app.immich:///oauth-callback</pre>
         authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]
     gk-staff:
       forwardAuth:
-        address: "http://gatekeeper:8282/auth/verify?policy=staff"
+        address: "http://gatekeeper:8282/auth/verify?rule=staff"
         authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]
     gk-admins:
       forwardAuth:
-        address: "http://gatekeeper:8282/auth/verify?policy=admins"
+        address: "http://gatekeeper:8282/auth/verify?rule=admins"
         authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]</pre>
         </div>
       </div>
@@ -306,7 +306,7 @@ location / {
 
 location = /gk-admins {
     internal;
-    proxy_pass              {{.BaseURL}}/auth/verify?policy=admins;
+    proxy_pass              {{.BaseURL}}/auth/verify?rule=admins;
     proxy_pass_request_body off;
     proxy_set_header        Content-Length "";
     proxy_set_header        X-Forwarded-Host $host;
@@ -316,7 +316,7 @@ location = /gk-admins {
 
 location = /gk-staff {
     internal;
-    proxy_pass              {{.BaseURL}}/auth/verify?policy=staff;
+    proxy_pass              {{.BaseURL}}/auth/verify?rule=staff;
     proxy_pass_request_body off;
     proxy_set_header        Content-Length "";
     proxy_set_header        X-Forwarded-Host $host;
@@ -331,7 +331,7 @@ location = /gk-staff {
           <pre style="background:var(--bg-2);border:1px solid var(--bd-1);border-radius:6px;padding:12px;font-family:var(--font-mono);font-size:11px;color:var(--tx-1);overflow:auto;margin:0;line-height:1.6">app.example.com {
     handle /admin* {
         forward_auth {{.BaseURL}} {
-            uri /auth/verify?policy=admins
+            uri /auth/verify?rule=admins
             copy_headers X-Auth-User X-Auth-Email X-Auth-Groups
         }
         reverse_proxy localhost:3000
@@ -339,7 +339,7 @@ location = /gk-staff {
 
     handle {
         forward_auth {{.BaseURL}} {
-            uri /auth/verify?policy=staff
+            uri /auth/verify?rule=staff
             copy_headers X-Auth-User X-Auth-Email X-Auth-Groups
         }
         reverse_proxy localhost:3000

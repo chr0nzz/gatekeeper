@@ -85,7 +85,7 @@ func (h *Handlers) renderRules(w http.ResponseWriter, r *http.Request, selected,
 			data["Opens"] = "opens " + plural(len(names), "app") + "."
 		}
 		data["Members"], data["Others"] = members, others
-		data["Address"] = "http://gatekeeper:8282/auth/verify?policy=" + url.QueryEscape(current.Name)
+		data["Address"] = "http://gatekeeper:8282/auth/verify?rule=" + url.QueryEscape(current.Name)
 	}
 	h.render(w, r, "admin_policies.html", data)
 }

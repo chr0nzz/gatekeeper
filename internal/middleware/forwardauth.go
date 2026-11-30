@@ -163,6 +163,7 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 		"x_forwarded_host", r.Header.Get("X-Forwarded-Host"),
 		"x_forwarded_proto", r.Header.Get("X-Forwarded-Proto"),
 		"x_forwarded_path", pathOnly(forwardedURI),
+		"rule", r.URL.Query().Get("rule"),
 		"policy", r.URL.Query().Get("policy"),
 	)
 
@@ -192,22 +193,21 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query, err := url.ParseQuery(r.URL.RawQuery)
-	policies := query["policy"]
-	if err != nil || len(policies) > 1 || (len(policies) == 1 && policies[0] == "") {
-		f.deny(w, r, data.UserID, "", "policy parameter is not valid")
+	policyName, valid := ruleName(query)
+	if err != nil || !valid {
+		f.deny(w, r, data.UserID, "", "rule parameter is not valid")
 		return
 	}
-	policyName := query.Get("policy")
 	if policyName != "" {
 		ok, err := f.policies.IsUserInPolicy(r.Context(), policyName, data.UserID)
 		if err != nil || !ok {
-			f.deny(w, r, data.UserID, "", "policy: "+policyName)
+			f.deny(w, r, data.UserID, "", "rule: "+policyName)
 			return
 		}
 	}
 	key, linkedPolicy, allowed := f.openApp(r, data.UserID)
 	if !allowed {
-		f.deny(w, r, data.UserID, key, "linked policy: "+linkedPolicy)
+		f.deny(w, r, data.UserID, key, "linked rule: "+linkedPolicy)
 		return
 	}
 	if host, _ := forwardedHost(r.Header.Get("X-Forwarded-Host")); host != "" && host != f.ownHost() && !f.publicRequest(r) && (policyName != "" || linkedPolicy != "") {
@@ -234,6 +234,15 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Auth-Groups", strings.Join(names, ","))
 	w.WriteHeader(http.StatusOK)
+}
+
+// ruleName returns the rule a proxy asks for. The older name of the parameter still works, but only one may be given.
+func ruleName(query url.Values) (name string, valid bool) {
+	names := append(query["rule"], query["policy"]...)
+	if len(names) == 0 {
+		return "", true
+	}
+	return names[0], len(names) == 1 && names[0] != ""
 }
 
 func (f *ForwardAuth) handleCallback(w http.ResponseWriter, r *http.Request, rawURI string) {

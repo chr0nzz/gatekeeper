@@ -76,7 +76,7 @@ func TestHandoffRedemptionAndPolicyDenialAreAudited(t *testing.T) {
 
 	var host, detail string
 	conn.QueryRow(`SELECT COALESCE(actor_id,''), COALESCE(detail,'') FROM audit_log WHERE event='forwardauth.denied' AND user_id=?`, uid).Scan(&host, &detail)
-	if host != "sonarr.example.com" || detail != "policy: locked-down" {
-		t.Errorf("forwardauth.denied = %q / %q, want sonarr.example.com / policy: locked-down", host, detail)
+	if host != "sonarr.example.com" || detail != "rule: locked-down" {
+		t.Errorf("forwardauth.denied = %q / %q, want sonarr.example.com / rule: locked-down", host, detail)
 	}
 }

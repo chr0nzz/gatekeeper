@@ -241,3 +241,23 @@ func TestHandoffSessionOnlyWorksOnItsHost(t *testing.T) {
 		}
 	}
 }
+
+func TestRuleParameter(t *testing.T) {
+	h := newAppsHarness(t)
+	in := h.rule(t, "in", true)
+	h.rule(t, "out", false)
+	for query, want := range map[string]int{
+		"?rule=in": 200, "?rule=out": 403, "?rule=missing": 403, "?rule=": 403, "?rule": 403, "?policy=in": 200, "?policy=out": 403,
+		"?rule=in&rule=out": 403, "?rule=in&policy=out": 403, "?policy=in&rule=out": 403, "?rule=in&policy=in": 403,
+		"?rule=in&policy=": 403, "?policy=in&rule=": 403, "?rule=out%zz": 403, "?a;b&rule=out": 403,
+	} {
+		if rec := h.verify(t, "radarr.example.com", query); rec.Code != want {
+			t.Errorf("%q = %d, want %d", query, rec.Code, want)
+		}
+	}
+	enc, _ := auth.EncryptSecret([]byte("pw"), []byte("0123456789abcdef0123456789abcdef"))
+	h.conn.Exec(`UPDATE policies SET inject_username='guest', inject_password=? WHERE id=?`, enc, in)
+	if h.verify(t, "radarr.example.com", "?rule=in").Header().Get("Authorization") == "" {
+		t.Error("?rule= does not sign in to the app")
+	}
+}

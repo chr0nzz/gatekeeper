@@ -26,7 +26,7 @@ func TestRulesPage(t *testing.T) {
 	a.h.apps.SetPolicy(ctx, key, family.ID)
 
 	b := a.get("/rules", cookie).Body.String()
-	for _, want := range []string{"opens immich.", "sarah@example.com", "other@example.com (", "verify?policy=a&#43;family", "Nobody yet", "1 person"} {
+	for _, want := range []string{"opens immich.", "sarah@example.com", "other@example.com (", "verify?rule=a&#43;family", "Nobody yet", "1 person"} {
 		if !strings.Contains(b, want) && want != "other@example.com (" {
 			t.Errorf("rules page is missing %q", want)
 		}
