@@ -22,6 +22,8 @@ Single Docker container, SQLite database, configured entirely through the admin 
 [Changelog](https://gatekeeper.xyzlab.dev/reference/changelog) &nbsp;·&nbsp;
 [Discord](https://discord.gg/eUb9CyuqHC)
 
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.xyzlab.gatekeeper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fchr0nzz%2Fgatekeeper%22%2C%22author%22%3A%22chr0nzz%22%2C%22name%22%3A%22GateKeeper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5Emobile-v%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5Emobile-v%28.%2B%29%24%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%241%5C%22%7D%22%7D"><img src=".github/assets/get-it-on-obtainium.png" alt="Get the Android app on Obtainium" height="48"></a>
+
 </div>
 
 ## What it does
@@ -30,7 +32,7 @@ Single Docker container, SQLite database, configured entirely through the admin 
 - **Many ways to sign in** - passkeys, a password with an emailed code, an emailed code alone, authenticator apps, a QR code scanned with your phone, or GitHub, Google and Discord.
 - **Keys to apps** - see every person and every app on one page, and give or take keys with a click. People can ask for a key.
 - **Rules and groups** - rules say who may open an app. Groups are sent to apps that use them.
-- **Phone app** - for Android and iOS, with a scanner to sign in on another screen. Not in the stores yet.
+- **Phone app** - for Android and iOS, with a scanner to sign in on another screen. [Get it](https://gatekeeper.xyzlab.dev/getting-started/mobile-app#get-the-app).
 - **Today and Log** - who came in, who was refused and what changed, in plain words.
 - **Notifications** - Discord, Slack, Telegram, ntfy, email or any HTTP address.
 - **Backups** - encrypted, on a schedule, to a folder or S3 storage.
