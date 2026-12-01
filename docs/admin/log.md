@@ -27,6 +27,7 @@ The names below are in the CSV file and in [notifications](/admin/notifications)
 | `login.qr` | User authenticated by scanning a QR code |
 | `login.app` | Someone signed in to the phone app |
 | `login.app_browser` | The phone app signed in the browser on the same phone |
+| `password.change_refused` | Someone entered a wrong password while changing it |
 | `login.handoff` | An existing sign-in reached a protected site on another domain |
 | `forwardauth.denied` | A signed-in user was refused by a site's rule |
 | `otp.sent` | Email OTP dispatched |

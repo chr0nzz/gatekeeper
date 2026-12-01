@@ -756,18 +756,18 @@ func TestSocialProviderIdentityCannotBeLinkedTwice(t *testing.T) {
 
 func TestQRTokenCleanupRemovesExpiredAndUsedTokens(t *testing.T) {
 	ctx := context.Background()
-	conn := queriesTestDB(t)
+	conn := queriesQRDB(t)
 	store := NewQRTokenStore(conn)
 
-	live, _ := store.Create(ctx, "", "", "binding-live")
+	live, _ := store.Create(ctx, "", "", "binding-live", "", "")
 
-	expired, _ := store.Create(ctx, "", "", "binding-expired")
+	expired, _ := store.Create(ctx, "", "", "binding-expired", "", "")
 	if _, err := conn.Exec(`UPDATE qr_login_tokens SET expires_at=? WHERE id=?`, time.Now().Unix()-1, expired); err != nil {
 		t.Fatalf("backdate: %v", err)
 	}
 
-	consumed, _ := store.Create(ctx, "", "", "binding-used")
-	store.Approve(ctx, consumed, "user-1")
+	consumed, _ := store.Create(ctx, "", "", "binding-used", "", "")
+	store.Approve(ctx, consumed, "user-1", "session-1")
 	if tok, _ := store.Consume(ctx, consumed, "binding-used"); tok == nil {
 		t.Fatal("could not consume the token under test")
 	}
@@ -787,13 +787,13 @@ func TestQRTokenCleanupRemovesExpiredAndUsedTokens(t *testing.T) {
 
 func TestQRTokenApproveOnlyAffectsPendingTokens(t *testing.T) {
 	ctx := context.Background()
-	store := NewQRTokenStore(queriesTestDB(t))
+	store := NewQRTokenStore(queriesQRDB(t))
 
-	id, _ := store.Create(ctx, "", "", goodBinding)
-	if err := store.Approve(ctx, id, "user-1"); err != nil {
+	id, _ := store.Create(ctx, "", "", goodBinding, "", "")
+	if err := store.Approve(ctx, id, "user-1", "session-1"); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
-	if err := store.Approve(ctx, id, "attacker"); err != nil {
+	if err := store.Approve(ctx, id, "attacker", "session-1"); err != nil {
 		t.Fatalf("second approve: %v", err)
 	}
 
@@ -805,7 +805,7 @@ func TestQRTokenApproveOnlyAffectsPendingTokens(t *testing.T) {
 	if _, err := store.Consume(ctx, id, goodBinding); err != nil {
 		t.Fatalf("consume: %v", err)
 	}
-	if err := store.Approve(ctx, id, "attacker"); err != nil {
+	if err := store.Approve(ctx, id, "attacker", "session-1"); err != nil {
 		t.Fatalf("approve after consume: %v", err)
 	}
 	after, _ := store.Get(ctx, id)

@@ -268,13 +268,13 @@ func (f *ForwardAuth) handleCallback(w http.ResponseWriter, r *http.Request, raw
 		http.Redirect(w, r, f.loginURL(r), http.StatusFound)
 		return
 	}
-	userID, started, err := f.handoff.Redeem(r.Context(), token, host)
+	userID, from, err := f.handoff.Redeem(r.Context(), token, host)
 	if err != nil {
 		http.Redirect(w, r, f.loginURL(r), http.StatusFound)
 		return
 	}
 
-	if _, err := f.sessions.CreateForHost(w, r, auth.SessionData{UserID: userID}, sessionHost(r), started); err != nil {
+	if _, err := f.sessions.CreateForHost(w, r, auth.SessionData{UserID: userID}, sessionHost(r), from); err != nil {
 		http.Redirect(w, r, f.loginURL(r), http.StatusFound)
 		return
 	}

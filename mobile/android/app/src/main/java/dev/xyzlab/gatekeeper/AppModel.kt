@@ -1,7 +1,10 @@
 package dev.xyzlab.gatekeeper
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -21,20 +24,28 @@ import dev.xyzlab.gatekeeper.data.Store
 import dev.xyzlab.gatekeeper.data.TotpSetup
 import dev.xyzlab.gatekeeper.data.challengeOf
 import dev.xyzlab.gatekeeper.data.hostOf
+import dev.xyzlab.gatekeeper.data.isLocal
+import dev.xyzlab.gatekeeper.data.isOtpLink
 import dev.xyzlab.gatekeeper.data.normaliseAddress
 import dev.xyzlab.gatekeeper.data.randomText
 import dev.xyzlab.gatekeeper.data.readCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.InetAddress
 
 sealed interface Gate {
     data object Welcome : Gate
     data class TooOld(val host: String) : Gate
-    data class Pairing(val host: String, val number: String) : Gate
+    data class ConfirmServer(val host: String, val code: Scanned.Pair) : Gate
+    data class ConfirmAccount(val host: String, val email: String, val base: String, val secret: String) : Gate
+    data class Pairing(val host: String, val number: String, val base: String, val secret: String) : Gate
     data object Loading : Gate
     data class NoAnswer(val host: String) : Gate
     data class Ended(val host: String) : Gate
@@ -53,7 +64,7 @@ sealed interface Page {
     data object TotpRemove : Page
     data object About : Page
     data class ShowCodes(val codes: List<String>) : Page
-    data class Approve(val token: String) : Page
+    data class Approve(val token: String, val device: String, val ip: String) : Page
     data object Approved : Page
     data class WrongCode(val host: String) : Page
 }
@@ -67,6 +78,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     private var api: GateApi? = null
     private var pairing: Job? = null
     private var refreshing: Job? = null
+    private var running: Job? = null
+    private var turn = 0
     private var hiddenAt = 0L
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -98,6 +111,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         private set
     var locked by mutableStateOf(store.lock && store.token != null)
         private set
+    var localNetwork by mutableStateOf<CompletableDeferred<Unit>?>(null)
+        private set
     var avatarVersion by mutableStateOf(0)
         private set
 
@@ -121,7 +136,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun unlock() { locked = false }
 
     fun shown() {
-        if (lock && signedIn && !demo && hiddenAt != 0L && SystemClock.elapsedRealtime() - hiddenAt > 60_000) locked = true
+        if (lock && signedIn && !demo && hiddenAt != 0L && SystemClock.elapsedRealtime() - hiddenAt > 60_000) {
+            locked = true
+            openUrl = null
+        }
         hiddenAt = 0L
         if (signedIn) refresh()
     }
@@ -132,14 +150,16 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         if (busy) return
         busy = true
         error = ""
-        viewModelScope.launch {
+        val from = api
+        val mine = ++turn
+        running = viewModelScope.launch {
             try {
                 work()
-                after()
+                if (api === from) after()
             } catch (e: ApiException) {
-                failed(e)
+                if (api === from) failed(e)
             } finally {
-                busy = false
+                if (turn == mine) busy = false
             }
         }
     }
@@ -160,6 +180,12 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     private fun forget() {
         refreshing?.cancel()
+        running?.cancel()
+        turn++
+        busy = false
+        openUrl = null
+        pairing?.cancel()
+        store.pending = null
         store.token = null
         api = null
         panel = PanelState()
@@ -178,8 +204,22 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun useAnotherAddress() {
         pairing?.cancel()
+        store.pending = null
+        if (signedIn) return
+        when (val g = gate) {
+            is Gate.ConfirmAccount -> refuse(g.base, g.secret)
+            is Gate.Pairing -> refuse(g.base, g.secret)
+            else -> {}
+        }
+        running?.cancel()
+        turn++
+        busy = false
         error = ""
         gate = Gate.Welcome
+    }
+
+    private fun refuse(base: String, secret: String) {
+        background.launch { runCatching { HttpApi(base).refusePairing(secret) } }
     }
 
     fun signIn(again: Boolean = false) {
@@ -190,7 +230,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
         run {
             val info = lookUp(base) ?: return@run
-            val pending = PendingSignIn(info, randomText(), randomText(16))
+            val pending = PendingSignIn(info, randomText(), randomText(16), System.currentTimeMillis())
             store.pending = pending
             signInUrl = "$info/app/authorize".toUri().buildUpon()
                 .appendQueryParameter("challenge", challengeOf(pending.verifier))
@@ -198,7 +238,30 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Android 17 hides devices on the local network until the person allows it. */
+    private suspend fun askLocalNetwork(base: String) {
+        if (Build.VERSION.SDK_INT < 37) return
+        if (getApplication<Application>().checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED) return
+        val local = withContext(Dispatchers.IO) {
+            runCatching { InetAddress.getAllByName(base.toUri().host).any(::isLocal) }.getOrDefault(false)
+        }
+        if (local) CompletableDeferred<Unit>().let { localNetwork = it; it.await() }
+    }
+
+    private var localNetworkAsked: CompletableDeferred<Unit>? = null
+
+    fun askLocalNetworkOnce(): Boolean {
+        val now = localNetwork ?: return false
+        return (localNetworkAsked !== now).also { localNetworkAsked = now }
+    }
+
+    fun localNetworkAnswered() {
+        localNetwork?.complete(Unit)
+        localNetwork = null
+    }
+
     private suspend fun lookUp(base: String): String? {
+        askLocalNetwork(base)
         try {
             val info = HttpApi(base).info()
             return normaliseAddress(info.url) ?: base
@@ -217,15 +280,20 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun returned(uri: Uri) {
         val pending = store.pending ?: return
-        if (uri.scheme != SCHEME || uri.getQueryParameter("state") != pending.state) return
+        if (busy) return
+        if (signedIn || System.currentTimeMillis() - pending.at !in 0..SIGN_IN_TIME) {
+            store.pending = null
+            return
+        }
+        if (uri.isOpaque || uri.scheme != SCHEME || uri.host != "signed-in" || uri.getQueryParameter("state") != pending.state) return
         store.pending = null
         val code = uri.getQueryParameter("code") ?: return
         run { start(pending.base, HttpApi(pending.base).redeem(code, pending.verifier)) }
     }
 
     private fun start(base: String, token: String) {
-        store.base = base
-        store.token = token
+        pairing?.cancel()
+        store.signIn(base, token)
         address = hostOf(base)
         api = HttpApi(base, token)
         reset()
@@ -234,6 +302,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun tryDemo() {
+        if (busy) return
+        pairing?.cancel()
+        store.pending = null
         error = ""
         api = DemoApi()
         reset()
@@ -246,7 +317,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val wasDemo = demo
         forget()
         gate = Gate.Welcome
-        if (old != null && !wasDemo) background.launch { runCatching { old.logout() } }
+        if (old != null && !wasDemo) viewModelScope.launch {
+            val told = withContext(NonCancellable + Dispatchers.IO) { runCatching { old.logout() } }
+            if (told.exceptionOrNull() is ApiException.NoAnswer && gate == Gate.Welcome) error = "Signed out here, but your server did not answer. Sign this phone out under Devices on the web."
+        }
     }
 
     fun refresh() {
@@ -278,7 +352,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun retry() {
         gate = Gate.Loading
-        refresh()
+        viewModelScope.launch {
+            askLocalNetwork(base)
+            refresh()
+        }
     }
 
     private fun change(after: () -> Unit = {}, work: suspend (GateApi) -> Unit) {
@@ -314,7 +391,11 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     private fun beginTotp() {
         totpSetup = null
         val api = api ?: return
-        run { totpSetup = api.beginTotp() }
+        run {
+            val setup = api.beginTotp()
+            if (!isOtpLink(setup.uri)) throw ApiException.Refused("Something went wrong. Try again.")
+            if (this.api === api) totpSetup = setup
+        }
     }
 
     fun saveName(name: String) = change({ done("Name saved.") }) { it.setName(name) }
@@ -332,6 +413,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val api = api ?: return
         run {
             val codes = work(api)
+            if (this.api !== api) return@run
             back()
             pages.add(Page.ShowCodes(codes))
             runCatching { load(api) }
@@ -350,7 +432,10 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         notice = ""
         run {
             val url = api.openLink(kind, id)
-            if (url == null) notice = "In the demo nothing opens outside the app." else openUrl = Opening(url.toUri(), browser && kind == "app")
+            if (this.api !== api) return@run
+            if (url == null) notice = "In the demo nothing opens outside the app."
+            else if (normaliseAddress(url) != base) throw ApiException.Refused("Something went wrong. Try again.")
+            else if (!locked) openUrl = Opening(url.toUri(), browser && kind == "app")
         }
     }
 
@@ -360,7 +445,12 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     fun scanned(text: String) {
         if (!scanning || busy) return
         when (val code = readCode(text)) {
-            is Scanned.Pair -> if (signedIn) scanError = "You are already signed in here." else pair(code)
+            is Scanned.Pair -> if (signedIn) scanError = "You are already signed in here." else {
+                scanning = false
+                error = ""
+                store.pending = null
+                gate = Gate.ConfirmServer(hostOf(code.base), code)
+            }
             is Scanned.Approve -> when {
                 !signedIn -> scanError = "Sign in to the app first, then scan this code."
                 !demo && code.base != base -> {
@@ -379,9 +469,8 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val api = api ?: return
         scanning = false
         run {
-            api.checkQr(token)
-            error = ""
-            pages.add(Page.Approve(token))
+            val asker = api.checkQr(token)
+            if (this.api === api) pages.add(Page.Approve(token, asker.device, asker.ip))
         }
     }
 
@@ -394,29 +483,36 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         val api = api ?: return
         run {
             api.approveQr(token)
+            if (this.api !== api) return@run
             back()
             pages.add(Page.Approved)
             runCatching { load(api) }
         }
     }
 
-    private fun pair(code: Scanned.Pair) {
-        scanning = false
+    fun pair(code: Scanned.Pair) {
         run {
             val base = lookUp(code.base) ?: return@run
+            if (gate !is Gate.ConfirmServer) return@run
             val api = HttpApi(base)
             val claim = api.claim(code.token)
-            gate = Gate.Pairing(hostOf(base), claim.number)
+            if (gate !is Gate.ConfirmServer) return@run refuse(base, claim.secret)
+            gate = Gate.Pairing(hostOf(base), claim.number, base, claim.secret)
             pairing = viewModelScope.launch { waitForAnswer(base, api, claim.secret) }
         }
     }
+
+    fun confirmAccount(account: Gate.ConfirmAccount) = run { start(account.base, HttpApi(account.base).confirmPairing(account.secret)) }
 
     private suspend fun waitForAnswer(base: String, api: HttpApi, secret: String) {
         while (true) {
             delay(2000)
             try {
                 val answer = api.pollPairing(secret)
-                if (answer.status == "approved") return start(base, answer.token)
+                if (answer.status == "approved") {
+                    gate = Gate.ConfirmAccount(hostOf(base), answer.email, base, secret)
+                    return
+                }
                 if (answer.status == "refused") {
                     gate = Gate.Welcome
                     error = "The other screen said no, or it took too long."
@@ -433,6 +529,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        const val SIGN_IN_TIME = 600_000L
         const val SCHEME = "dev.xyzlab.gatekeeper"
     }
 }

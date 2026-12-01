@@ -18,6 +18,10 @@ type QRToken struct {
 	RedirectURI string
 	Binding     string
 	ExpiresAt   int64
+	SessionID   string
+	Device      string
+	IP          string
+	Started     int64
 }
 
 // QRTokenStore manages QR login tokens.
@@ -31,13 +35,13 @@ func NewQRTokenStore(db *sql.DB) *QRTokenStore {
 }
 
 // Create inserts a pending QR token bound to the browser that requested it.
-func (q *QRTokenStore) Create(ctx context.Context, oidcRequest, redirectURI, binding string) (string, error) {
+func (q *QRTokenStore) Create(ctx context.Context, oidcRequest, redirectURI, binding, device, ip string) (string, error) {
 	id := uuid.New().String()
 	now := time.Now()
 	_, err := q.db.ExecContext(ctx,
-		`INSERT INTO qr_login_tokens (id, status, oidc_request, redirect_uri, binding, created_at, expires_at)
-		 VALUES (?, 'pending', ?, ?, ?, ?, ?)`,
-		id, oidcRequest, redirectURI, binding, now.Unix(), now.Add(5*time.Minute).Unix(),
+		`INSERT INTO qr_login_tokens (id, status, oidc_request, redirect_uri, binding, device, ip, created_at, expires_at)
+		 VALUES (?, 'pending', ?, ?, ?, ?, ?, ?, ?)`,
+		id, oidcRequest, redirectURI, binding, device, ip, now.Unix(), now.Add(5*time.Minute).Unix(),
 	)
 	return id, err
 }
@@ -51,34 +55,34 @@ func (q *QRTokenStore) Consume(ctx context.Context, id, binding string) (*QRToke
 	if tok.Status != "approved" || tok.Binding == "" || tok.Binding != binding {
 		return nil, nil
 	}
-	res, err := q.db.ExecContext(ctx,
-		`UPDATE qr_login_tokens SET status='used' WHERE id=? AND status='approved' AND binding=?`, id, binding,
-	)
-	if err != nil {
-		return nil, err
-	}
-	if n, err := res.RowsAffected(); err != nil || n != 1 {
+	err = q.db.QueryRowContext(ctx,
+		`UPDATE qr_login_tokens SET status='used' WHERE id=? AND status='approved' AND binding=?
+		   AND EXISTS (SELECT 1 FROM sessions s WHERE s.id=qr_login_tokens.session_id AND s.user_id=qr_login_tokens.user_id AND s.expires_at>?)
+		 RETURNING user_id, session_id, (SELECT created_at FROM sessions s WHERE s.id=qr_login_tokens.session_id)`,
+		id, binding, time.Now().Unix(),
+	).Scan(&tok.UserID, &tok.SessionID, &tok.Started)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
-	return tok, nil
+	return tok, err
 }
 
 // Get retrieves a QR token by ID.
 func (q *QRTokenStore) Get(ctx context.Context, id string) (*QRToken, error) {
 	var t QRToken
 	err := q.db.QueryRowContext(ctx,
-		`SELECT id, user_id, status, oidc_request, redirect_uri, binding, expires_at FROM qr_login_tokens WHERE id=?`, id,
-	).Scan(&t.ID, &t.UserID, &t.Status, &t.OIDCRequest, &t.RedirectURI, &t.Binding, &t.ExpiresAt)
+		`SELECT id, user_id, status, oidc_request, redirect_uri, binding, device, ip, expires_at FROM qr_login_tokens WHERE id=?`, id,
+	).Scan(&t.ID, &t.UserID, &t.Status, &t.OIDCRequest, &t.RedirectURI, &t.Binding, &t.Device, &t.IP, &t.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return &t, err
 }
 
-// Approve marks a token as approved by the given user.
-func (q *QRTokenStore) Approve(ctx context.Context, id, userID string) error {
+// Approve marks a token as approved by the user of a session.
+func (q *QRTokenStore) Approve(ctx context.Context, id, userID, sessionID string) error {
 	_, err := q.db.ExecContext(ctx,
-		`UPDATE qr_login_tokens SET status='approved', user_id=? WHERE id=? AND status='pending'`, userID, id,
+		`UPDATE qr_login_tokens SET status='approved', user_id=?, session_id=? WHERE id=? AND status='pending'`, userID, sessionID, id,
 	)
 	return err
 }

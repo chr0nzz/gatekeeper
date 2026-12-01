@@ -6,7 +6,7 @@
   <main>
     {{template "gate-logo" .}}
     <h1>Sign in<br><span>on that screen?</span></h1>
-    <p>The screen with the QR code will be signed in as <b>{{.Name}}</b>. Say yes only if you are looking at it now.</p>
+    <p>The screen with the QR code will be signed in as <b>{{.Name}}</b>. It is <b>{{.Device}}</b> at {{.IP}}. Say yes only if you are looking at it now.</p>
     <form method="POST" action="/login/qr/approve">
       <input type="hidden" name="token" value="{{.Token}}">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">

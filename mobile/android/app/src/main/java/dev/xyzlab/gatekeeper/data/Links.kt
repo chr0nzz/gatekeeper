@@ -1,5 +1,6 @@
 package dev.xyzlab.gatekeeper.data
 
+import java.net.InetAddress
 import java.net.URI
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -8,6 +9,7 @@ import java.util.Base64
 private fun origin(uri: URI): String? {
     val host = uri.host?.lowercase() ?: return null
     if (uri.scheme?.lowercase() != "https" || uri.userInfo != null) return null
+    if (uri.port == 0 || uri.port > 65535) return null
     return "https://$host" + if (uri.port == -1 || uri.port == 443) "" else ":${uri.port}"
 }
 
@@ -16,6 +18,18 @@ fun normaliseAddress(input: String): String? {
     if (text.isEmpty() || text.any { it.isWhitespace() }) return null
     val full = if ("://" in text) text else "https://$text"
     return runCatching { origin(URI(full)) }.getOrNull()
+}
+
+fun isOtpLink(link: String): Boolean = link.startsWith("otpauth://totp/") && link.length <= 600
+
+private val tokenShape = Regex("[A-Za-z0-9_-]{16,256}")
+
+fun isToken(text: String): Boolean = tokenShape.matches(text)
+
+fun isLocal(address: InetAddress): Boolean {
+    val b = address.address.map { it.toInt() and 0xff }
+    return address.isSiteLocalAddress || address.isLinkLocalAddress ||
+        b.size == 4 && b[0] == 100 && b[1] in 64..127 || b.size == 16 && b[0] and 0xfe == 0xfc
 }
 
 fun hostOf(base: String): String = base.removePrefix("https://")

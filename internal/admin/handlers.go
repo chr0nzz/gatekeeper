@@ -1061,9 +1061,9 @@ func (h *Handlers) PostSetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventAdminPasswordSet, id, adminID, r.RemoteAddr, "")
-	h.sessions.RevokeAll(r.Context(), id)
-	h.trustedDevices.RevokeAll(r.Context(), id)
-	h.revokeOIDCTokens(r.Context(), id)
+	if !h.revokeAccess(w, r, id) {
+		return
+	}
 	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=password", http.StatusFound)
 }
 
@@ -1099,10 +1099,15 @@ func (h *Handlers) PostDisableUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	h.users.SetDisabled(r.Context(), id, true)
-	h.sessions.RevokeAll(r.Context(), id)
-	h.trustedDevices.RevokeAll(r.Context(), id)
-	h.revokeOIDCTokens(r.Context(), id)
+	ctx, cancel := auth.Finish(r.Context())
+	defer cancel()
+	if err := h.users.SetDisabled(ctx, id, true); err != nil {
+		http.Error(w, "The account could not be disabled. Try again.", http.StatusInternalServerError)
+		return
+	}
+	if !h.revokeAccess(w, r, id) {
+		return
+	}
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventUserDisabled, id, adminID, r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusFound)
@@ -1136,9 +1141,12 @@ func (h *Handlers) PostDeleteUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	adminID := h.adminIDFromRequest(r)
-	h.sessions.RevokeAll(r.Context(), id)
-	h.trustedDevices.RevokeAll(r.Context(), id)
-	h.users.Delete(r.Context(), id)
+	ctx, cancel := auth.Finish(r.Context())
+	defer cancel()
+	if err := h.users.Delete(ctx, id); err != nil {
+		http.Error(w, "The account could not be deleted. Try again.", http.StatusInternalServerError)
+		return
+	}
 	h.auditLog.Log(r.Context(), audit.EventUserDeleted, id, adminID, r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/people?ok=deleted", http.StatusFound)
 }
@@ -1173,19 +1181,28 @@ func (h *Handlers) PostRevokeSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	h.sessions.RevokeAll(r.Context(), id)
-	h.trustedDevices.RevokeAll(r.Context(), id)
-	h.revokeOIDCTokens(r.Context(), id)
+	if !h.revokeAccess(w, r, id) {
+		return
+	}
 	adminID := h.adminIDFromRequest(r)
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, id, adminID, r.RemoteAddr, "admin-all")
 	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusFound)
 }
 
-// revokeOIDCTokens deletes every OIDC access and refresh token issued to a user.
-func (h *Handlers) revokeOIDCTokens(ctx context.Context, userID string) {
-	if err := h.oidcStorage.RevokeUserTokens(ctx, userID); err != nil {
-		slog.Error("revoke oidc tokens failed", "user_id", userID, "err", err)
+// revokeAccess ends every session, remembered device and app token of a person, and answers if that fails.
+func (h *Handlers) revokeAccess(w http.ResponseWriter, r *http.Request, userID string) bool {
+	ctx, cancel := auth.Finish(r.Context())
+	defer cancel()
+	err := errors.Join(
+		h.sessions.RevokeAll(ctx, userID),
+		h.trustedDevices.RevokeAll(ctx, userID),
+		h.oidcStorage.RevokeUserTokens(ctx, userID),
+	)
+	if err != nil {
+		slog.Error("revoke access failed", "user_id", userID, "err", err)
+		http.Error(w, "The devices could not all be signed out. Try again.", http.StatusInternalServerError)
 	}
+	return err == nil
 }
 
 func (h *Handlers) enforcePolicies(ctx context.Context) {

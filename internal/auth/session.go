@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -28,6 +29,14 @@ type SessionData struct {
 	LoginMethod   string
 	Host          string `json:",omitempty"`
 }
+
+// Parent is the session another one comes from. The new session keeps its age and cannot start once it has ended.
+type Parent struct {
+	ID      string
+	Started time.Time
+}
+
+var ErrParentEnded = errors.New("the session it comes from has ended")
 
 // SessionStore manages server-side sessions backed by SQLite.
 type SessionStore struct {
@@ -77,27 +86,27 @@ func (s *SessionStore) maxAge() time.Duration {
 
 // Create starts a session and sets its cookie across the configured cookie domain.
 func (s *SessionStore) Create(w http.ResponseWriter, r *http.Request, data SessionData) (string, error) {
-	return s.create(w, r, data, s.cookieDomain, time.Now())
+	return s.create(w, r, data, s.cookieDomain, Parent{Started: time.Now()})
 }
 
 // CreateForHost starts a session that only works on one host and counts its age from when the user signed in.
-func (s *SessionStore) CreateForHost(w http.ResponseWriter, r *http.Request, data SessionData, host string, started time.Time) (string, error) {
+func (s *SessionStore) CreateForHost(w http.ResponseWriter, r *http.Request, data SessionData, host string, from Parent) (string, error) {
 	data.Host = host
-	return s.create(w, r, data, "", started)
+	return s.create(w, r, data, "", from)
 }
 
-// CreateStarted is Create for a sign-in that happened earlier.
-func (s *SessionStore) CreateStarted(w http.ResponseWriter, r *http.Request, data SessionData, started time.Time) (string, error) {
-	return s.create(w, r, data, s.cookieDomain, started)
+// CreateFrom is Create for a sign-in that comes from another session.
+func (s *SessionStore) CreateFrom(w http.ResponseWriter, r *http.Request, data SessionData, from Parent) (string, error) {
+	return s.create(w, r, data, s.cookieDomain, from)
 }
 
 // CreateApp starts a session for the mobile app and returns its token, which no cookie can carry.
-func (s *SessionStore) CreateApp(r *http.Request, userID string, started time.Time) (string, error) {
-	token, _, err := s.insert(r, SessionData{UserID: userID}, kindApp, started)
+func (s *SessionStore) CreateApp(r *http.Request, userID string, from Parent) (string, error) {
+	token, _, err := s.insert(r, SessionData{UserID: userID}, kindApp, from)
 	return token, err
 }
 
-func (s *SessionStore) insert(r *http.Request, data SessionData, kind string, started time.Time) (token, id string, err error) {
+func (s *SessionStore) insert(r *http.Request, data SessionData, kind string, from Parent) (token, id string, err error) {
 	token, err = randomToken(32)
 	if err != nil {
 		return "", "", err
@@ -111,18 +120,23 @@ func (s *SessionStore) insert(r *http.Request, data SessionData, kind string, st
 	expires := now.Add(s.ttl(kind))
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ua := r.UserAgent()
-	_, err = s.db.ExecContext(r.Context(),
-		`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen, ip, user_agent, kind) VALUES (?,?,?,?,?,?,?,?,?)`,
-		id, data.UserID, string(raw), started.Unix(), expires.Unix(), now.Unix(), ip, ua, kind,
+	res, err := s.db.ExecContext(r.Context(),
+		`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen, ip, user_agent, kind) SELECT ?,?,?,?,?,?,?,?,?
+		 WHERE ?='' OR EXISTS (SELECT 1 FROM sessions WHERE id=? AND user_id=? AND expires_at>?)`,
+		id, data.UserID, string(raw), from.Started.Unix(), expires.Unix(), now.Unix(), ip, ua, kind,
+		from.ID, from.ID, data.UserID, now.Unix(),
 	)
 	if err != nil {
 		return "", "", fmt.Errorf("create session: %w", err)
 	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return "", "", ErrParentEnded
+	}
 	return token, id, nil
 }
 
-func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data SessionData, domain string, started time.Time) (string, error) {
-	token, id, err := s.insert(r, data, "", started)
+func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data SessionData, domain string, from Parent) (string, error) {
+	token, id, err := s.insert(r, data, "", from)
 	if err != nil {
 		return "", err
 	}
@@ -217,7 +231,9 @@ func (s *SessionStore) Update(ctx context.Context, id string, data SessionData) 
 
 // Destroy deletes a session and clears the cookie.
 func (s *SessionStore) Destroy(w http.ResponseWriter, r *http.Request, id string) {
-	s.db.ExecContext(r.Context(), `DELETE FROM sessions WHERE id=?`, id)
+	ctx, cancel := Finish(r.Context())
+	defer cancel()
+	s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id=?`, id)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    "",
@@ -305,28 +321,41 @@ func (s *SessionStore) ListUserSessions(ctx context.Context, userID, currentID s
 	return out, nil
 }
 
+// Finish returns a context for work that must be done even when the visitor goes away.
+func Finish(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+}
+
 // RevokeSession deletes a single session belonging to a user.
 func (s *SessionStore) RevokeSession(ctx context.Context, userID, sessionID string) error {
+	ctx, cancel := Finish(ctx)
+	defer cancel()
 	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id=? AND user_id=?`, sessionID, userID)
 	return err
 }
 
 // RevokeUser deletes all sessions for a user except the given one, and every unused way to start another.
 func (s *SessionStore) RevokeUser(ctx context.Context, userID, exceptID string) error {
+	ctx, cancel := Finish(ctx)
+	defer cancel()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	for _, q := range []string{
 		`DELETE FROM handoff_tokens WHERE user_id=?`,
 		`DELETE FROM qr_login_tokens WHERE user_id=?`,
 		`DELETE FROM app_grants WHERE user_id=?`,
 	} {
-		if _, err := s.db.ExecContext(ctx, q, userID); err != nil {
+		if _, err := tx.ExecContext(ctx, q, userID); err != nil {
 			return err
 		}
 	}
-	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM sessions WHERE user_id=? AND id!=?`,
-		userID, exceptID,
-	)
-	return err
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE user_id=? AND id!=?`, userID, exceptID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RevokeAll deletes every session for a user.

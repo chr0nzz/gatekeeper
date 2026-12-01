@@ -31,8 +31,8 @@ type logDay struct {
 }
 
 var logViews = map[string][]string{
-	"in":      {"login.success", "login.passkey", "login.social", "login.qr", "login.app", "login.handoff", "app.opened", "admin.login", "admin.login.passkey"},
-	"refused": {"login.failure", "admin.login_failed", "otp.failed", "otp.send_failed", "totp.failed", "forwardauth.denied", "password.reset_invalid", "admin.api_key_denied"},
+	"in":      {"login.success", "login.passkey", "login.social", "login.qr", "login.app", "login.app_browser", "login.handoff", "app.opened", "admin.login", "admin.login.passkey"},
+	"refused": {"login.failure", "admin.login_failed", "otp.failed", "otp.send_failed", "totp.failed", "forwardauth.denied", "password.reset_invalid", "password.change_refused", "admin.api_key_denied"},
 }
 
 // logPhrases say what a person did. %s is replaced by the detail.
@@ -66,6 +66,7 @@ var logPhrases = map[string]string{
 	"passkey.registered":        "added a passkey",
 	"passkey.revoked":           "had a passkey removed",
 	"passkey.asked":             "asked for a passkey from",
+	"password.change_refused":   "entered a wrong password while changing it",
 	"password.changed":          "changed their password",
 	"password.reset_requested":  "was sent a password reset",
 	"password.reset_completed":  "reset their password",

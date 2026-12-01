@@ -162,6 +162,8 @@ func signInPhrase(event, detail, actor string) string {
 		return "by phone"
 	case "login.app":
 		return "to the phone app"
+	case "login.app_browser":
+		return "in the browser from the phone app"
 	case "login.social":
 		if actor != "" {
 			return "with " + strings.ToUpper(actor[:1]) + actor[1:]
@@ -194,7 +196,7 @@ func (h *Handlers) dayEntries(ctx context.Context, start, end time.Time, apps []
 		`SELECT a.event, COALESCE(u.id,''), COALESCE(NULLIF(u.display_name,''), u.email, NULLIF(au.display_name,''), au.email, ''), COALESCE(a.actor_id,''), COALESCE(a.detail,''), a.created_at
 		 FROM audit_log a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN admin_users au ON au.id=a.user_id
 		 WHERE a.created_at>=? AND a.created_at<?
-		   AND a.event IN ('login.success','login.passkey','login.social','login.qr','login.app','admin.login','admin.login.passkey','login.failure','otp.failed','totp.failed','forwardauth.denied','admin.login_failed')
+		   AND a.event IN ('login.success','login.passkey','login.social','login.qr','login.app','login.app_browser','admin.login','admin.login.passkey','login.failure','otp.failed','totp.failed','forwardauth.denied','admin.login_failed')
 		 ORDER BY a.created_at`, start.Unix(), end.Unix())
 	if err != nil {
 		return nil, err

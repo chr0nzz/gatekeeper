@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"
 	"database/sql"
@@ -91,6 +92,23 @@ func (l *loginLimiter) record(ip string) {
 		return
 	}
 	e.fails++
+}
+
+// take counts an attempt before it is made and reports whether it is allowed.
+func (l *loginLimiter) take(key string, limit int) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	e, ok := l.entries[key]
+	if !ok || now.After(e.resetAt) {
+		e = &limEntry{resetAt: now.Add(loginWindowDur)}
+		l.entries[key] = e
+	}
+	if e.fails >= limit {
+		return false
+	}
+	e.fails++
+	return true
 }
 
 func (l *loginLimiter) release(ip string) {
@@ -236,16 +254,29 @@ func (h *Handlers) nextStep(ctx context.Context, data *auth.SessionData) string 
 	return ""
 }
 
-func (h *Handlers) revokeUserAccess(ctx context.Context, userID, keepSession string) {
-	h.sessions.RevokeUser(ctx, userID, keepSession)
-	h.trustedDevices.RevokeAll(ctx, userID)
-	if err := h.oidcStorage.RevokeUserTokens(ctx, userID); err != nil {
-		slog.Error("revoke oidc tokens failed", "user_id", userID, "err", err)
+func (h *Handlers) revokeUserAccess(ctx context.Context, userID, keepSession string) error {
+	ctx, cancel := auth.Finish(ctx)
+	defer cancel()
+	err := errors.Join(
+		h.sessions.RevokeUser(ctx, userID, keepSession),
+		h.trustedDevices.RevokeAll(ctx, userID),
+		h.oidcStorage.RevokeUserTokens(ctx, userID),
+	)
+	if err != nil {
+		slog.Error("revoke access failed", "user_id", userID, "err", err)
 	}
+	return err
 }
 
+// requireSession reads the whole request before it looks at the session, so that a request held open cannot outlive it.
 func (h *Handlers) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		if err != nil {
+			http.Error(w, "invalid request", http.StatusBadRequest)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		data, _, err := h.sessions.Get(r)
 		if err != nil || data == nil || data.UserID == "" {
 			http.Redirect(w, r, "/login", http.StatusFound)
@@ -320,12 +351,13 @@ func (h *Handlers) Mount(r chi.Router) {
 	})
 }
 
-func (h *Handlers) loginPage(ctx context.Context, redirectURI, oidcRequest string) map[string]interface{} {
+func (h *Handlers) loginPage(r *http.Request, redirectURI, oidcRequest string) map[string]interface{} {
+	ctx := r.Context()
 	mode := h.settings.Get(ctx, "registration_mode", "disabled")
 	data := map[string]interface{}{
 		"RedirectURI":     redirectURI,
 		"OIDCRequest":     oidcRequest,
-		"CanRegister":     (mode == "open" || mode == "approval") && !fromApp(redirectURI),
+		"CanRegister":     (mode == "open" || mode == "approval") && !fromApp(redirectURI) && !inAppFlow(r),
 		"SocialProviders": h.enabledSocialProviders(ctx),
 	}
 	key := ""
@@ -363,7 +395,7 @@ func (h *Handlers) GetLogin(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	tplData := h.loginPage(r.Context(), redirectURI, oidcRequest)
+	tplData := h.loginPage(r, redirectURI, oidcRequest)
 	if errCode := r.URL.Query().Get("social_err"); errCode != "" {
 		tplData["Error"] = socialErrMsg(errCode)
 	}
@@ -395,7 +427,7 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	oidcRequest := r.FormValue("oidc_request")
 
 	loginErr := func(msg string) {
-		d := h.loginPage(r.Context(), redirectURI, oidcRequest)
+		d := h.loginPage(r, redirectURI, oidcRequest)
 		d["Error"] = msg
 		d["Email"] = r.FormValue("email")
 		d["Mode"] = r.FormValue("login_mode")
@@ -988,12 +1020,16 @@ func (h *Handlers) PostResetPassword(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return
 	}
-	h.revokeUserAccess(r.Context(), userID, "")
+	revoked := h.revokeUserAccess(r.Context(), userID, "")
 	h.auditLog.Log(r.Context(), audit.EventPasswordResetDone, userID, "", r.RemoteAddr, "")
 
 	user, _ := h.users.GetByID(r.Context(), userID)
 	if user != nil {
 		h.mailer.SendPasswordChanged(r.Context(), user.Email)
+	}
+	if revoked != nil {
+		resetErr("Your password is changed, but your other devices could not be signed out. Sign in and do it under Devices.", "")
+		return
 	}
 	http.Redirect(w, r, "/login?success=password_reset", http.StatusFound)
 }
@@ -1134,13 +1170,15 @@ func (h *Handlers) GetChangePassword(w http.ResponseWriter, r *http.Request) {
 // changePassword sets a new password, ends every session but keepSession, and returns what went wrong, if anything.
 func (h *Handlers) changePassword(r *http.Request, user *queries.User, keepSession, currentPass, newPass, code string) string {
 	ctx := r.Context()
-	if !h.passLimiter.allow(user.ID) {
+	if !h.passLimiter.take(keepSession, loginMaxFails) || !h.passLimiter.take(user.ID, 5*loginMaxFails) {
 		return "Too many attempts. Try again later."
 	}
 	if auth.VerifyPassword(currentPass, user.PasswordHash) != nil {
-		h.passLimiter.record(user.ID)
+		h.auditLog.Log(ctx, "password.change_refused", user.ID, "", r.RemoteAddr, "wrong password")
 		return "Current password is incorrect"
 	}
+	h.passLimiter.release(keepSession)
+	h.passLimiter.release(user.ID)
 	if err := h.checkPasswordPolicy(ctx, newPass); err != nil {
 		return err.Error()
 	}
@@ -1151,12 +1189,15 @@ func (h *Handlers) changePassword(r *http.Request, user *queries.User, keepSessi
 	if err != nil {
 		return err.Error()
 	}
-	if err := h.users.SetPassword(ctx, user.ID, hash, false); err != nil {
-		return "The password could not be saved."
+	if saved, err := h.users.ReplacePassword(ctx, user.ID, user.PasswordHash, hash); err != nil || !saved {
+		return "The password could not be saved. Try again."
 	}
-	h.revokeUserAccess(ctx, user.ID, keepSession)
+	revoked := h.revokeUserAccess(ctx, user.ID, keepSession)
 	h.auditLog.Log(ctx, audit.EventPasswordChanged, user.ID, "", r.RemoteAddr, "")
 	h.mailer.SendPasswordChanged(ctx, user.Email)
+	if revoked != nil {
+		return "Your password is changed, but your other devices could not be signed out. Sign them out under Devices."
+	}
 	return ""
 }
 
@@ -1434,7 +1475,10 @@ func (h *Handlers) PostSessionRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	id := chi.URLParam(r, "id")
 	if id != currentID {
-		h.sessions.RevokeSession(r.Context(), data.UserID, id)
+		if err := h.sessions.RevokeSession(r.Context(), data.UserID, id); err != nil {
+			http.Error(w, "The device could not be signed out. Try again.", http.StatusInternalServerError)
+			return
+		}
 		h.auditLog.Log(r.Context(), audit.EventSessionRevoked, data.UserID, "", r.RemoteAddr, "")
 	}
 	http.Redirect(w, r, "/devices", http.StatusFound)
@@ -1450,7 +1494,10 @@ func (h *Handlers) PostRevokeOtherSessions(w http.ResponseWriter, r *http.Reques
 		http.Error(w, "invalid request", http.StatusForbidden)
 		return
 	}
-	h.revokeUserAccess(r.Context(), data.UserID, currentID)
+	if err := h.revokeUserAccess(r.Context(), data.UserID, currentID); err != nil {
+		http.Error(w, "The other devices could not be signed out. Try again.", http.StatusInternalServerError)
+		return
+	}
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, data.UserID, "", r.RemoteAddr, "")
 	http.Redirect(w, r, "/devices", http.StatusFound)
 }
@@ -1470,6 +1517,11 @@ func (h *Handlers) GetRegister(w http.ResponseWriter, r *http.Request) {
 		d["Email"] = inv.Email
 		d["CSRFToken"] = h.csrf(r)
 		h.renderCSRF(w, r, "register.html", d)
+		return
+	}
+
+	if inAppFlow(r) {
+		http.Redirect(w, r, "/login?social_err=app_flow", http.StatusFound)
 		return
 	}
 
@@ -1497,6 +1549,10 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 
 	mode := h.settings.Get(r.Context(), "registration_mode", "disabled")
 	token := r.FormValue("invite_token")
+	if token == "" && inAppFlow(r) {
+		http.Redirect(w, r, "/login?social_err=app_flow", http.StatusSeeOther)
+		return
+	}
 
 	var invLockedEmail string
 	var invID string
@@ -1613,7 +1669,7 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if msg := h.handleOTPDispatch(w, r, user, "", "", "password"); msg != "" {
-		d := h.loginPage(r.Context(), "", "")
+		d := h.loginPage(r, "", "")
 		d["Error"] = "Your account is ready. " + msg
 		d["Email"] = email
 		h.renderCSRF(w, r, "login.html", d)
@@ -1692,6 +1748,8 @@ func socialErrMsg(code string) string {
 		return "This social account is already linked to a different user."
 	case "link_required":
 		return "An account with this email already exists. Sign in to it to link your social account."
+	case "app_flow":
+		return "This browser is signing in to the app. To make an account, try again in 10 minutes."
 	case "email_required":
 		return "Your social profile does not have a verified email address."
 	default:
@@ -1842,7 +1900,7 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 			return
 		} else {
 			mode := h.settings.Get(r.Context(), "registration_mode", "disabled")
-			if (mode != "open" && mode != "approval") || fromApp(returnTo) {
+			if (mode != "open" && mode != "approval") || fromApp(returnTo) || inAppFlow(r) {
 				http.Redirect(w, r, "/login?social_err=no_account&redirect_uri="+url.QueryEscape(returnTo), http.StatusFound)
 				return
 			}

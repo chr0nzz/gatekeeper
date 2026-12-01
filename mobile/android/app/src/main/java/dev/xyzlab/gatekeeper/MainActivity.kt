@@ -1,5 +1,6 @@
 package dev.xyzlab.gatekeeper
 
+import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -9,6 +10,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.browser.auth.AuthTabIntent
 import androidx.browser.customtabs.CustomTabsIntent
@@ -35,6 +37,8 @@ class MainActivity : ComponentActivity() {
     private val authTab = AuthTabIntent.registerActivityResultLauncher(this) { result ->
         if (result.resultCode == AuthTabIntent.RESULT_OK) result.resultUri?.let(model::returned)
     }
+
+    private val localNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { model.localNetworkAnswered() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -68,7 +72,7 @@ class MainActivity : ComponentActivity() {
                 "ask" -> model.go(Page.Ask)
                 "profile" -> model.go(Page.Profile)
                 "newcodes" -> model.go(Page.NewCodes)
-                "approve" -> model.go(Page.Approve("demo"))
+                "approve" -> model.go(Page.Approve("demo", "Firefox · Linux", "10.0.1.40"))
                 "scan" -> model.scan()
             }
         }
@@ -88,6 +92,9 @@ class MainActivity : ComponentActivity() {
                     .onFailure { model.error = "No browser found on this device." }
             }
         }
+        LaunchedEffect(model.localNetwork) {
+            if (model.askLocalNetworkOnce()) localNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }
         LaunchedEffect(model.openUrl) {
             model.openUrl?.let { opening ->
                 model.openShown()
@@ -105,6 +112,14 @@ class MainActivity : ComponentActivity() {
                 Gate.Welcome -> WelcomePage(model)
                 Gate.Loading -> LoadingPage()
                 Gate.Panel -> SignedInPages(model)
+                is Gate.ConfirmServer -> MessagePage("Sign in", "to ${gate.host}?", "Say yes only if this is your GateKeeper.", error = model.error) {
+                    GateButton(if (model.busy) "One moment" else "Yes, go on", { model.pair(gate.code) }, Modifier.fillMaxWidth(), enabled = !model.busy)
+                    GateButton("No", model::useAnotherAddress, Modifier.fillMaxWidth(), Look.Ghost)
+                }
+                is Gate.ConfirmAccount -> MessagePage("Is this", "you?", "You will be signed in to ${gate.host} as ${gate.email}.", gate.email, model.error) {
+                    GateButton(if (model.busy) "One moment" else "Yes, that is me", { model.confirmAccount(gate) }, Modifier.fillMaxWidth(), enabled = !model.busy)
+                    GateButton("No", model::useAnotherAddress, Modifier.fillMaxWidth(), Look.Ghost)
+                }
                 is Gate.Pairing -> PairingPage(model, gate.host, gate.number)
                 is Gate.TooOld -> MessagePage("Update", "GateKeeper first", "${gate.host} runs a version that does not know the app yet. Ask your admin to update it.", gate.host, model.error) {
                     GateButton("Try again", { model.signIn() }, Modifier.fillMaxWidth(), enabled = !model.busy)

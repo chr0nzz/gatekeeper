@@ -67,21 +67,22 @@ func (g *AppGrantStore) CreatePairing(ctx context.Context, userID, sessionID str
 	return g.create(ctx, userID, sessionID, GrantWaiting, "")
 }
 
-func (g *AppGrantStore) take(ctx context.Context, where string, args ...any) (userID string, started time.Time, err error) {
+func (g *AppGrantStore) take(ctx context.Context, where string, args ...any) (userID string, from Parent, err error) {
 	now := time.Now().Unix()
 	var at int64
 	err = g.db.QueryRowContext(ctx,
 		`DELETE FROM app_grants WHERE `+where+grantLive+`
-		 RETURNING user_id, (SELECT created_at FROM sessions s WHERE s.id=app_grants.session_id)`,
-		append(args, now, now)...).Scan(&userID, &at)
+		 RETURNING user_id, session_id, (SELECT created_at FROM sessions s WHERE s.id=app_grants.session_id)`,
+		append(args, now, now)...).Scan(&userID, &from.ID, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrGrantInvalid
 	}
-	return userID, time.Unix(at, 0), err
+	from.Started = time.Unix(at, 0)
+	return userID, from, err
 }
 
-// RedeemCode consumes a code and returns its user and when their session started.
-func (g *AppGrantStore) RedeemCode(ctx context.Context, code, verifier string) (string, time.Time, error) {
+// RedeemCode consumes a code and returns its user and their session.
+func (g *AppGrantStore) RedeemCode(ctx context.Context, code, verifier string) (string, Parent, error) {
 	sum := sha256.Sum256([]byte(verifier))
 	return g.take(ctx, `id=? AND status='code' AND challenge=?`, hashToken(code), base64.RawURLEncoding.EncodeToString(sum[:]))
 }
@@ -126,8 +127,8 @@ func (g *AppGrantStore) Pairing(ctx context.Context, token, sessionID string) (*
 func (g *AppGrantStore) Approve(ctx context.Context, token, sessionID string) error {
 	now := time.Now().Unix()
 	res, err := g.db.ExecContext(ctx,
-		`UPDATE app_grants SET status='approved' WHERE id=? AND session_id=? AND status='scanned'`+grantLive,
-		hashToken(token), sessionID, now, now)
+		`UPDATE app_grants SET status='approved', expires_at=? WHERE id=? AND session_id=? AND status='scanned'`+grantLive,
+		time.Now().Add(grantTTL).Unix(), hashToken(token), sessionID, now, now)
 	if err != nil {
 		return err
 	}
@@ -142,19 +143,27 @@ func (g *AppGrantStore) Cancel(ctx context.Context, token, sessionID string) {
 	g.db.ExecContext(ctx, `DELETE FROM app_grants WHERE id=? AND session_id=?`, hashToken(token), sessionID)
 }
 
-// RedeemPairing consumes an approved pairing. It reports waiting while nobody has answered yet.
-func (g *AppGrantStore) RedeemPairing(ctx context.Context, secret string) (userID string, started time.Time, waiting bool, err error) {
-	userID, started, err = g.take(ctx, `secret=? AND status='approved'`, hashToken(secret))
-	if !errors.Is(err, ErrGrantInvalid) {
-		return userID, started, false, err
-	}
+// Answer reports whether a scanned pairing was approved, and for whom, without using it up.
+func (g *AppGrantStore) Answer(ctx context.Context, secret string) (status, userID string, err error) {
 	now := time.Now().Unix()
-	var n int
-	if scanErr := g.db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM app_grants WHERE secret=? AND status='scanned'`+grantLive, hashToken(secret), now, now).Scan(&n); scanErr != nil {
-		return "", time.Time{}, false, scanErr
+	err = g.db.QueryRowContext(ctx,
+		`SELECT status, user_id FROM app_grants WHERE secret=? AND status IN ('scanned','approved')`+grantLive,
+		hashToken(secret), now, now).Scan(&status, &userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrGrantInvalid
 	}
-	return "", time.Time{}, n > 0, err
+	return status, userID, err
+}
+
+// Refuse removes a pairing the phone does not want.
+func (g *AppGrantStore) Refuse(ctx context.Context, secret string) error {
+	_, err := g.db.ExecContext(ctx, `DELETE FROM app_grants WHERE secret=?`, hashToken(secret))
+	return err
+}
+
+// RedeemPairing consumes an approved pairing.
+func (g *AppGrantStore) RedeemPairing(ctx context.Context, secret string) (string, Parent, error) {
+	return g.take(ctx, `secret=? AND status='approved'`, hashToken(secret))
 }
 
 // CleanExpired removes grants nobody redeemed.

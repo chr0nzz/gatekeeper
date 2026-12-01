@@ -278,7 +278,10 @@ func (h *Handlers) PostUserSessionRevoke(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	id := chi.URLParam(r, "id")
-	h.sessions.RevokeSession(r.Context(), id, chi.URLParam(r, "session"))
+	if err := h.sessions.RevokeSession(r.Context(), id, chi.URLParam(r, "session")); err != nil {
+		http.Error(w, "The device could not be signed out. Try again.", http.StatusInternalServerError)
+		return
+	}
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, id, h.adminIDFromRequest(r), r.RemoteAddr, "admin-one")
 	http.Redirect(w, r, h.adminBase+"/people/"+id, http.StatusSeeOther)
 }

@@ -229,7 +229,7 @@ func TestGroupsHeaderIsAlwaysSet(t *testing.T) {
 func TestHandoffSessionOnlyWorksOnItsHost(t *testing.T) {
 	h := newAppsHarness(t)
 	login := httptest.NewRecorder()
-	h.sessions.CreateForHost(login, httptest.NewRequest(http.MethodGet, "/", nil), auth.SessionData{UserID: h.user}, "radarr.example.com", time.Now())
+	h.sessions.CreateForHost(login, httptest.NewRequest(http.MethodGet, "/", nil), auth.SessionData{UserID: h.user}, "radarr.example.com", auth.Parent{Started: time.Now()})
 	for host, want := range map[string]int{"radarr.example.com": 200, "Radarr.example.com": 200, "sonarr.example.com": 302, "": 302} {
 		req := httptest.NewRequest(http.MethodGet, "/auth/verify", nil)
 		req.Header.Set("X-Forwarded-Host", host)

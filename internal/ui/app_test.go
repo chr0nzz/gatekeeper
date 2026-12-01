@@ -280,8 +280,17 @@ func TestAppPairing(t *testing.T) {
 		t.Error("an empty secret signed in")
 	}
 	out := poll(claim["secret"])
-	if out["status"] != "approved" {
+	if out["status"] != "approved" || out["email"] != "a@example.com" || out["token"] != nil {
 		t.Fatalf("after yes: %v", out)
+	}
+	var before int
+	u.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE kind='app'`).Scan(&before)
+	if before != 0 {
+		t.Error("the phone is signed in before it agreed")
+	}
+	_, out = u.api(t, http.MethodPost, "/app/api/pair/poll", "", map[string]any{"secret": claim["secret"], "answer": "yes"})
+	if out["status"] != "approved" || out["token"] == nil {
+		t.Fatalf("after the phone agreed: %v", out)
 	}
 	if status, _ := u.api(t, http.MethodGet, "/app/api/state", out["token"].(string), nil); status != http.StatusOK {
 		t.Errorf("the phone's token: %d", status)
@@ -342,6 +351,8 @@ func TestAppOpen(t *testing.T) {
 	if loc := location(u.get(link.RequestURI(), u.signIn(t, id))); loc != "/register/passkey" {
 		t.Errorf("signed in already: %q", loc)
 	}
+	_, out = u.api(t, http.MethodPost, "/app/api/open", token, map[string]string{"kind": "passkey"})
+	link, _ = url.Parse(out["url"].(string))
 	form := link.Query()
 	form.Set("csrf_token", "wrong")
 	if rec := u.postForm("/app/open", form); rec.Code != http.StatusForbidden {
@@ -366,12 +377,12 @@ func TestAppQRApprove(t *testing.T) {
 	u := newUIHarness(t)
 	id := u.addUser(t, "a@example.com", "password-one")
 	token := u.appToken(t, id)
-	qr, err := queries.NewQRTokenStore(u.db).Create(context.Background(), "", "/", "binding")
+	qr, err := queries.NewQRTokenStore(u.db).Create(context.Background(), "", "/", "binding", "Chrome · Windows", "203.0.113.9")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if status, _ := u.api(t, http.MethodPost, "/app/api/qr", token, map[string]string{"token": qr}); status != http.StatusOK {
-		t.Fatalf("check: %d", status)
+	if status, out := u.api(t, http.MethodPost, "/app/api/qr", token, map[string]string{"token": qr}); status != http.StatusOK || out["device"] != "Chrome · Windows" || out["ip"] != "203.0.113.9" {
+		t.Fatalf("check: %d %v", status, out)
 	}
 	if status, _ := u.api(t, http.MethodPost, "/app/api/qr/approve", "", map[string]string{"token": qr}); status != http.StatusUnauthorized {
 		t.Fatalf("signed out approve: %d", status)
@@ -419,8 +430,8 @@ func TestAppPasswordGuessingIsLimited(t *testing.T) {
 	u := newUIHarness(t)
 	id := u.addUser(t, "a@example.com", "password-one")
 	token := u.appToken(t, id)
-	for range loginMaxFails {
-		u.h.passLimiter.record(id)
+	for range 5 * loginMaxFails {
+		u.h.passLimiter.take(id, 5*loginMaxFails)
 	}
 	_, out := u.api(t, http.MethodPost, "/app/api/password", token, map[string]string{"current": "password-one", "new": "a-much-longer-password"})
 	if out["error"] != "Too many attempts. Try again later." {

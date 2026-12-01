@@ -26,7 +26,7 @@ func (h *Handlers) PostQRBegin(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "failed to create token", http.StatusInternalServerError)
 		return
 	}
-	id, err := h.qrTokens.Create(r.Context(), oidcRequest, redirectURI, qrBindingHash(secret))
+	id, err := h.qrTokens.Create(r.Context(), oidcRequest, redirectURI, qrBindingHash(secret), auth.DeviceName(r.UserAgent()), remoteIP(r))
 	if err != nil {
 		http.Error(w, "failed to create token", http.StatusInternalServerError)
 		return
@@ -83,7 +83,7 @@ func (h *Handlers) GetQRPoll(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sessData := auth.SessionData{UserID: claimed.UserID, OIDCRequestID: claimed.OIDCRequest, RedirectURI: claimed.RedirectURI}
-	sessID, err := h.sessions.Create(w, r, sessData)
+	sessID, err := h.sessions.CreateFrom(w, r, sessData, auth.Parent{ID: claimed.SessionID, Started: time.Unix(claimed.Started, 0)})
 	if err != nil {
 		http.Error(w, "session error", http.StatusInternalServerError)
 		return
@@ -117,8 +117,10 @@ func (h *Handlers) GetQRApprove(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.renderCSRF(w, r, "qr_approve.html", map[string]interface{}{
-		"Token": id,
-		"Name":  name,
+		"Token":  id,
+		"Name":   name,
+		"Device": tok.Device,
+		"IP":     tok.IP,
 	})
 }
 
@@ -127,7 +129,7 @@ func (h *Handlers) PostQRApprove(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid CSRF token", http.StatusForbidden)
 		return
 	}
-	sess, _, _ := h.sessions.Get(r)
+	sess, sessID, _ := h.sessions.Get(r)
 	if step := h.nextStep(r.Context(), sess); step != "" {
 		http.Redirect(w, r, step, http.StatusFound)
 		return
@@ -138,7 +140,7 @@ func (h *Handlers) PostQRApprove(w http.ResponseWriter, r *http.Request) {
 		h.renderCSRF(w, r, "qr_expired.html", nil)
 		return
 	}
-	if err := h.qrTokens.Approve(r.Context(), id, sess.UserID); err != nil {
+	if err := h.qrTokens.Approve(r.Context(), id, sess.UserID, sessID); err != nil {
 		http.Error(w, "failed to approve", http.StatusInternalServerError)
 		return
 	}

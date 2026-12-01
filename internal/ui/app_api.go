@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"slices"
@@ -84,8 +86,15 @@ func (h *Handlers) mountApp(r chi.Router) {
 	})
 }
 
+// requireApp reads the whole request before it looks at the session, so that a request held open cannot outlive it.
 func (h *Handlers) requireApp(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
+		if err != nil {
+			apiError(w, http.StatusBadRequest, "Invalid request.")
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		data, id, err := h.sessions.GetApp(r)
 		if err != nil {
 			apiError(w, http.StatusInternalServerError, "Try again later.")
@@ -151,13 +160,13 @@ func (h *Handlers) PostAppToken(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	userID, started, err := h.appGrants.RedeemCode(r.Context(), body.Code, body.Verifier)
+	userID, from, err := h.appGrants.RedeemCode(r.Context(), body.Code, body.Verifier)
 	if err != nil {
 		h.appLimiter.record(remoteIP(r))
 		apiError(w, http.StatusBadRequest, "The sign-in expired. Try again.")
 		return
 	}
-	h.startApp(w, r, userID, started, "browser")
+	h.startApp(w, r, userID, from, "browser")
 }
 
 func (h *Handlers) PostAppPair(w http.ResponseWriter, r *http.Request) {
@@ -177,22 +186,45 @@ func (h *Handlers) PostAppPair(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"secret": secret, "number": number})
 }
 
+// PostAppPairPoll tells the phone whose account it would sign in to, and signs it in only when the phone says yes.
 func (h *Handlers) PostAppPairPoll(w http.ResponseWriter, r *http.Request) {
-	body, ok := readJSON[struct{ Secret string }](w, r)
+	body, ok := readJSON[struct{ Secret, Answer string }](w, r)
 	if !ok {
 		return
 	}
-	userID, started, waiting, err := h.appGrants.RedeemPairing(r.Context(), body.Secret)
-	switch {
-	case err == nil:
-		h.startApp(w, r, userID, started, "qr")
-	case waiting:
-		writeJSON(w, http.StatusOK, map[string]string{"status": "waiting"})
-	case errors.Is(err, auth.ErrGrantInvalid):
-		writeJSON(w, http.StatusOK, map[string]string{"status": "refused"})
-	default:
-		apiError(w, http.StatusInternalServerError, "Try again later.")
+	ctx := r.Context()
+	if body.Answer == "no" {
+		if err := h.appGrants.Refuse(ctx, body.Secret); err != nil {
+			apiError(w, http.StatusInternalServerError, "Try again later.")
+			return
+		}
+		apiDone(w)
+		return
 	}
+	if body.Answer == "yes" {
+		userID, from, err := h.appGrants.RedeemPairing(ctx, body.Secret)
+		if err != nil {
+			apiError(w, http.StatusBadRequest, "The sign-in expired. Try again.")
+			return
+		}
+		h.startApp(w, r, userID, from, "qr")
+		return
+	}
+	status, userID, err := h.appGrants.Answer(ctx, body.Secret)
+	if errors.Is(err, auth.ErrGrantInvalid) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "refused"})
+		return
+	}
+	user, userErr := h.users.GetByID(ctx, userID)
+	if err != nil || userErr != nil || user == nil {
+		apiError(w, http.StatusInternalServerError, "Try again later.")
+		return
+	}
+	if status != auth.GrantApproved {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "waiting"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "approved", "email": user.Email})
 }
 
 type appItem struct {
@@ -401,9 +433,12 @@ func (h *Handlers) PostAppOpenLink(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handlers) pendingQR(r *http.Request, id string) bool {
+func (h *Handlers) pendingQR(r *http.Request, id string) *queries.QRToken {
 	tok, err := h.qrTokens.Get(r.Context(), id)
-	return err == nil && tok != nil && time.Now().Unix() <= tok.ExpiresAt && tok.Status == "pending"
+	if err != nil || tok == nil || time.Now().Unix() > tok.ExpiresAt || tok.Status != "pending" {
+		return nil
+	}
+	return tok
 }
 
 const qrTooOld = "This code is too old or was used. Get a new one on the other screen."
@@ -413,11 +448,12 @@ func (h *Handlers) PostAppQR(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.pendingQR(r, body.Token) {
+	tok := h.pendingQR(r, body.Token)
+	if tok == nil {
 		apiError(w, http.StatusNotFound, qrTooOld)
 		return
 	}
-	apiDone(w)
+	writeJSON(w, http.StatusOK, map[string]string{"device": tok.Device, "ip": tok.IP})
 }
 
 func (h *Handlers) PostAppQRApprove(w http.ResponseWriter, r *http.Request) {
@@ -425,16 +461,16 @@ func (h *Handlers) PostAppQRApprove(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !h.pendingQR(r, body.Token) {
+	if h.pendingQR(r, body.Token) == nil {
 		apiError(w, http.StatusNotFound, qrTooOld)
 		return
 	}
-	user := current(r).user
-	if err := h.qrTokens.Approve(r.Context(), body.Token, user.ID); err != nil {
+	me := current(r)
+	if err := h.qrTokens.Approve(r.Context(), body.Token, me.user.ID, me.id); err != nil {
 		apiError(w, http.StatusInternalServerError, "Try again later.")
 		return
 	}
-	h.auditLog.Log(r.Context(), "login.qr_approved", user.ID, "", r.RemoteAddr, "")
+	h.auditLog.Log(r.Context(), "login.qr_approved", me.user.ID, "", r.RemoteAddr, "")
 	apiDone(w)
 }
 
@@ -540,7 +576,10 @@ func (h *Handlers) DeleteAppSession(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handlers) PostAppSessionsOthers(w http.ResponseWriter, r *http.Request) {
 	me := current(r)
-	h.revokeUserAccess(r.Context(), me.user.ID, me.id)
+	if err := h.revokeUserAccess(r.Context(), me.user.ID, me.id); err != nil {
+		apiError(w, http.StatusInternalServerError, "The other devices could not be signed out. Try again.")
+		return
+	}
 	h.auditLog.Log(r.Context(), audit.EventSessionRevoked, me.user.ID, "", r.RemoteAddr, "")
 	apiDone(w)
 }

@@ -125,6 +125,19 @@ func (u *UserStore) SetPassword(ctx context.Context, userID, hash string, forceC
 	return err
 }
 
+// ReplacePassword sets a new password only if the old one is still the same.
+func (u *UserStore) ReplacePassword(ctx context.Context, userID, oldHash, hash string) (bool, error) {
+	res, err := u.db.ExecContext(ctx,
+		`UPDATE users SET password_hash=?, force_password_change=0, updated_at=? WHERE id=? AND password_hash=?`,
+		hash, time.Now().Unix(), userID, oldHash,
+	)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 // SetDisabled enables or disables a user.
 func (u *UserStore) SetDisabled(ctx context.Context, userID string, disabled bool) error {
 	_, err := u.db.ExecContext(ctx,

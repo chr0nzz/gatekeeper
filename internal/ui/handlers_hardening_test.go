@@ -155,7 +155,7 @@ func TestHandoffSessionDoesNotOpenThePanel(t *testing.T) {
 	u := newUIHarness(t)
 	id := u.addUser(t, "a@example.com", "")
 	rec := newRecorder()
-	if _, err := u.sessions.CreateForHost(rec, newGetRequest("/"), auth.SessionData{UserID: id}, "app.example.net", time.Now()); err != nil {
+	if _, err := u.sessions.CreateForHost(rec, newGetRequest("/"), auth.SessionData{UserID: id}, "app.example.net", auth.Parent{Started: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	session := sessionCookie(t, rec)

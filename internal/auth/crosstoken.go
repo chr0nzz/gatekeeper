@@ -59,22 +59,23 @@ func (h *HandoffStore) Peek(ctx context.Context, raw, host string) (string, erro
 	return userID, err
 }
 
-// Redeem consumes a handoff token exactly once and returns its user and when their session started.
-func (h *HandoffStore) Redeem(ctx context.Context, raw, host string) (string, time.Time, error) {
+// Redeem consumes a handoff token exactly once and returns its user and their session.
+func (h *HandoffStore) Redeem(ctx context.Context, raw, host string) (string, Parent, error) {
 	now := time.Now().Unix()
 	var userID string
+	var parent string
 	var started int64
 	err := h.db.QueryRowContext(ctx,
 		`UPDATE handoff_tokens SET used_at=? WHERE id=? AND used_at IS NULL AND expires_at>? AND target_host=?
 		   AND EXISTS (SELECT 1 FROM users u WHERE u.id=handoff_tokens.user_id AND u.disabled=0)
 		   AND EXISTS (SELECT 1 FROM sessions s WHERE s.id=handoff_tokens.session_id AND s.expires_at>?)
-		 RETURNING user_id, (SELECT created_at FROM sessions s WHERE s.id=handoff_tokens.session_id)`,
+		 RETURNING user_id, session_id, (SELECT created_at FROM sessions s WHERE s.id=handoff_tokens.session_id)`,
 		now, hashToken(raw), now, host, now,
-	).Scan(&userID, &started)
+	).Scan(&userID, &parent, &started)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", time.Time{}, ErrHandoffInvalid
+		return "", Parent{}, ErrHandoffInvalid
 	}
-	return userID, time.Unix(started, 0), err
+	return userID, Parent{parent, time.Unix(started, 0)}, err
 }
 
 // CleanExpired removes handoff tokens that are expired or already redeemed.

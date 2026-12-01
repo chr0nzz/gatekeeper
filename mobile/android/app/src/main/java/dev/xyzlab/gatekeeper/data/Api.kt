@@ -29,7 +29,7 @@ interface GateApi {
     suspend fun ask(key: String)
     suspend fun openLink(kind: String, id: String = ""): String?
     suspend fun changePassword(current: String, new: String, code: String)
-    suspend fun checkQr(token: String)
+    suspend fun checkQr(token: String): QrAsker
     suspend fun approveQr(token: String)
     suspend fun beginTotp(): TotpSetup
     suspend fun confirmTotp(secret: String, code: String): List<String>
@@ -45,18 +45,21 @@ interface GateApi {
 class HttpApi(private val base: String, private val token: String? = null) : GateApi {
 
     private fun execute(method: String, path: String, body: Map<String, String>?): Pair<Int, String> {
-        val request = Request.Builder().url(base + path)
+        val request = try { request(method, path, body) } catch (_: IllegalArgumentException) { throw ApiException.Refused(WRONG) }
+        return try {
+            client.newCall(request).execute().use { it.code to it.peekBody(MAX_BODY).string() }
+        } catch (_: IOException) {
+            throw ApiException.NoAnswer()
+        }
+    }
+
+    private fun request(method: String, path: String, body: Map<String, String>?): Request =
+        Request.Builder().url(base + path)
             .header("User-Agent", userAgent)
             .header("Accept", "application/json")
             .apply { token?.let { header("Authorization", "Bearer $it") } }
             .method(method, body?.let { JsonObject(it.mapValues { (_, v) -> JsonPrimitive(v) }).toString().toRequestBody(jsonType) })
             .build()
-        return try {
-            client.newCall(request).execute().use { it.code to it.body.string() }
-        } catch (_: IOException) {
-            throw ApiException.NoAnswer()
-        }
-    }
 
     private suspend fun call(method: String, path: String, body: Map<String, String>? = null): String = withContext(Dispatchers.IO) {
         val (status, text) = execute(method, path, body)
@@ -65,14 +68,14 @@ class HttpApi(private val base: String, private val token: String? = null) : Gat
             401 -> throw ApiException.SignedOut()
             502, 503, 504 -> throw ApiException.NoAnswer()
             else -> throw ApiException.Refused(
-                runCatching { json.decodeFromString<ApiProblem>(text).error }.getOrNull()?.ifEmpty { null } ?: "Something went wrong. Try again.",
+                runCatching { json.decodeFromString<ApiProblem>(text).error }.getOrNull()?.ifEmpty { null } ?: WRONG,
             )
         }
     }
 
     private suspend inline fun <reified T> read(method: String, path: String, body: Map<String, String>? = null): T {
         val text = call(method, path, body)
-        return runCatching { json.decodeFromString<T>(text) }.getOrElse { throw ApiException.Refused("Something went wrong. Try again.") }
+        return runCatching { json.decodeFromString<T>(text) }.getOrElse { throw ApiException.Refused(WRONG) }
     }
 
     private suspend fun post(path: String, vararg fields: Pair<String, String>): String = call("POST", "/app/api/$path", mapOf(*fields))
@@ -87,11 +90,19 @@ class HttpApi(private val base: String, private val token: String? = null) : Gat
     }
 
     suspend fun redeem(code: String, verifier: String): String =
-        read<SignInAnswer>("POST", "/app/api/token", mapOf("code" to code, "verifier" to verifier)).token
+        read<SignInAnswer>("POST", "/app/api/token", mapOf("code" to code, "verifier" to verifier)).checked().token
 
     suspend fun claim(pairing: String): PairClaim = read("POST", "/app/api/pair", mapOf("token" to pairing))
 
-    suspend fun pollPairing(secret: String): SignInAnswer = read("POST", "/app/api/pair/poll", mapOf("secret" to secret))
+    suspend fun pollPairing(secret: String): SignInAnswer = read<SignInAnswer>("POST", "/app/api/pair/poll", mapOf("secret" to secret))
+
+    suspend fun confirmPairing(secret: String): String =
+        read<SignInAnswer>("POST", "/app/api/pair/poll", mapOf("secret" to secret, "answer" to "yes")).checked().token
+
+    suspend fun refusePairing(secret: String) { call("POST", "/app/api/pair/poll", mapOf("secret" to secret, "answer" to "no")) }
+
+    private fun SignInAnswer.checked(): SignInAnswer =
+        if (!isToken(token)) throw ApiException.Refused(WRONG) else this
 
     override suspend fun state(): PanelState = read("GET", "/app/api/state")
     override suspend fun setName(name: String) { post("name", "name" to name) }
@@ -102,7 +113,7 @@ class HttpApi(private val base: String, private val token: String? = null) : Gat
     override suspend fun changePassword(current: String, new: String, code: String) {
         post("password", "current" to current, "new" to new, "code" to code)
     }
-    override suspend fun checkQr(token: String) { post("qr", "token" to token) }
+    override suspend fun checkQr(token: String): QrAsker = read("POST", "/app/api/qr", mapOf("token" to token))
     override suspend fun approveQr(token: String) { post("qr/approve", "token" to token) }
     override suspend fun beginTotp(): TotpSetup = read("POST", "/app/api/totp/begin", emptyMap())
     override suspend fun confirmTotp(secret: String, code: String): List<String> =
@@ -116,6 +127,8 @@ class HttpApi(private val base: String, private val token: String? = null) : Gat
     override suspend fun logout() { post("logout") }
 
     companion object {
+        private const val WRONG = "Something went wrong. Try again."
+        private const val MAX_BODY = 2_000_000L
         private val jsonType = "application/json".toMediaType()
         private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
         private val userAgent = "GateKeeperApp/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})"

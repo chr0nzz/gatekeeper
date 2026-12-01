@@ -81,7 +81,10 @@ data class PanelState(
 data class PairClaim(val secret: String, val number: String)
 
 @Serializable
-data class SignInAnswer(val status: String = "", val token: String = "")
+data class SignInAnswer(val status: String = "", val token: String = "", val email: String = "")
+
+@Serializable
+data class QrAsker(val device: String = "", val ip: String = "")
 
 @Serializable
 data class TotpSetup(val secret: String, val uri: String)

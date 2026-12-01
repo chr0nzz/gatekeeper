@@ -71,18 +71,18 @@ fun WelcomePage(model: AppModel) = GatePage(
         Rule()
         val accent = LocalPalette.current.text
         Way("Scan QR", model::scan, Modifier.fillMaxWidth(), !model.busy) { ScanMark(accent, 18.dp) }
-        Link("Try demo", model::tryDemo)
+        Link("Try demo", model::tryDemo, enabled = !model.busy)
     },
 )
 
 @Composable
-fun MessagePage(first: String, second: String, text: String, bold: String = "", error: String = "", body: @Composable () -> Unit) = GatePage(
+fun MessagePage(first: String, second: String, text: String, bold: String = "", error: String = "", alsoBold: String = "", body: @Composable () -> Unit) = GatePage(
     {
         Logo(72.dp)
         GateTitle(first, second)
     },
     {
-        Para(text, bold)
+        Para(text, bold, alsoBold)
         Notice(error)
         body()
     },
@@ -126,10 +126,10 @@ fun LockedPage(model: AppModel) {
 }
 
 @Composable
-fun ApprovePage(model: AppModel, token: String) {
+fun ApprovePage(model: AppModel, page: Page.Approve) {
     val name = model.panel.user.name.ifEmpty { model.panel.user.email }
-    MessagePage("Sign in", "on that screen?", "The screen with the QR code will be signed in as $name. Say yes only if you are looking at it now.", name, model.error) {
-        GateButton("Yes, sign in", { model.approve(token) }, Modifier.fillMaxWidth(), enabled = !model.busy)
+    MessagePage("Sign in", "on that screen?", "The screen with the QR code will be signed in as $name. It is ${page.device} at ${page.ip}. Say yes only if you are looking at it now.", name, model.error, page.device) {
+        GateButton("Yes, sign in", { model.approve(page.token) }, Modifier.fillMaxWidth(), enabled = !model.busy)
         GateButton("No", model::back, Modifier.fillMaxWidth(), Look.Ghost)
     }
 }
@@ -149,7 +149,7 @@ fun PasswordPage(model: AppModel) {
         {
             if (!panel.mustChangePassword) Back("Back", model::back)
             if (panel.mustChangePassword) GateTitle("Set a new", "password") else GateTitle("Change your", "password")
-            Para(if (panel.mustChangePassword) "Your admin asks for a new password before you go on." else "You are signed out on every other device.")
+            Para(if (panel.mustChangePassword) "The admin of ${model.address} asks ${panel.user.email} for a new password before you go on." else "You are signed out on every other device.")
         },
         {
             Notice(model.error)
@@ -276,7 +276,7 @@ fun SignedInPages(model: AppModel) {
         Page.NewCodes -> NewCodesPage(model)
         Page.TotpRemove -> TotpRemovePage(model)
         is Page.ShowCodes -> CodesPage(model, page.codes)
-        is Page.Approve -> ApprovePage(model, page.token)
+        is Page.Approve -> ApprovePage(model, page)
         Page.Approved -> MessagePage("Done.", "It is signed in.", "The other screen goes on by itself.") {
             GateButton("Back to Home", { model.go(Page.Home) }, Modifier.fillMaxWidth())
         }

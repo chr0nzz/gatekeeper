@@ -97,7 +97,7 @@ func clearSessions(path string) error {
 	defer conn.Close()
 	for _, table := range []string{
 		"sessions", "admin_sessions", "admin_pending_totp", "oidc_tokens", "oidc_auth_requests", "trusted_devices",
-		"handoff_tokens", "qr_login_tokens", "password_reset_tokens", "otps", "webauthn_sessions",
+		"handoff_tokens", "qr_login_tokens", "app_grants", "password_reset_tokens", "otps", "webauthn_sessions",
 	} {
 		var found int
 		if err := conn.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&found); err != nil {

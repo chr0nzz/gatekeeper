@@ -45,8 +45,8 @@ func TestHandoffKeepsTheSessionStart(t *testing.T) {
 	ctx := context.Background()
 	store, conn := handoffStore(t)
 	token, _ := store.Create(ctx, "user-1", "session-1", "app.example.com")
-	if _, started, err := store.Redeem(ctx, token, "app.example.com"); err != nil || started.Unix() != 1000 {
-		t.Fatalf("redeem = %v, %v, want the session start", started, err)
+	if _, from, err := store.Redeem(ctx, token, "app.example.com"); err != nil || from.Started.Unix() != 1000 {
+		t.Fatalf("redeem = %v, %v, want the session start", from.Started, err)
 	}
 	if _, err := store.Create(ctx, "user-1", "other", "app.example.com"); err == nil {
 		t.Error("a handoff was made without a session")

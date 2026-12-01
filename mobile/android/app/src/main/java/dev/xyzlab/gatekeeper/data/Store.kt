@@ -11,24 +11,27 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-data class PendingSignIn(val base: String, val verifier: String, val state: String)
+data class PendingSignIn(val base: String, val verifier: String, val state: String, val at: Long)
 
 class Store(context: Context) {
     private val prefs = context.getSharedPreferences("gatekeeper", Context.MODE_PRIVATE)
 
-    var base: String?
-        get() = prefs.getString("base", null)
-        set(value) = prefs.edit { putString("base", value) }
+    val base: String? get() = prefs.getString("base", null)
+
+    fun signIn(base: String, token: String) {
+        val sealed = encrypt(token)
+        prefs.edit(commit = true) { putString("base", base).putString("token", sealed).remove("pending") }
+    }
 
     var token: String?
         get() = prefs.getString("token", null)?.let(::decrypt)
         set(value) = prefs.edit(commit = true) { putString("token", value?.let(::encrypt)) }
 
     var pending: PendingSignIn?
-        get() = prefs.getString("pending", null)?.let(::decrypt)?.split('\n')?.takeIf { it.size == 3 }
-            ?.let { PendingSignIn(it[0], it[1], it[2]) }
+        get() = prefs.getString("pending", null)?.let(::decrypt)?.split('\n')?.takeIf { it.size == 4 }
+            ?.let { PendingSignIn(it[0], it[1], it[2], it[3].toLongOrNull() ?: 0) }
         set(value) = prefs.edit(commit = true) {
-            putString("pending", value?.let { encrypt("${it.base}\n${it.verifier}\n${it.state}") })
+            putString("pending", value?.let { encrypt("${it.base}\n${it.verifier}\n${it.state}\n${it.at}") })
         }
 
     var theme: String

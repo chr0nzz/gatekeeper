@@ -52,7 +52,7 @@ class DemoApi : GateApi {
         if (new.length < 12) throw ApiException.Refused("password must be at least 12 characters")
         devices = devices.filter { it.current }
     }
-    override suspend fun checkQr(token: String) = Unit
+    override suspend fun checkQr(token: String) = QrAsker("Firefox · Linux", "10.0.1.40")
     override suspend fun approveQr(token: String) {
         devices = devices + Device("d${devices.size + 9}", "Firefox · Linux", "10.0.1.40", System.currentTimeMillis() / 1000)
     }

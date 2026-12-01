@@ -25,15 +25,42 @@ const (
 	evilBinding = "someone-elses-browser"
 )
 
+func queriesQRDB(t *testing.T) *sql.DB {
+	t.Helper()
+	conn := queriesTestDB(t)
+	if _, err := conn.Exec(`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen) VALUES ('session-1', 'user-1', '{}', 1000, 99999999999, 1000)`); err != nil {
+		t.Fatal(err)
+	}
+	return conn
+}
+
+func TestQRTokenConsumeFollowsItsSession(t *testing.T) {
+	ctx := context.Background()
+	conn := queriesQRDB(t)
+	store := NewQRTokenStore(conn)
+	for _, approver := range [][2]string{{"user-1", "gone"}, {"user-2", "session-1"}, {"user-1", ""}} {
+		id, _ := store.Create(ctx, "", "", goodBinding, "", "")
+		store.Approve(ctx, id, approver[0], approver[1])
+		if tok, _ := store.Consume(ctx, id, goodBinding); tok != nil {
+			t.Errorf("consumed for %v", approver)
+		}
+	}
+	id, _ := store.Create(ctx, "", "", goodBinding, "", "")
+	store.Approve(ctx, id, "user-1", "session-1")
+	if tok, _ := store.Consume(ctx, id, goodBinding); tok == nil || tok.Started != 1000 || tok.SessionID != "session-1" {
+		t.Errorf("consumed %+v", tok)
+	}
+}
+
 func TestQRTokenConsumedOnce(t *testing.T) {
 	ctx := context.Background()
-	store := NewQRTokenStore(queriesTestDB(t))
+	store := NewQRTokenStore(queriesQRDB(t))
 
-	id, err := store.Create(ctx, "", "", goodBinding)
+	id, err := store.Create(ctx, "", "", goodBinding, "", "")
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if err := store.Approve(ctx, id, "user-1"); err != nil {
+	if err := store.Approve(ctx, id, "user-1", "session-1"); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 
@@ -56,10 +83,10 @@ func TestQRTokenConsumedOnce(t *testing.T) {
 
 func TestQRTokenRequiresMatchingBinding(t *testing.T) {
 	ctx := context.Background()
-	store := NewQRTokenStore(queriesTestDB(t))
+	store := NewQRTokenStore(queriesQRDB(t))
 
-	id, _ := store.Create(ctx, "", "", goodBinding)
-	store.Approve(ctx, id, "user-1")
+	id, _ := store.Create(ctx, "", "", goodBinding, "", "")
+	store.Approve(ctx, id, "user-1", "session-1")
 
 	if tok, _ := store.Consume(ctx, id, evilBinding); tok != nil {
 		t.Fatal("token claimed by a browser that did not start the flow")
@@ -74,9 +101,9 @@ func TestQRTokenRequiresMatchingBinding(t *testing.T) {
 
 func TestQRTokenNotConsumableBeforeApproval(t *testing.T) {
 	ctx := context.Background()
-	store := NewQRTokenStore(queriesTestDB(t))
+	store := NewQRTokenStore(queriesQRDB(t))
 
-	id, _ := store.Create(ctx, "", "", goodBinding)
+	id, _ := store.Create(ctx, "", "", goodBinding, "", "")
 	if tok, _ := store.Consume(ctx, id, goodBinding); tok != nil {
 		t.Fatal("pending token was consumed before approval")
 	}
@@ -84,10 +111,10 @@ func TestQRTokenNotConsumableBeforeApproval(t *testing.T) {
 
 func TestQRTokenConcurrentConsumeYieldsOneWinner(t *testing.T) {
 	ctx := context.Background()
-	store := NewQRTokenStore(queriesTestDB(t))
+	store := NewQRTokenStore(queriesQRDB(t))
 
-	id, _ := store.Create(ctx, "", "", goodBinding)
-	store.Approve(ctx, id, "user-1")
+	id, _ := store.Create(ctx, "", "", goodBinding, "", "")
+	store.Approve(ctx, id, "user-1", "session-1")
 
 	var mu sync.Mutex
 	wins := 0
