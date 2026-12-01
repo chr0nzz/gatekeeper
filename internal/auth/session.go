@@ -13,7 +13,10 @@ import (
 	"time"
 )
 
-const sessionCookieName = "gk_session"
+const (
+	sessionCookieName = "gk_session"
+	kindApp           = "app"
+)
 
 // SessionData holds the data stored server-side for a session.
 type SessionData struct {
@@ -31,6 +34,7 @@ type SessionStore struct {
 	db           *sql.DB
 	getTTL       func() time.Duration
 	getMaxAge    func() time.Duration
+	getAppTTL    func() time.Duration
 	cookieDomain string
 }
 
@@ -42,6 +46,18 @@ func NewSessionStore(db *sql.DB, getTTL func() time.Duration, cookieDomain strin
 // SetMaxAge installs the limit after which a session ends even when it is in use. Zero means no limit.
 func (s *SessionStore) SetMaxAge(fn func() time.Duration) {
 	s.getMaxAge = fn
+}
+
+// SetAppTTL installs how long the mobile app stays signed in without use.
+func (s *SessionStore) SetAppTTL(fn func() time.Duration) {
+	s.getAppTTL = fn
+}
+
+func (s *SessionStore) ttl(kind string) time.Duration {
+	if kind == kindApp && s.getAppTTL != nil {
+		return s.getAppTTL()
+	}
+	return s.getTTL()
 }
 
 // cookieLife outlasts the server session, which ends on its own when it is idle for too long.
@@ -70,33 +86,52 @@ func (s *SessionStore) CreateForHost(w http.ResponseWriter, r *http.Request, dat
 	return s.create(w, r, data, "", started)
 }
 
-func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data SessionData, domain string, started time.Time) (string, error) {
-	token, err := randomToken(32)
+// CreateStarted is Create for a sign-in that happened earlier.
+func (s *SessionStore) CreateStarted(w http.ResponseWriter, r *http.Request, data SessionData, started time.Time) (string, error) {
+	return s.create(w, r, data, s.cookieDomain, started)
+}
+
+// CreateApp starts a session for the mobile app and returns its token, which no cookie can carry.
+func (s *SessionStore) CreateApp(r *http.Request, userID string, started time.Time) (string, error) {
+	token, _, err := s.insert(r, SessionData{UserID: userID}, kindApp, started)
+	return token, err
+}
+
+func (s *SessionStore) insert(r *http.Request, data SessionData, kind string, started time.Time) (token, id string, err error) {
+	token, err = randomToken(32)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	id := hashToken(token)
+	id = hashToken(token)
 	raw, err := json.Marshal(data)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	now := time.Now()
-	expires := now.Add(s.getTTL())
+	expires := now.Add(s.ttl(kind))
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	ua := r.UserAgent()
 	_, err = s.db.ExecContext(r.Context(),
-		`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen, ip, user_agent) VALUES (?,?,?,?,?,?,?,?)`,
-		id, data.UserID, string(raw), started.Unix(), expires.Unix(), now.Unix(), ip, ua,
+		`INSERT INTO sessions (id, user_id, data, created_at, expires_at, last_seen, ip, user_agent, kind) VALUES (?,?,?,?,?,?,?,?,?)`,
+		id, data.UserID, string(raw), started.Unix(), expires.Unix(), now.Unix(), ip, ua, kind,
 	)
 	if err != nil {
-		return "", fmt.Errorf("create session: %w", err)
+		return "", "", fmt.Errorf("create session: %w", err)
+	}
+	return token, id, nil
+}
+
+func (s *SessionStore) create(w http.ResponseWriter, r *http.Request, data SessionData, domain string, started time.Time) (string, error) {
+	token, id, err := s.insert(r, data, "", started)
+	if err != nil {
+		return "", err
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookieName,
 		Value:    token,
 		Path:     "/",
 		Domain:   domain,
-		Expires:  now.Add(s.cookieLife()),
+		Expires:  time.Now().Add(s.cookieLife()),
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
@@ -115,13 +150,26 @@ func (s *SessionStore) GetForHost(r *http.Request, host string) (*SessionData, s
 	if err != nil {
 		return nil, "", nil
 	}
-	id := hashToken(cookie.Value)
+	return s.load(r, cookie.Value, "", host)
+}
+
+// GetApp retrieves and renews the mobile app's session from its bearer token.
+func (s *SessionStore) GetApp(r *http.Request) (*SessionData, string, error) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" {
+		return nil, "", nil
+	}
+	return s.load(r, token, kindApp, "")
+}
+
+func (s *SessionStore) load(r *http.Request, token, kind, host string) (*SessionData, string, error) {
+	id := hashToken(token)
 	now := time.Now()
 	var raw string
 	var createdAt int64
-	err = s.db.QueryRowContext(r.Context(),
-		`SELECT data, created_at FROM sessions WHERE id=? AND expires_at>?`,
-		id, now.Unix(),
+	err := s.db.QueryRowContext(r.Context(),
+		`SELECT data, created_at FROM sessions WHERE id=? AND expires_at>? AND kind=?`,
+		id, now.Unix(), kind,
 	).Scan(&raw, &createdAt)
 	if err == sql.ErrNoRows {
 		return nil, "", nil
@@ -136,7 +184,7 @@ func (s *SessionStore) GetForHost(r *http.Request, host string) (*SessionData, s
 	if data.Host != "" && data.Host != host {
 		return nil, "", nil
 	}
-	expires := now.Add(s.getTTL())
+	expires := now.Add(s.ttl(kind))
 	if limit := s.maxAge(); limit > 0 {
 		end := time.Unix(createdAt, 0).Add(limit)
 		if !now.Before(end) {
@@ -190,9 +238,14 @@ type SessionInfo struct {
 	Current   bool
 }
 
+// DeviceName describes the device behind a user agent.
+func DeviceName(ua string) string { return parseDevice(ua) }
+
 func parseDevice(ua string) string {
 	browser := "Unknown"
 	switch {
+	case strings.HasPrefix(ua, "GateKeeperApp/"):
+		browser = "GateKeeper app"
 	case strings.Contains(ua, "Edg/") || strings.Contains(ua, "Edge/"):
 		browser = "Edge"
 	case strings.Contains(ua, "Firefox/"):
@@ -263,6 +316,7 @@ func (s *SessionStore) RevokeUser(ctx context.Context, userID, exceptID string) 
 	for _, q := range []string{
 		`DELETE FROM handoff_tokens WHERE user_id=?`,
 		`DELETE FROM qr_login_tokens WHERE user_id=?`,
+		`DELETE FROM app_grants WHERE user_id=?`,
 	} {
 		if _, err := s.db.ExecContext(ctx, q, userID); err != nil {
 			return err

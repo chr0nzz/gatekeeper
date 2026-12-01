@@ -127,6 +127,13 @@ func main() {
 		return time.Duration(days) * 24 * time.Hour
 	}
 	sessionStore.SetMaxAge(sessionMaxAge)
+	sessionStore.SetAppTTL(func() time.Duration {
+		days, err := strconv.Atoi(settingsStore.Get(context.Background(), "app_session_days", "30"))
+		if err != nil || days < 1 {
+			days = 30
+		}
+		return time.Duration(days) * 24 * time.Hour
+	})
 
 	envSMTP := mailer.Settings{
 		Host: cfg.SMTPHost, Port: cfg.SMTPPort,
@@ -180,6 +187,7 @@ func main() {
 
 	policyStore := queries.NewPolicyStore(database)
 	handoffStore := auth.NewHandoffStore(database)
+	appGrantStore := auth.NewAppGrantStore(database)
 	redirectPolicy := auth.NewRedirectPolicy(cfg.BaseURL, cfg.AdminURL, cfg.CookieDomain, cfg.RedirectAllowedHosts)
 	redirectPolicy.SetExtraHosts(func() []string {
 		return auth.ParseHostList(settingsStore.Get(context.Background(), "redirect_allowed_hosts", ""))
@@ -359,6 +367,7 @@ func main() {
 		for range ticker.C {
 			sessionStore.CleanExpired(context.Background())
 			handoffStore.CleanExpired(context.Background())
+			appGrantStore.CleanExpired(context.Background())
 		}
 	}()
 

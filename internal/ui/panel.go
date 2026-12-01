@@ -16,11 +16,13 @@ const (
 )
 
 var panelMsgs = map[string]string{
-	"password": "Password changed. All other sessions have been signed out.",
-	"passkey":  "Passkey added.",
-	"asked":    "Request sent. An admin will look at it.",
-	"name":     "Name saved.",
-	"picture":  "Picture saved.",
+	"password":   "Password changed. All other sessions have been signed out.",
+	"passkey":    "Passkey added.",
+	"asked":      "Request sent. An admin will look at it.",
+	"name":       "Name saved.",
+	"picture":    "Picture saved.",
+	"phone":      "The phone is signed in.",
+	"phone_late": "That took too long. Add the phone again.",
 }
 
 type ringDash struct {
@@ -34,6 +36,7 @@ type securityView struct {
 	Password  bool
 	Recovery  int
 	Dashes    []ringDash
+	Sides     []int
 	Headline  string
 	Open      string
 	Hint      string
@@ -92,7 +95,8 @@ func (h *Handlers) security(ctx context.Context, user *queries.User) securityVie
 	}
 	codes := min(ringSide, (v.Recovery*ringSide+recoveryCodes-1)/recoveryCodes)
 	open := 0
-	for side, lit := range []int{full(len(v.Passkeys) > 0), full(v.TOTP), full(v.Password), codes} {
+	v.Sides = []int{full(len(v.Passkeys) > 0), full(v.TOTP), full(v.Password), codes}
+	for side, lit := range v.Sides {
 		if lit < ringSide {
 			open++
 		}
@@ -152,30 +156,35 @@ func (h *Handlers) GetSecurity(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handlers) GetDevices(w http.ResponseWriter, r *http.Request) {
-	user, sessID := h.panelUser(w, r)
-	if user == nil {
-		return
-	}
-	type account struct {
-		socialProviderMeta
-		ID, Email string
-		Last      bool
-	}
-	linked, _ := h.socialAccounts.ListByUser(r.Context(), user.ID)
-	var accounts []account
-	for _, p := range h.enabledSocialProviders(r.Context()) {
-		item := account{socialProviderMeta: p}
+type linkedAccount struct {
+	socialProviderMeta
+	ID, Email string
+	Last      bool
+}
+
+func (h *Handlers) accounts(ctx context.Context, user *queries.User) []linkedAccount {
+	linked, _ := h.socialAccounts.ListByUser(ctx, user.ID)
+	var out []linkedAccount
+	for _, p := range h.enabledSocialProviders(ctx) {
+		item := linkedAccount{socialProviderMeta: p}
 		for _, l := range linked {
 			if l.Provider == p.Name {
 				item.ID, item.Email = l.ID, l.ProviderEmail
 				item.Last = user.PasswordHash == "" && len(linked) == 1
 			}
 		}
-		accounts = append(accounts, item)
+		out = append(out, item)
+	}
+	return out
+}
+
+func (h *Handlers) GetDevices(w http.ResponseWriter, r *http.Request) {
+	user, sessID := h.panelUser(w, r)
+	if user == nil {
+		return
 	}
 	sessions, _ := h.sessions.ListUserSessions(r.Context(), user.ID, sessID)
-	h.renderPanel(w, r, "devices", user, map[string]interface{}{"Sessions": sessions, "Accounts": accounts})
+	h.renderPanel(w, r, "devices", user, map[string]interface{}{"Sessions": sessions, "Accounts": h.accounts(r.Context(), user)})
 }
 
 func (h *Handlers) GetEditProfile(w http.ResponseWriter, r *http.Request) {

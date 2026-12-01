@@ -160,6 +160,8 @@ func signInPhrase(event, detail, actor string) string {
 		return "to the admin panel with a passkey"
 	case "login.qr":
 		return "by phone"
+	case "login.app":
+		return "to the phone app"
 	case "login.social":
 		if actor != "" {
 			return "with " + strings.ToUpper(actor[:1]) + actor[1:]
@@ -192,7 +194,7 @@ func (h *Handlers) dayEntries(ctx context.Context, start, end time.Time, apps []
 		`SELECT a.event, COALESCE(u.id,''), COALESCE(NULLIF(u.display_name,''), u.email, NULLIF(au.display_name,''), au.email, ''), COALESCE(a.actor_id,''), COALESCE(a.detail,''), a.created_at
 		 FROM audit_log a LEFT JOIN users u ON u.id=a.user_id LEFT JOIN admin_users au ON au.id=a.user_id
 		 WHERE a.created_at>=? AND a.created_at<?
-		   AND a.event IN ('login.success','login.passkey','login.social','login.qr','admin.login','admin.login.passkey','login.failure','otp.failed','totp.failed','forwardauth.denied','admin.login_failed')
+		   AND a.event IN ('login.success','login.passkey','login.social','login.qr','login.app','admin.login','admin.login.passkey','login.failure','otp.failed','totp.failed','forwardauth.denied','admin.login_failed')
 		 ORDER BY a.created_at`, start.Unix(), end.Unix())
 	if err != nil {
 		return nil, err
@@ -422,7 +424,7 @@ func (h *Handlers) GetDashboard(w http.ResponseWriter, r *http.Request) {
 		var users int
 		h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&users)
 		var signIns int
-		h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE event IN ('login.success','login.passkey','login.social','login.qr')`).Scan(&signIns)
+		h.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM audit_log WHERE event IN ('login.success','login.passkey','login.social','login.qr','login.app')`).Scan(&signIns)
 		data["NewInstall"] = signIns == 0 && (users == 0 || len(apps) == 0)
 		data["HasUsers"] = users > 0
 		data["HasApps"] = len(apps) > 0

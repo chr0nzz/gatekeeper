@@ -44,6 +44,7 @@ var settingSections = map[string]settingSection{
 		Numbers: map[string]settingNumber{
 			"session_ttl_hours":    {"The sign-out time", 1, 720},
 			"session_max_days":     {"The longest session", 0, 3650},
+			"app_session_days":     {"The app sign-out time", 1, 365},
 			"audit_retention_days": {"The log", 0, 3650},
 		}},
 	"look":      {Title: "Look", Text: []string{"login_app_name", "login_tagline", "login_logo_url"}},
@@ -71,7 +72,7 @@ func (h *Handlers) settingValues(ctx context.Context) map[string]string {
 		"smtp_from": h.envSMTP.From, "smtp_tls": h.envSMTP.TLS, "email_accent_color": "#0b7f66",
 		"registration_mode": h.envDefaults.RegistrationMode, "registration_allowed_domains": h.envDefaults.RegistrationAllowedDomains,
 		"allowed_email_domains": h.envDefaults.AllowedDomains, "key_requests_enabled": "1",
-		"session_ttl_hours": strconv.Itoa(h.envDefaults.SessionTTLHours), "session_max_days": "30", "audit_retention_days": "90",
+		"session_ttl_hours": strconv.Itoa(h.envDefaults.SessionTTLHours), "session_max_days": "30", "app_session_days": "30", "audit_retention_days": "90",
 	}
 	out := map[string]string{"password_min_length": strconv.Itoa(h.passwordPolicy(ctx).MinLength)}
 	for _, section := range settingSections {
@@ -207,7 +208,7 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 	return []systemTile{
 		email, backups, social, signup,
 		{"Passwords", rules, "/system/passwords", state(changed)},
-		{"Sessions", session, "/system/sessions", state(v["session_ttl_hours"] != "8" || v["session_max_days"] != "30" || v["audit_retention_days"] != "90")},
+		{"Sessions", session, "/system/sessions", state(v["session_ttl_hours"] != "8" || v["session_max_days"] != "30" || v["app_session_days"] != "30" || v["audit_retention_days"] != "90")},
 		notifications,
 		{"Admins", peopleCount(h.admins.Count(ctx)), "/admins", "on-soft"},
 		{"Look", choose(look, lookText), "/system/look", state(look)},

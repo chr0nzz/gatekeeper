@@ -45,6 +45,20 @@ func (h *HandoffStore) Create(ctx context.Context, userID, sessionID, targetHost
 	return raw, nil
 }
 
+// Peek returns the user of a handoff token without using it up.
+func (h *HandoffStore) Peek(ctx context.Context, raw, host string) (string, error) {
+	now := time.Now().Unix()
+	var userID string
+	err := h.db.QueryRowContext(ctx,
+		`SELECT user_id FROM handoff_tokens WHERE id=? AND used_at IS NULL AND expires_at>? AND target_host=?
+		   AND EXISTS (SELECT 1 FROM sessions s WHERE s.id=handoff_tokens.session_id AND s.expires_at>?)`,
+		hashToken(raw), now, host, now).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrHandoffInvalid
+	}
+	return userID, err
+}
+
 // Redeem consumes a handoff token exactly once and returns its user and when their session started.
 func (h *HandoffStore) Redeem(ctx context.Context, raw, host string) (string, time.Time, error) {
 	now := time.Now().Unix()

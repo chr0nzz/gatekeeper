@@ -192,7 +192,7 @@ func (u *UserStore) Approve(ctx context.Context, userID string) error {
 var userOwnedTables = []string{
 	"sessions", "otps", "otp_lockouts", "totp_recovery_codes", "passkeys",
 	"password_reset_tokens", "trusted_devices", "policy_members", "group_members",
-	"social_accounts", "qr_login_tokens", "handoff_tokens", "oidc_tokens", "oidc_auth_requests",
+	"social_accounts", "qr_login_tokens", "handoff_tokens", "app_grants", "oidc_tokens", "oidc_auth_requests",
 	"app_access", "app_opens", "key_requests",
 }
 

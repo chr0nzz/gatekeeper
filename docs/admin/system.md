@@ -34,6 +34,7 @@ The shortest password allowed (8 to 128, normally 12), and whether it needs a ca
 | Field | Meaning |
 |---|---|
 | Sign out after this many hours without use | Normally 8, at most 720 |
+| Sign out the phone app after this many days without use | Normally 30, at most 365 |
 | Sign in again after this many days | Even for people who use it every day. Normally 30. 0 means no limit. |
 | Keep the log for this many days | Normally 90. 0 keeps everything. |
 

@@ -1,0 +1,163 @@
+package auth
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"math/big"
+	"time"
+)
+
+const (
+	GrantCode     = "code"
+	GrantWaiting  = "waiting"
+	GrantScanned  = "scanned"
+	GrantApproved = "approved"
+
+	grantTTL = 2 * time.Minute
+)
+
+// ErrGrantInvalid is returned for a grant that is unknown, used, expired or belongs to an ended session.
+var ErrGrantInvalid = errors.New("invalid or expired")
+
+// AppGrantStore lets a signed-in browser hand a sign-in to the mobile app.
+type AppGrantStore struct {
+	db *sql.DB
+}
+
+// AppGrant is a phone waiting to be let in.
+type AppGrant struct {
+	Status string
+	Number string
+	Device string
+	IP     string
+}
+
+// NewAppGrantStore creates an AppGrantStore.
+func NewAppGrantStore(db *sql.DB) *AppGrantStore {
+	return &AppGrantStore{db: db}
+}
+
+const grantLive = ` AND expires_at>?
+	AND EXISTS (SELECT 1 FROM users u WHERE u.id=app_grants.user_id AND u.disabled=0)
+	AND EXISTS (SELECT 1 FROM sessions s WHERE s.id=app_grants.session_id AND s.expires_at>?)`
+
+func (g *AppGrantStore) create(ctx context.Context, userID, sessionID, status, challenge string) (string, error) {
+	raw, err := randomToken(32)
+	if err != nil {
+		return "", err
+	}
+	_, err = g.db.ExecContext(ctx,
+		`INSERT INTO app_grants (id, user_id, session_id, status, challenge, expires_at) VALUES (?,?,?,?,?,?)`,
+		hashToken(raw), userID, sessionID, status, challenge, time.Now().Add(grantTTL).Unix())
+	return raw, err
+}
+
+// CreateCode issues a code that only the holder of the challenge's verifier can redeem.
+func (g *AppGrantStore) CreateCode(ctx context.Context, userID, sessionID, challenge string) (string, error) {
+	return g.create(ctx, userID, sessionID, GrantCode, challenge)
+}
+
+// CreatePairing issues the token shown as a QR code.
+func (g *AppGrantStore) CreatePairing(ctx context.Context, userID, sessionID string) (string, error) {
+	return g.create(ctx, userID, sessionID, GrantWaiting, "")
+}
+
+func (g *AppGrantStore) take(ctx context.Context, where string, args ...any) (userID string, started time.Time, err error) {
+	now := time.Now().Unix()
+	var at int64
+	err = g.db.QueryRowContext(ctx,
+		`DELETE FROM app_grants WHERE `+where+grantLive+`
+		 RETURNING user_id, (SELECT created_at FROM sessions s WHERE s.id=app_grants.session_id)`,
+		append(args, now, now)...).Scan(&userID, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrGrantInvalid
+	}
+	return userID, time.Unix(at, 0), err
+}
+
+// RedeemCode consumes a code and returns its user and when their session started.
+func (g *AppGrantStore) RedeemCode(ctx context.Context, code, verifier string) (string, time.Time, error) {
+	sum := sha256.Sum256([]byte(verifier))
+	return g.take(ctx, `id=? AND status='code' AND challenge=?`, hashToken(code), base64.RawURLEncoding.EncodeToString(sum[:]))
+}
+
+// Claim records the phone that scanned a pairing and returns its secret and the number both screens show.
+func (g *AppGrantStore) Claim(ctx context.Context, token, device, ip string) (secret, number string, err error) {
+	if secret, err = randomToken(32); err != nil {
+		return "", "", err
+	}
+	n, err := rand.Int(rand.Reader, big.NewInt(100))
+	if err != nil {
+		return "", "", err
+	}
+	number = fmt.Sprintf("%02d", n)
+	now := time.Now()
+	res, err := g.db.ExecContext(ctx,
+		`UPDATE app_grants SET status='scanned', secret=?, number=?, device=?, ip=?, expires_at=? WHERE id=? AND status='waiting'`+grantLive,
+		hashToken(secret), number, device, ip, now.Add(grantTTL).Unix(), hashToken(token), now.Unix(), now.Unix())
+	if err != nil {
+		return "", "", err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return "", "", ErrGrantInvalid
+	}
+	return secret, number, nil
+}
+
+// Pairing returns a pairing made by a session.
+func (g *AppGrantStore) Pairing(ctx context.Context, token, sessionID string) (*AppGrant, error) {
+	var p AppGrant
+	now := time.Now().Unix()
+	err := g.db.QueryRowContext(ctx,
+		`SELECT status, number, device, ip FROM app_grants WHERE id=? AND session_id=? AND status!='code'`+grantLive,
+		hashToken(token), sessionID, now, now).Scan(&p.Status, &p.Number, &p.Device, &p.IP)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrGrantInvalid
+	}
+	return &p, err
+}
+
+// Approve lets in the phone that scanned a pairing.
+func (g *AppGrantStore) Approve(ctx context.Context, token, sessionID string) error {
+	now := time.Now().Unix()
+	res, err := g.db.ExecContext(ctx,
+		`UPDATE app_grants SET status='approved' WHERE id=? AND session_id=? AND status='scanned'`+grantLive,
+		hashToken(token), sessionID, now, now)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return ErrGrantInvalid
+	}
+	return nil
+}
+
+// Cancel removes a pairing made by a session.
+func (g *AppGrantStore) Cancel(ctx context.Context, token, sessionID string) {
+	g.db.ExecContext(ctx, `DELETE FROM app_grants WHERE id=? AND session_id=?`, hashToken(token), sessionID)
+}
+
+// RedeemPairing consumes an approved pairing. It reports waiting while nobody has answered yet.
+func (g *AppGrantStore) RedeemPairing(ctx context.Context, secret string) (userID string, started time.Time, waiting bool, err error) {
+	userID, started, err = g.take(ctx, `secret=? AND status='approved'`, hashToken(secret))
+	if !errors.Is(err, ErrGrantInvalid) {
+		return userID, started, false, err
+	}
+	now := time.Now().Unix()
+	var n int
+	if scanErr := g.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM app_grants WHERE secret=? AND status='scanned'`+grantLive, hashToken(secret), now, now).Scan(&n); scanErr != nil {
+		return "", time.Time{}, false, scanErr
+	}
+	return "", time.Time{}, n > 0, err
+}
+
+// CleanExpired removes grants nobody redeemed.
+func (g *AppGrantStore) CleanExpired(ctx context.Context) {
+	g.db.ExecContext(ctx, `DELETE FROM app_grants WHERE expires_at<?`, time.Now().Unix())
+}

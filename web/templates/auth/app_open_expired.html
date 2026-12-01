@@ -1,0 +1,13 @@
+{{template "base" .}}
+{{define "title"}}Link too old - GateKeeper{{end}}
+{{define "content"}}
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    {{template "gate-logo" .}}
+    <h1>This link<br><span>is too old</span></h1>
+    <p>Go back to the GateKeeper app and tap it again.</p>
+  </main>
+</div>
+<script src="/static/js/theme.js"></script>
+{{end}}

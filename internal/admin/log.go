@@ -31,7 +31,7 @@ type logDay struct {
 }
 
 var logViews = map[string][]string{
-	"in":      {"login.success", "login.passkey", "login.social", "login.qr", "login.handoff", "app.opened", "admin.login", "admin.login.passkey"},
+	"in":      {"login.success", "login.passkey", "login.social", "login.qr", "login.app", "login.handoff", "app.opened", "admin.login", "admin.login.passkey"},
 	"refused": {"login.failure", "admin.login_failed", "otp.failed", "otp.send_failed", "totp.failed", "forwardauth.denied", "password.reset_invalid", "admin.api_key_denied"},
 }
 
@@ -39,6 +39,8 @@ var logViews = map[string][]string{
 var logPhrases = map[string]string{
 	"login.failure":             "was refused",
 	"login.handoff":             "reached another site",
+	"login.app":                 "signed in to the phone app",
+	"login.app_browser":         "opened the browser from the phone app",
 	"login.qr_approved":         "approved a sign-in by phone",
 	"admin.login":               "signed in to the admin panel",
 	"admin.login.passkey":       "signed in to the admin panel with a passkey",

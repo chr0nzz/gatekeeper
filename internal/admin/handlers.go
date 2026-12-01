@@ -955,7 +955,7 @@ func loginMethod(event, detail string) (string, string) {
 		return "Email OTP", "method-emailotp"
 	case "login.qr", "login.qr_approved":
 		return "QR code", "method-qr"
-	case "login.handoff":
+	case "login.handoff", "login.app", "login.app_browser":
 		return "SSO", "method-sso"
 	case "login.success":
 		switch detail {

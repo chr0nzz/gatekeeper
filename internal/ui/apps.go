@@ -73,15 +73,19 @@ func (h *Handlers) PostAskForKey(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	added, err := h.apps.RequestKey(r.Context(), data.UserID, app.Key)
-	if err != nil {
+	if err := h.askForKey(r, data.UserID, app); err != nil {
 		http.Error(w, "Could not send the request", http.StatusInternalServerError)
 		return
 	}
-	if added {
-		h.auditLog.Log(r.Context(), "key.requested", data.UserID, "", r.RemoteAddr, app.Name)
-	}
 	http.Redirect(w, r, "/?success=asked", http.StatusSeeOther)
+}
+
+func (h *Handlers) askForKey(r *http.Request, userID string, app *queries.App) error {
+	added, err := h.apps.RequestKey(r.Context(), userID, app.Key)
+	if err == nil && added {
+		h.auditLog.Log(r.Context(), "key.requested", userID, "", r.RemoteAddr, app.Name)
+	}
+	return err
 }
 
 func (h *Handlers) renderAskList(w http.ResponseWriter, r *http.Request) {

@@ -8,7 +8,7 @@
     <h1>{{if eq (len .Sessions) 1}}1 device.<br><span>Just this one.</span>{{else}}{{len .Sessions}} devices.<br><span>All yours?</span>{{end}}</h1>
     <p class="lede">If you do not know one, sign it out and change your password.</p>
     {{template "panel-flash" .}}
-    {{if gt (len .Sessions) 1}}<div class="btns"><form method="POST" action="/sessions/revoke-others"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="btn btn-danger btn-lg" data-confirm="Sign out on every other device?">Sign out the others</button></form></div>{{end}}
+    <div class="btns"><form method="POST" action="/devices/add"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="btn btn-primary btn-lg">Add a phone</button></form>{{if gt (len .Sessions) 1}}<form method="POST" action="/sessions/revoke-others"><input type="hidden" name="csrf_token" value="{{$.CSRFToken}}"><button type="submit" class="btn btn-danger btn-lg" data-confirm="Sign out on every other device?">Sign out the others</button></form>{{end}}</div>
   </section>
   <section class="stage stack">
     <h2 class="stage-title">Signed in on</h2>

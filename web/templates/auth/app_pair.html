@@ -1,0 +1,13 @@
+{{template "base" .}}
+{{define "title"}}Open the app - GateKeeper{{end}}
+{{define "content"}}
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    {{template "gate-logo" .}}
+    <h1>Use<br><span>the app</span></h1>
+    <p>Open the GateKeeper app, choose <b>Scan QR</b> and scan this code again.</p>
+  </main>
+</div>
+<script src="/static/js/theme.js"></script>
+{{end}}

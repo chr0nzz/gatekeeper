@@ -25,6 +25,8 @@ The names below are in the CSV file and in [notifications](/admin/notifications)
 | `login.passkey` | User authenticated via passkey |
 | `login.social` | User authenticated via a social provider |
 | `login.qr` | User authenticated by scanning a QR code |
+| `login.app` | Someone signed in to the phone app |
+| `login.app_browser` | The phone app signed in the browser on the same phone |
 | `login.handoff` | An existing sign-in reached a protected site on another domain |
 | `forwardauth.denied` | A signed-in user was refused by a site's rule |
 | `otp.sent` | Email OTP dispatched |

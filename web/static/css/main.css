@@ -1117,3 +1117,4 @@ a.hour-row:hover { border-color: var(--ac); }
 .release-notes strong { color: var(--tx-1); }
 .release-notes a { color: var(--ac); }
 .release-notes code { font-family: var(--font-mono); font-size: 0.88em; background: var(--bg-3); padding: 1px 6px; border-radius: 6px; }
+.pair-number { padding: 12px; border: 2px dashed var(--slot-bd); border-radius: 24px; font-size: 64px; font-weight: 800; letter-spacing: 0.06em; text-align: center; color: var(--ac); }

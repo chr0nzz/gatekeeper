@@ -1,0 +1,20 @@
+{{template "base" .}}
+{{define "title"}}Open in the browser - GateKeeper{{end}}
+{{define "content"}}
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    {{template "gate-logo" .}}
+    <h1>Go on<br><span>in the browser?</span></h1>
+    <p>This browser will be signed in as <b>{{.Email}}</b>.{{if .Other}} It is signed in as <b>{{.Other}}</b> now.{{end}} Say yes only if you just tapped something in the GateKeeper app.</p>
+    <form method="POST" action="/app/open">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="token" value="{{.Token}}">
+      <input type="hidden" name="to" value="{{.To}}">
+      <button type="submit" class="btn btn-primary">Yes, go on</button>
+    </form>
+    <a href="/" class="btn btn-ghost">No</a>
+  </main>
+</div>
+<script src="/static/js/theme.js"></script>
+{{end}}

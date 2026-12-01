@@ -1,0 +1,21 @@
+{{template "base" .}}
+{{define "title"}}Sign in to the app - GateKeeper{{end}}
+{{define "content"}}
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    {{template "gate-logo" .}}
+    <h1>Sign in<br><span>to the app?</span></h1>
+    <p>The GateKeeper app on this device will be signed in as <b>{{.Email}}</b>. Say yes only if you just opened the app.</p>
+    <form method="POST" action="/app/authorize">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <input type="hidden" name="challenge" value="{{.Challenge}}">
+      <input type="hidden" name="state" value="{{.State}}">
+      <button type="submit" name="answer" value="yes" class="btn btn-primary">Yes, sign in</button>
+      <button type="submit" name="answer" value="no" class="btn btn-ghost">No</button>
+      <div class="gate-foot"><button type="submit" name="answer" value="switch" class="link">Sign in as someone else</button></div>
+    </form>
+  </main>
+</div>
+<script src="/static/js/theme.js"></script>
+{{end}}

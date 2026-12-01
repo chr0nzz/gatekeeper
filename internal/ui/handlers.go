@@ -124,6 +124,9 @@ type Handlers struct {
 	redirects      *auth.RedirectPolicy
 	limiter        *loginLimiter
 	codeLimiter    *loginLimiter
+	appLimiter     *loginLimiter
+	passLimiter    *loginLimiter
+	appGrants      *auth.AppGrantStore
 	apps           *queries.AppStore
 	baseURL        string
 	issuer         string
@@ -162,8 +165,10 @@ func New(
 		policies: policies, invites: invites, socialAccounts: socialAccounts,
 		qrTokens: qrTokens, handoff: handoff, redirects: redirects,
 		limiter: newLoginLimiter(), codeLimiter: newLoginLimiter(),
-		apps:    queries.NewAppStore(db),
-		baseURL: baseURL, issuer: issuer,
+		appLimiter: newLoginLimiter(), passLimiter: newLoginLimiter(),
+		appGrants: auth.NewAppGrantStore(db),
+		apps:      queries.NewAppStore(db),
+		baseURL:   baseURL, issuer: issuer,
 		secretKey: secretKey, cookieDomain: cookieDomain,
 	}
 }
@@ -282,11 +287,16 @@ func (h *Handlers) Mount(r chi.Router) {
 	r.Post("/register", h.PostRegister)
 	r.Get("/auth/social/{provider}/begin", h.GetSocialBegin)
 	r.Get("/auth/social/{provider}/callback", h.GetSocialCallback)
+	h.mountApp(r)
 
 	r.Group(func(r chi.Router) {
 		r.Use(h.requireSession)
 		r.Get("/security", h.GetSecurity)
 		r.Get("/devices", h.GetDevices)
+		r.Get("/devices/add", http.RedirectHandler("/devices", http.StatusFound).ServeHTTP)
+		r.Post("/devices/add", h.PostAddPhone)
+		r.Post("/devices/add/status", h.PostAddPhoneStatus)
+		r.Post("/devices/add/answer", h.PostAddPhoneAnswer)
 		r.Get("/profile", h.GetEditProfile)
 		r.Get("/apps/ask", h.GetAskForKey)
 		r.Post("/apps/ask", h.PostAskForKey)
@@ -315,7 +325,7 @@ func (h *Handlers) loginPage(ctx context.Context, redirectURI, oidcRequest strin
 	data := map[string]interface{}{
 		"RedirectURI":     redirectURI,
 		"OIDCRequest":     oidcRequest,
-		"CanRegister":     mode == "open" || mode == "approval",
+		"CanRegister":     (mode == "open" || mode == "approval") && !fromApp(redirectURI),
 		"SocialProviders": h.enabledSocialProviders(ctx),
 	}
 	key := ""
@@ -1066,29 +1076,34 @@ func (h *Handlers) PostProfileAvatar(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	hash := md5.Sum([]byte(strings.ToLower(strings.TrimSpace(user.Email))))
-	gravatarURL := fmt.Sprintf("https://www.gravatar.com/avatar/%x?s=160&d=404", hash)
-	resp, err := httpguard.Client(10 * time.Second).Get(gravatarURL)
-	if err != nil || resp.StatusCode != 200 {
-		http.Redirect(w, r, "/profile?avatar_err=not_found", http.StatusFound)
+	if code := h.fetchAvatar(r.Context(), user); code != "" {
+		http.Redirect(w, r, "/profile?avatar_err="+code, http.StatusFound)
 		return
+	}
+	http.Redirect(w, r, "/profile?success=picture", http.StatusFound)
+}
+
+// fetchAvatar saves the user's Gravatar picture and returns what went wrong, if anything.
+func (h *Handlers) fetchAvatar(ctx context.Context, user *queries.User) string {
+	hash := md5.Sum([]byte(strings.ToLower(strings.TrimSpace(user.Email))))
+	resp, err := httpguard.Client(10 * time.Second).Get(fmt.Sprintf("https://www.gravatar.com/avatar/%x?s=160&d=404", hash))
+	if err != nil {
+		return "not_found"
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "not_found"
+	}
 	imgData, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
 	if err != nil || len(imgData) == 0 {
-		http.Redirect(w, r, "/profile?avatar_err=fetch_failed", http.StatusFound)
-		return
+		return "fetch_failed"
 	}
-	mime := resp.Header.Get("Content-Type")
-	if idx := strings.Index(mime, ";"); idx > 0 {
-		mime = mime[:idx]
-	}
+	mime, _, _ := strings.Cut(resp.Header.Get("Content-Type"), ";")
 	if !strings.HasPrefix(mime, "image/") || mime == "image/svg+xml" {
-		http.Redirect(w, r, "/profile?avatar_err=fetch_failed", http.StatusFound)
-		return
+		return "fetch_failed"
 	}
-	h.users.SetAvatar(r.Context(), sess.UserID, imgData, mime)
-	http.Redirect(w, r, "/profile?success=picture", http.StatusFound)
+	h.users.SetAvatar(ctx, user.ID, imgData, mime)
+	return ""
 }
 
 func (h *Handlers) changePasswordPage(r *http.Request, user *queries.User, errMsg string) map[string]interface{} {
@@ -1116,6 +1131,35 @@ func (h *Handlers) GetChangePassword(w http.ResponseWriter, r *http.Request) {
 	h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, ""))
 }
 
+// changePassword sets a new password, ends every session but keepSession, and returns what went wrong, if anything.
+func (h *Handlers) changePassword(r *http.Request, user *queries.User, keepSession, currentPass, newPass, code string) string {
+	ctx := r.Context()
+	if !h.passLimiter.allow(user.ID) {
+		return "Too many attempts. Try again later."
+	}
+	if auth.VerifyPassword(currentPass, user.PasswordHash) != nil {
+		h.passLimiter.record(user.ID)
+		return "Current password is incorrect"
+	}
+	if err := h.checkPasswordPolicy(ctx, newPass); err != nil {
+		return err.Error()
+	}
+	if user.TOTPEnabled && h.totp.Validate(ctx, user.ID, strings.TrimSpace(code)) != nil {
+		return "Invalid TOTP code"
+	}
+	hash, err := auth.HashPassword(newPass)
+	if err != nil {
+		return err.Error()
+	}
+	if err := h.users.SetPassword(ctx, user.ID, hash, false); err != nil {
+		return "The password could not be saved."
+	}
+	h.revokeUserAccess(ctx, user.ID, keepSession)
+	h.auditLog.Log(ctx, audit.EventPasswordChanged, user.ID, "", r.RemoteAddr, "")
+	h.mailer.SendPasswordChanged(ctx, user.Email)
+	return ""
+}
+
 func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
 	data, sessID, err := h.sessions.Get(r)
 	if err != nil || data == nil {
@@ -1137,38 +1181,14 @@ func (h *Handlers) PostChangePassword(w http.ResponseWriter, r *http.Request) {
 	newPass := r.FormValue("new_password")
 	confirm := r.FormValue("confirm_password")
 
-	if auth.VerifyPassword(current, user.PasswordHash) != nil {
-		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, "Current password is incorrect"))
-		return
-	}
 	if newPass != confirm {
 		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, "Passwords do not match"))
 		return
 	}
-	if err := h.checkPasswordPolicy(r.Context(), newPass); err != nil {
-		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, err.Error()))
+	if msg := h.changePassword(r, user, sessID, current, newPass, r.FormValue("totp_code")); msg != "" {
+		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, msg))
 		return
 	}
-	if user.TOTPEnabled {
-		totpCode := strings.TrimSpace(r.FormValue("totp_code"))
-		if err := h.totp.Validate(r.Context(), user.ID, totpCode); err != nil {
-			h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, "Invalid TOTP code"))
-			return
-		}
-	}
-
-	hash, err := auth.HashPassword(newPass)
-	if err != nil {
-		h.renderCSRF(w, r, "change_password.html", h.changePasswordPage(r, user, err.Error()))
-		return
-	}
-	if err := h.users.SetPassword(r.Context(), user.ID, hash, false); err != nil {
-		http.Error(w, "DB error", http.StatusInternalServerError)
-		return
-	}
-	h.revokeUserAccess(r.Context(), user.ID, sessID)
-	h.auditLog.Log(r.Context(), audit.EventPasswordChanged, user.ID, "", r.RemoteAddr, "")
-	h.mailer.SendPasswordChanged(r.Context(), user.Email)
 	redirectURI := r.FormValue("redirect_uri")
 	if user.ForcePasswordChange && data.OIDCRequestID != "" && redirectURI == data.RedirectURI {
 		if _, err := h.oidcStorage.AuthRequestByID(r.Context(), data.OIDCRequestID); err == nil {
@@ -1822,8 +1842,8 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 			return
 		} else {
 			mode := h.settings.Get(r.Context(), "registration_mode", "disabled")
-			if mode != "open" && mode != "approval" {
-				http.Redirect(w, r, "/login?social_err=no_account", http.StatusFound)
+			if (mode != "open" && mode != "approval") || fromApp(returnTo) {
+				http.Redirect(w, r, "/login?social_err=no_account&redirect_uri="+url.QueryEscape(returnTo), http.StatusFound)
 				return
 			}
 			if !h.registrationDomainAllowed(r, profile.Email) {

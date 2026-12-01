@@ -1,0 +1,34 @@
+{{template "base" .}}
+{{define "title"}}Add a phone - GateKeeper{{end}}
+{{define "content"}}
+<div class="gate">
+  {{template "gate-theme" .}}
+  <main>
+    {{template "gate-back" "/devices"}}
+    <div id="add-phone" data-token="{{.Token}}" data-csrf="{{.CSRFToken}}">
+      <section data-step="waiting" class="ways">
+        <h1>Add<br><span>a phone</span></h1>
+        <p>Open the GateKeeper app and choose <b>Scan QR</b>. The code works once, for 2 minutes.</p>
+        <span class="qr" style="justify-self:start;margin:0"><img src="data:image/png;base64,{{.QR}}" width="220" height="220" alt="QR code"></span>
+      </section>
+      <section data-step="scanned" class="ways" hidden>
+        <h1>Let this phone<br><span>in?</span></h1>
+        <p><b data-device></b> at <span data-ip></span> scanned the code. Say yes only if your phone shows this number.</p>
+        <div class="pair-number" data-number></div>
+        <form method="POST" action="/devices/add/answer">
+          <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+          <input type="hidden" name="token" value="{{.Token}}">
+          <button type="submit" name="answer" value="yes" class="btn btn-primary">Yes, let it in</button>
+          <button type="submit" name="answer" value="no" class="btn btn-ghost">No</button>
+        </form>
+      </section>
+      <section data-step="expired" class="ways" hidden>
+        <h1>The code<br><span>is too old</span></h1>
+        <form method="POST" action="/devices/add"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-primary">Make a new one</button></form>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="/static/js/add_phone.js"></script>
+<script src="/static/js/theme.js"></script>
+{{end}}

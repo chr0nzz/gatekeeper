@@ -1,4 +1,5 @@
 docs/
+mobile/
 docs/node_modules/
 docs/.astro/
 *.md

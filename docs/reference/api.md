@@ -38,6 +38,40 @@ description: Every address GateKeeper answers on.
 | `GET` `POST` | `/profile/totp/disable` | Remove the authenticator |
 | `GET` | `/register/passkey` | Add a passkey |
 
+## Phone app
+
+The app sends its token in the `Authorization` header as `Bearer`. It does not use cookies. Answers are JSON (a plain text format for data). Errors look like `{"error": "..."}`.
+
+| Method | Path | What it is |
+|---|---|---|
+| `GET` | `/app/info` | Tells the app that this is GateKeeper |
+| `GET` `POST` | `/app/authorize` | Asks whether to sign in to the app |
+| `POST` | `/app/api/token` | Swaps a sign-in code for a token |
+| `POST` | `/devices/add` | Makes a QR code for a phone |
+| `POST` | `/devices/add/status` | Checks whether a phone scanned it |
+| `POST` | `/devices/add/answer` | Lets the phone in, or not |
+| `GET` | `/app/pair` | Where the QR code points |
+| `POST` | `/app/api/pair` | The phone scanned the code |
+| `POST` | `/app/api/pair/poll` | The phone checks for the answer |
+| `GET` `POST` | `/app/open` | Opens a page in the browser from the app |
+| `GET` | `/app/api/state` | Everything the app shows |
+| `POST` | `/app/api/open` | Makes a link for `/app/open` |
+| `POST` | `/app/api/name` | Saves the name |
+| `POST` | `/app/api/avatar` | Gets the Gravatar picture |
+| `POST` | `/app/api/ask` | Asks for a key |
+| `POST` | `/app/api/password` | Changes the password |
+| `POST` | `/app/api/qr` | Checks a Phone QR code |
+| `POST` | `/app/api/qr/approve` | Approves it |
+| `POST` | `/app/api/totp/begin` | Starts setting up the authenticator |
+| `POST` | `/app/api/totp/confirm` | Turns it on |
+| `POST` | `/app/api/totp/codes` | Makes new recovery codes |
+| `POST` | `/app/api/totp/remove` | Removes the authenticator |
+| `DELETE` | `/app/api/passkeys/:id` | Removes a passkey |
+| `DELETE` | `/app/api/sessions/:id` | Signs out a device |
+| `POST` | `/app/api/sessions/others` | Signs out every other device |
+| `DELETE` | `/app/api/accounts/:id` | Disconnects a social account |
+| `POST` | `/app/api/logout` | Signs out the app |
+
 ## Forward-auth
 
 | Method | Path | What it is |

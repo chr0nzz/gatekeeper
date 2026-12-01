@@ -90,6 +90,7 @@
       </div>
       {{else if eq .Section "sessions"}}
       <label class="field"><span class="field-label">Sign out after this many hours without use</span><input class="input" type="number" name="session_ttl_hours" value="{{$v.session_ttl_hours}}" min="1" max="720" required></label>
+      <label class="field"><span class="field-label">Sign out the phone app after this many days without use</span><input class="input" type="number" name="app_session_days" value="{{$v.app_session_days}}" min="1" max="365" required></label>
       <label class="field"><span class="field-label">Sign in again after this many days</span><input class="input" type="number" name="session_max_days" value="{{$v.session_max_days}}" min="0" max="3650" required><span class="field-hint">Even for people who use it every day. 0 means no limit.</span></label>
       <label class="field"><span class="field-label">Keep the log for this many days</span><input class="input" type="number" name="audit_retention_days" value="{{$v.audit_retention_days}}" min="0" max="3650" required><span class="field-hint">Older entries are deleted when you save. 0 keeps everything.</span></label>
       {{else if eq .Section "look"}}
