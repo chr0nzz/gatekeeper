@@ -18,6 +18,31 @@ struct Backdrop: View {
     }
 }
 
+/// The strip beside the content on iPhone Duo, where the clock and camera are.
+struct SideStrip {
+    let trailing: Bool
+    let width: CGFloat
+    let top: CGFloat
+
+    var edge: Edge.Set { trailing ? .trailing : .leading }
+
+    @MainActor
+    init?(_ geo: GeometryProxy) {
+        let insets = geo.safeAreaInsets
+        guard abs(insets.leading - insets.trailing) >= 60 else { return nil }
+        trailing = insets.trailing > insets.leading
+        width = max(insets.leading, insets.trailing)
+        var bottom: CGFloat = 0
+        if #available(iOS 27.1, *) {
+            for region in geo.reservedRegions(kind: .occlusion, layoutDirectionBehavior: .fixed) {
+                let inStrip = trailing ? region.frame.minX >= geo.size.width - 1 : region.frame.maxX <= 1
+                if inStrip, region.frame.minY < 100 { bottom = max(bottom, region.frame.maxY) }
+            }
+        }
+        top = bottom > 0 ? bottom : 174
+    }
+}
+
 /// A page with one column in the middle, or two side by side on a short wide screen.
 struct GatePage<Head: View, Content: View>: View {
     @ViewBuilder let head: Head
@@ -25,8 +50,11 @@ struct GatePage<Head: View, Content: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            let short = geo.size.height < 500 && geo.size.width >= 600
-            let tight = geo.size.width < 360 || geo.size.height < 620
+            let strip = SideStrip(geo)
+            let full = geo.size.width + (strip?.width ?? 0)
+            let short = geo.size.height < 500 && full >= 600 || strip != nil && full >= 800
+            let tight = full < 360 || geo.size.height < 620
+            let beside = strip != nil && full < 600
             ScrollView {
                 Group {
                     if short {
@@ -37,7 +65,9 @@ struct GatePage<Head: View, Content: View>: View {
                         .frame(maxWidth: 780)
                     } else {
                         VStack(alignment: .leading, spacing: tight ? 10 : 16) {
-                            head
+                            VStack(alignment: .leading, spacing: tight ? 10 : 16) { head }
+                                .padding(strip?.edge ?? [], beside ? 64 : 0)
+                                .frame(minHeight: beside ? (strip?.top ?? 0) - 16 : nil, alignment: .bottomLeading)
                             content
                         }
                         .frame(maxWidth: 410)
@@ -47,6 +77,7 @@ struct GatePage<Head: View, Content: View>: View {
                 .frame(maxWidth: .infinity, minHeight: geo.size.height)
             }
             .scrollBounceBehavior(.basedOnSize).scrollDismissesKeyboard(.interactively)
+            .padding(strip?.edge ?? [], -(strip?.width ?? 0))
         }
         .background(Backdrop(centre: true))
     }
@@ -67,9 +98,9 @@ struct GateTitle: View {
 struct PanelLayout {
     let wide: Bool
     let short: Bool
+    let small: Bool
     let columns: Int
     let title: CGFloat
-    let height: CGFloat
 }
 
 /// A panel page: the heading and the stage side by side when wide, else heading, stage, details.
@@ -99,25 +130,30 @@ struct PanelPage<Kicker: View, Picture: View, Details: View, Stage: View>: View 
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width
-            let wide = w >= 980
+            let strip = SideStrip(geo)
             let short = geo.size.height < 500 && w >= 600
+            let fold = strip != nil && w >= 700 && !short
+            let wide = w >= 980 || fold
+            let columns = wide || short ? 3 : min(5, max(3, Int(w / 170)))
             let l = PanelLayout(
-                wide: wide, short: short, columns: wide || short ? 3 : min(5, max(3, Int(w / 170))),
-                title: short ? 32 : wide ? 54 : w < 600 ? 38 : 48, height: geo.size.height
+                wide: wide, short: short, small: columns == 3 && (!wide || fold) && !short, columns: columns,
+                title: short ? 32 : fold ? 44 : wide ? 54 : w < 600 ? 38 : 48
             )
+            let side: CGFloat = w < 600 ? 20 : 32
+            let left = fold ? (w + (strip?.width ?? 0)) / 2 - 20 - side - (strip?.trailing == false ? strip?.width ?? 0 : 0) : min(500, w * (short ? 0.46 : 0.4))
             ScrollView {
                 VStack(spacing: 0) {
                     if model.demo, !model.plain { DemoBar(model: model) }
                     if wide || short {
-                        HStack(alignment: short || long ? .top : .center, spacing: short ? 30 : 60) {
+                        HStack(alignment: short || long ? .top : .center, spacing: short ? 30 : fold ? 40 : 60) {
                             VStack(alignment: .leading, spacing: short ? 11 : 18) {
                                 head(l)
                                 details
                             }
-                            .frame(width: min(500, w * (short ? 0.46 : 0.4)), alignment: .leading)
+                            .frame(width: left, alignment: .leading)
                             VStack(alignment: .leading, spacing: 14) { stage(l) }.frame(maxWidth: .infinity)
                         }
-                        .frame(maxWidth: 1216, minHeight: short ? nil : max(0, geo.size.height - 160))
+                        .frame(maxWidth: 1216, minHeight: short ? nil : max(0, geo.size.height - (strip == nil ? 160 : 60)))
                     } else {
                         VStack(alignment: .leading, spacing: 16) {
                             head(l)
@@ -127,12 +163,15 @@ struct PanelPage<Kicker: View, Picture: View, Details: View, Stage: View>: View 
                         .frame(maxWidth: 900, alignment: .leading)
                     }
                 }
-                .padding(.horizontal, w < 600 ? 20 : 32).padding(.top, short ? 10 : 14).frame(maxWidth: .infinity)
-                .padding(.bottom, short ? 64 : 96)
+                .padding(.horizontal, side).padding(.top, short ? 10 : 14).frame(maxWidth: .infinity)
+                .padding(.bottom, strip != nil ? 24 : short ? 64 : 96)
             }
             .scrollDismissesKeyboard(.interactively)
             .overlay(alignment: .bottom) {
-                if !model.panel.mustChangePassword { Dock(model: model, short: short, narrow: w < 560, logo: wide) }
+                if strip == nil, !model.panel.mustChangePassword { Dock(model: model, short: short, narrow: w < 560, logo: wide) }
+            }
+            .overlay {
+                if let strip, !model.panel.mustChangePassword { SideDock(model: model, strip: strip, height: geo.size.height) }
             }
         }
         .background(Backdrop(centre: false))
@@ -207,6 +246,57 @@ private struct Dock: View {
             .shadow(color: .black.opacity(p.dark ? 0.35 : 0.12), radius: 20, y: 10)
             .padding(.horizontal, 12).padding(.bottom, short ? 2 : 6)
         }
+    }
+}
+
+private struct SideDock: View {
+    @Environment(\.palette) private var p
+    let model: AppModel
+    let strip: SideStrip
+    let height: CGFloat
+    @State private var menu = false
+
+    private func go(_ page: Page) {
+        menu = false
+        model.go(page)
+    }
+
+    var body: some View {
+        let row = min(58, max(40, (height - strip.top - 34) / 5))
+        ZStack(alignment: strip.trailing ? .bottomTrailing : .bottomLeading) {
+            if menu {
+                Color.black.opacity(0.001).ignoresSafeArea().onTapGesture { menu = false }.accessibilityHidden(true)
+                MoreMenu(model: model) { menu = false }.padding(.horizontal, 10).padding(.bottom, 6)
+            }
+            VStack(spacing: 3) {
+                item("Home", !menu && model.page != .security && model.page != .devices, row) { go(.home) }
+                item("Security", !menu && model.page == .security, row) { go(.security) }
+                Button {
+                    menu = false
+                    model.scan()
+                } label: {
+                    ScanMark(color: p.accent).frame(maxWidth: .infinity).frame(height: row).dashed(p.slotLine, 15)
+                }
+                .buttonStyle(Pressed()).accessibilityLabel("Scan a QR code")
+                item("Devices", !menu && model.page == .devices, row) { go(.devices) }
+                item("More", menu, row) { menu.toggle() }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .padding(6).frame(width: strip.width - 8).filled(p.bg1, 22).outlined(p.line1, 22)
+            .shadow(color: .black.opacity(p.dark ? 0.35 : 0.12), radius: 20, y: 10)
+            .frame(width: strip.width).padding(.bottom, 4)
+            .offset(x: strip.trailing ? strip.width : -strip.width)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: strip.trailing ? .bottomTrailing : .bottomLeading)
+    }
+
+    private func item(_ text: String, _ on: Bool, _ row: CGFloat, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Txt(text, size: 12.5, weight: on ? 700 : 500, ink: on ? .custom(p.onAccent) : .muted)
+                .lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 2)
+                .frame(maxWidth: .infinity).frame(height: row).filled(on ? p.accent : .clear, 15)
+        }
+        .buttonStyle(Pressed()).accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 

@@ -36,7 +36,10 @@ struct ScanPage: View {
 
     var body: some View {
         GeometryReader { geo in
-            let short = geo.size.height < 500
+            let strip = SideStrip(geo)
+            let full = geo.size.width + (strip?.width ?? 0)
+            let fold = strip != nil && full >= 800
+            let short = geo.size.height < 500 || fold
             let side = min(geo.size.width * 0.66, geo.size.height * (short ? 0.75 : 0.42), 320)
             let finder = Ring(half: 230, corner: 130)
                 .stroke(Palette.night.accent, style: StrokeStyle(lineWidth: side * 0.04, dash: [side * 0.073 * 1.2, side * 0.073 * 0.8]))
@@ -44,16 +47,16 @@ struct ScanPage: View {
             Group {
                 if short {
                     HStack(spacing: 40) {
-                        finder
+                        finder.frame(maxWidth: fold ? .infinity : nil)
                         VStack(spacing: 16) {
                             words
                             buttons
                         }
-                        .frame(maxWidth: 360)
+                        .frame(maxWidth: 360).frame(maxWidth: fold ? .infinity : nil)
                     }
                 } else {
                     VStack {
-                        words.padding(.top, 30)
+                        words.frame(maxWidth: strip == nil ? nil : full - 2 * (strip?.width ?? 0)).padding(.top, 30)
                         Spacer()
                         finder
                         Spacer()
@@ -61,7 +64,8 @@ struct ScanPage: View {
                     }
                 }
             }
-            .padding(24).frame(width: geo.size.width, height: geo.size.height)
+            .padding(24).frame(width: full, height: geo.size.height)
+            .offset(x: strip?.trailing == false ? -(strip?.width ?? 0) : 0)
         }
         .background {
             ZStack {

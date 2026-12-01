@@ -89,7 +89,7 @@ struct HomePage: View {
                 }
                 .padding(18).frame(maxWidth: .infinity, minHeight: 160).dashed(p.line1, 20)
             } else {
-                let small = l.columns == 3 && !l.wide && !l.short
+                let small = l.small
                 let radius: CGFloat = small ? 22 : 30
                 let count = panel.apps.count + (panel.others.isEmpty ? 0 : 1)
                 Grid(count: count, columns: l.columns, gap: small ? 11 : 14) { i in
@@ -163,7 +163,7 @@ struct SecurityPage: View {
                 VStack(alignment: .leading, spacing: 10) { buttons(s) }
             }
         } stage: { l in
-            LockRing(sides: s.sides).frame(maxWidth: l.short ? 170 : l.wide ? 330 : 250).frame(maxWidth: .infinity)
+            LockRing(sides: s.sides).frame(maxWidth: l.short ? 170 : l.wide && !l.small ? 330 : 250).frame(maxWidth: .infinity)
                 .accessibilityElement().accessibilityLabel("\(s.headline) \(s.open)")
             Slots(s: s, columns: l.columns >= 4 ? 4 : 2)
         }

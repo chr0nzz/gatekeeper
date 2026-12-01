@@ -47,7 +47,7 @@ struct MessagePage<Content: View>: View {
 
 struct LoadingPage: View {
     var body: some View {
-        Logo().frame(maxWidth: .infinity, maxHeight: .infinity).background(Backdrop(centre: true))
+        Logo().frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea().background(Backdrop(centre: true))
     }
 }
 
