@@ -132,6 +132,21 @@ function to(link: string) {
     <section class="band">
       <div class="split">
         <div class="hero">
+          <div class="kicker">Phone app</div>
+          <h2>Your keys,<br><span>in your pocket.</span></h2>
+          <p class="lede">Open your apps, see how well you are locked, and scan a code to sign in on another screen. For Android and iOS.</p>
+          <div class="btns"><a class="btn" :href="withBase('/getting-started/mobile-app')">About the app</a></div>
+        </div>
+        <div class="app-phones">
+          <img class="dark-only" src="/screenshots/mobile-app-home-dark.png" width="780" height="1695" loading="lazy" alt="Home in the app"><img class="light-only" src="/screenshots/mobile-app-home-light.png" width="780" height="1695" loading="lazy" alt="Home in the app">
+          <img class="dark-only" src="/screenshots/mobile-app-approve-dark.png" width="780" height="1695" loading="lazy" alt="Approving a sign-in in the app"><img class="light-only" src="/screenshots/mobile-app-approve-light.png" width="780" height="1695" loading="lazy" alt="Approving a sign-in in the app">
+        </div>
+      </div>
+    </section>
+
+    <section class="band flip">
+      <div class="split">
+        <div class="hero">
           <div class="kicker">In the box</div>
           <h2>Nothing else<br><span>to run.</span></h2>
           <p class="lede">One container and one database file. Almost everything is set from the admin panel.</p>

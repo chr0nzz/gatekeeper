@@ -95,7 +95,22 @@ Solid is set up, dashed is still on its default, red needs you.
 <img class="screenshot dark-only" src="/screenshots/system-dark.png" alt="System">
 <img class="screenshot light-only" src="/screenshots/system-light.png" alt="System">
 
-## On your phone
+## The phone app
+
+For Android and iOS. See [Android and iPhone](/getting-started/mobile-app).
+
+<div class="phones">
+<img class="screenshot dark-only" src="/screenshots/mobile-app-home-dark.png" alt="Home in the app">
+<img class="screenshot light-only" src="/screenshots/mobile-app-home-light.png" alt="Home in the app">
+<img class="screenshot dark-only" src="/screenshots/mobile-app-security-dark.png" alt="Security in the app">
+<img class="screenshot light-only" src="/screenshots/mobile-app-security-light.png" alt="Security in the app">
+<img class="screenshot dark-only" src="/screenshots/mobile-app-devices-dark.png" alt="Devices in the app">
+<img class="screenshot light-only" src="/screenshots/mobile-app-devices-light.png" alt="Devices in the app">
+<img class="screenshot dark-only" src="/screenshots/mobile-app-approve-dark.png" alt="Approving a sign-in in the app">
+<img class="screenshot light-only" src="/screenshots/mobile-app-approve-light.png" alt="Approving a sign-in in the app">
+</div>
+
+## In the browser on a phone
 
 <div class="phones">
 <img class="screenshot dark-only" src="/screenshots/setup-mobile-dark.png" alt="Setup on a phone">

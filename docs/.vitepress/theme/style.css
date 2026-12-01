@@ -266,3 +266,7 @@ body:has(.site-home) { background: var(--bg-0); }
 .VPLocalSearchBox .result { border-radius: 14px !important; }
 .phones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .phones .screenshot { margin: 0; }
+.app-phones { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; max-width: 560px; width: 100%; margin: 0 auto; }
+.app-phones img { width: 100%; height: auto; border: 6px solid var(--bd-1); border-radius: 46px; }
+.app-phones img:nth-child(n + 3) { margin-top: 56px; }
+@media (max-width: 560px) { .app-phones { gap: 14px; } .app-phones img { border-width: 4px; border-radius: 28px; } .app-phones img:nth-child(n + 3) { margin-top: 28px; } }
