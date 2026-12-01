@@ -1,0 +1,115 @@
+name: Android app
+
+on:
+  push:
+    tags:
+      - "mobile-v*.*.*"
+    branches:
+      - dev
+    paths:
+      - .github/workflows/android.yml
+
+permissions:
+  contents: read
+
+env:
+  CERT_SHA256: ddf04e01df8bcd8fa8ff8858fee49d299d9014c20257938d2a0a04b273bae430
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile/android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check the version
+        id: version
+        run: |
+          version=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "mobile-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but the app is $version"
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
+
+      - name: Test and lint
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+
+      - name: Restore the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/upload.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > keystore.properties
+
+      - name: Build
+        run: ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - name: Remove the signing key
+        if: always()
+        run: rm -f keystore.properties "$RUNNER_TEMP/upload.jks"
+
+      - name: Check the signature
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          actual=$("$tools/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | awk '/SHA-256 digest/ { print $NF; exit }')
+          if [ "$actual" != "$CERT_SHA256" ]; then
+            echo "::error::Signed with $actual"
+            exit 1
+          fi
+          mkdir out
+          cp app/build/outputs/apk/release/app-release.apk "out/gatekeeper-$VERSION.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "out/gatekeeper-$VERSION.aab"
+          cp app/build/outputs/mapping/release/mapping.txt out/
+          cd out
+          sha256sum "gatekeeper-$VERSION.apk" | tee checksums.txt
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: gatekeeper-android
+          path: mobile/android/out
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download
+        uses: actions/download-artifact@v8
+        with:
+          name: gatekeeper-android
+          path: out
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/*.apk out/checksums.txt \
+            --verify-tag --latest=false \
+            --title "$GITHUB_REF_NAME" --notes-file "release-notes/$GITHUB_REF_NAME.md"
