@@ -113,6 +113,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         private set
     var localNetwork by mutableStateOf<CompletableDeferred<Unit>?>(null)
         private set
+    var plain = false
     var avatarVersion by mutableStateOf(0)
         private set
 

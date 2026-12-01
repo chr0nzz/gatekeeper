@@ -95,6 +95,7 @@ fun HomePage(model: AppModel) {
             Rows(rows)
             GateButton("Edit profile", { model.go(Page.Profile) }, look = Look.Ghost, big = false)
         },
+        long = panel.apps.size > 9,
     ) { columns ->
         val extra = if (panel.others.isEmpty()) 0 else 1
         if (panel.apps.size + extra == 0) Column(
@@ -187,6 +188,7 @@ fun DevicesPage(model: AppModel) {
         model, Page.Devices, { Kicker("Devices and accounts") },
         if (n == 1) "1 device." else "$n devices.", if (n == 1) "Just this one." else "All yours?",
         "If you do not know one, sign it out and change your password.",
+        long = n + panel.accounts.size > 6,
         details = {
             if (n > 1) GateButton("Sign out the others", { ask = Ask("Sign out on every other device?", "Sign out", model::signOutOthers) }, look = Look.Danger, big = false)
         },
@@ -212,7 +214,7 @@ fun DevicesPage(model: AppModel) {
 @Composable
 fun AskPage(model: AppModel) {
     val p = LocalPalette.current
-    PanelPage(model, Page.Ask, { HomeKicker(model) }, "Ask for", "a key.", "An admin gets your request.") {
+    PanelPage(model, Page.Ask, { HomeKicker(model) }, "Ask for", "a key.", "An admin gets your request.", long = model.panel.others.size > 9) {
         Rows(model.panel.others.map { app ->
             {
                 AppTile(app, model.base, 38.dp)
@@ -257,7 +259,7 @@ fun AboutPage(model: AppModel) {
     val context = LocalContext.current
     val font = remember { context.assets.open("OFL.txt").bufferedReader().readText() }
     val notices = remember { context.assets.open("NOTICES.txt").bufferedReader().readText() }
-    PanelPage(model, Page.About, { HomeKicker(model) }, "GateKeeper", BuildConfig.VERSION_NAME, "Free and open source. github.com/chr0nzz/gatekeeper") {
+    PanelPage(model, Page.About, { HomeKicker(model) }, "GateKeeper", BuildConfig.VERSION_NAME, "Free and open source. github.com/chr0nzz/gatekeeper", long = true) {
         Txt("Licences", size = 19.sp, weight = FontWeight.Bold)
         Txt(notices, size = 13.5.sp, color = LocalPalette.current.muted)
         Txt("Schibsted Grotesk", size = 17.sp, weight = FontWeight.Bold)

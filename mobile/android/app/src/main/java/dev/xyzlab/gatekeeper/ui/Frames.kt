@@ -103,6 +103,7 @@ fun PanelPage(
     lede: String,
     picture: @Composable () -> Unit = {},
     details: @Composable ColumnScope.() -> Unit = {},
+    long: Boolean = false,
     stage: @Composable ColumnScope.(columns: Int) -> Unit,
 ) = Backdrop(false) {
     val bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
@@ -128,10 +129,10 @@ fun PanelPage(
                     .padding(side, if (short) 12.dp else 20.dp).padding(bottom = bottom + if (short) 64.dp else 100.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (model.demo) DemoBar(model)
+                if (model.demo && !model.plain) DemoBar(model)
                 if (wide || short) Row(
                     Modifier.widthIn(max = 1216.dp).fillMaxWidth().heightIn(min = full - (if (short) 100.dp else 190.dp)),
-                    Arrangement.spacedBy(if (short) 30.dp else 70.dp), if (short) Alignment.Top else Alignment.CenterVertically,
+                    Arrangement.spacedBy(if (short) 30.dp else 70.dp), if (short || long) Alignment.Top else Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(if (short) 0.42f else 0.45f), Arrangement.spacedBy(if (short) 11.dp else 18.dp)) {
                         head()

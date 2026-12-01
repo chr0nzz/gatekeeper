@@ -65,11 +65,13 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_VIEW) intent.data?.let(model::returned)
         if (BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)) {
             intent.getStringExtra("theme")?.let(model::chooseTheme)
+            model.plain = intent.getBooleanExtra("plain", false)
             model.tryDemo()
             when (intent.getStringExtra("page")) {
                 "security" -> model.go(Page.Security)
                 "devices" -> model.go(Page.Devices)
                 "ask" -> model.go(Page.Ask)
+                "about" -> model.go(Page.About)
                 "profile" -> model.go(Page.Profile)
                 "newcodes" -> model.go(Page.NewCodes)
                 "approve" -> model.go(Page.Approve("demo", "Firefox · Linux", "10.0.1.40"))
