@@ -25,6 +25,7 @@ var styleCheckedExtensions = map[string]bool{
 var styleSkippedDirs = map[string]bool{
 	".git":         true,
 	"node_modules": true,
+	"build":        true,
 	"dist":         true,
 	"screenshots":  true,
 }
