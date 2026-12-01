@@ -66,8 +66,7 @@ docker stop gk-setup
 ### 3. Compress and install
 
 Screenshots are committed, so they are reduced first. This roughly quarters the
-size with no visible difference. The last part makes the pictures that cycle in the
-project README.
+size with no visible difference.
 
 ```bash
 docker run --rm -v /tmp/gk-shots/out:/imgs alpine sh -c \
@@ -75,15 +74,6 @@ docker run --rm -v /tmp/gk-shots/out:/imgs alpine sh -c \
 
 cp /tmp/gk-shots/out/*.png docs/public/screenshots/
 
-for t in dark light; do
-  rm -rf /tmp/gk-shots/frames && mkdir /tmp/gk-shots/frames && i=10
-  for n in today people apps rules log system home security login; do
-    cp /tmp/gk-shots/out/$n-$t.png /tmp/gk-shots/frames/$i.png && i=$((i+1))
-  done
-  ffmpeg -y -framerate 1/2.2 -start_number 10 -i /tmp/gk-shots/frames/%02d.png \
-    -vf "scale=1100:688:flags=lanczos,split[a][b];[a]palettegen=stats_mode=single[p];[b][p]paletteuse=new=1:dither=sierra2_4a" \
-    -loop 0 docs/public/screenshots/showcase-$t.gif
-done
 docker rm -f gk-shots && docker rmi gk-shots
 ```
 

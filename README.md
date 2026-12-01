@@ -1,6 +1,11 @@
 <div align="center">
 
-<img src="web/static/icons/icon-192.png" alt="GateKeeper" width="96" height="96">
+<p align="center">
+<a href="https://gatekeeper.xyzlab.dev"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/hero-dark.svg">
+  <img src=".github/assets/hero-light.svg" width="830" alt="GateKeeper: one sign-in, every app. A lightweight, self-hosted authentication server.">
+</picture></a>
+</p>
 
 # GateKeeper
 
@@ -19,11 +24,12 @@ Single Docker container, SQLite database, configured entirely through the admin 
 [Documentation](https://gatekeeper.xyzlab.dev) &nbsp;·&nbsp;
 [Installation](https://gatekeeper.xyzlab.dev/getting-started/installation) &nbsp;·&nbsp;
 [Configuration](https://gatekeeper.xyzlab.dev/reference/env-vars) &nbsp;·&nbsp;
+[Screenshots](https://gatekeeper.xyzlab.dev/screenshots) &nbsp;·&nbsp;
 [Changelog](https://gatekeeper.xyzlab.dev/reference/changelog) &nbsp;·&nbsp;
 [Discord](https://discord.gg/eUb9CyuqHC)
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.xyzlab.gatekeeper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fchr0nzz%2Fgatekeeper%22%2C%22author%22%3A%22chr0nzz%22%2C%22name%22%3A%22GateKeeper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5Emobile-v%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5Emobile-v%28.%2B%29%24%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%241%5C%22%7D%22%7D"><img src=".github/assets/get-it-on-obtainium.png" alt="Get the Android app on Obtainium" height="48"></a>
-<a href="https://apps.apple.com/us/app/gatekeeper-by-xyzlab/id6841236949"><img src=".github/assets/download-on-the-app-store.svg" alt="Download on the App Store" height="48"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.xyzlab.gatekeeper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fchr0nzz%2Fgatekeeper%22%2C%22author%22%3A%22chr0nzz%22%2C%22name%22%3A%22GateKeeper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5Emobile-v%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5Emobile-v%28.%2B%29%24%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%241%5C%22%7D%22%7D"><img src=".github/assets/get-it-on-obtainium.png" alt="Get the Android app on Obtainium" width="161" height="48"></a>
+<a href="https://apps.apple.com/us/app/gatekeeper-by-xyzlab/id6841236949"><img src=".github/assets/download-on-the-app-store.svg" alt="Download on the App Store" width="162" height="48"></a>
 
 </div>
 
@@ -38,22 +44,6 @@ Single Docker container, SQLite database, configured entirely through the admin 
 - **Notifications** - Discord, Slack, Telegram, ntfy, email or any HTTP address.
 - **Backups** - encrypted, on a schedule, to a folder or S3 storage.
 - **Set up in the admin panel** - no config files.
-
-## Screenshots
-
-<div align="center">
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/public/screenshots/showcase-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="docs/public/screenshots/showcase-light.gif">
-  <img alt="GateKeeper: Today, People, Apps, Rules, Log, System, the user home, security and sign-in" src="docs/public/screenshots/showcase-dark.gif" width="100%">
-</picture>
-
-<sub>Today · People · Apps · Rules · Log · System · Home · Security · Sign-in</sub>
-
-</div>
-
-Every page follows your theme. The full [screenshot gallery](https://gatekeeper.xyzlab.dev/screenshots) shows the rest.
 
 ## Quick start
 
