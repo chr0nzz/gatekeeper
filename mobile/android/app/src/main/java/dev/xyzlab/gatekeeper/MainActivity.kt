@@ -1,6 +1,7 @@
 package dev.xyzlab.gatekeeper
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -88,9 +89,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         LaunchedEffect(model.openUrl) {
-            model.openUrl?.let { url ->
+            model.openUrl?.let { opening ->
                 model.openShown()
-                show(url)
+                if (opening.browser) showInBrowser(opening.url) else show(opening.url)
             }
         }
         BackHandler(model.scanning) { model.stopScan() }
@@ -119,6 +120,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** Names the browser, so that an installed web app does not take the link. */
+    private fun showInBrowser(url: Uri) {
+        val view = Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val any = Intent(Intent.ACTION_VIEW, Uri.fromParts("https", "", null)).addCategory(Intent.CATEGORY_BROWSABLE)
+        val name = packageManager.resolveActivity(any, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        runCatching { startActivity(Intent(view).setPackage(name?.takeIf { it != "android" })) }
+            .recoverCatching { startActivity(view) }
+            .onFailure { model.error = "No browser found on this device." }
     }
 
     private fun show(url: Uri) {

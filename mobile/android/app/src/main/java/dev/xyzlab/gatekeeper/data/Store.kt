@@ -39,6 +39,10 @@ class Store(context: Context) {
         get() = prefs.getBoolean("lock", false)
         set(value) = prefs.edit { putBoolean("lock", value) }
 
+    var browser: Boolean
+        get() = prefs.getBoolean("browser", false)
+        set(value) = prefs.edit { putBoolean("browser", value) }
+
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }

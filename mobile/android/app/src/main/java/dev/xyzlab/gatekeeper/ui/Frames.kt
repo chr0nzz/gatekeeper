@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -230,19 +231,11 @@ private fun MoreMenu(model: AppModel, close: () -> Unit, modifier: Modifier) {
                 }
             }
         }
+        Toggle("Open apps in the browser", model.browser) { model.chooseBrowser(!model.browser) }
         if (!model.demo) {
             val lock = rememberLock()
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Switch) {
-                    lock(if (model.lock) "Turn off app lock" else "Turn on app lock") { model.chooseLock(!model.lock) }
-                }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
-                Arrangement.SpaceBetween, Alignment.CenterVertically,
-            ) {
-                Txt("App lock", size = 15.sp)
-                Box(
-                    Modifier.size(46.dp, 27.dp).clip(RoundedCornerShape(99.dp)).background(if (model.lock) p.accent else p.off).padding(3.dp),
-                    if (model.lock) Alignment.CenterEnd else Alignment.CenterStart,
-                ) { Box(Modifier.size(21.dp).clip(RoundedCornerShape(99.dp)).background(if (model.lock) p.onAccent else p.bg1)) }
+            Toggle("App lock", model.lock) {
+                lock(if (model.lock) "Turn off app lock" else "Turn on app lock") { model.chooseLock(!model.lock) }
             }
         }
         for ((text, click) in listOf<Pair<String, () -> Unit>>(
@@ -253,5 +246,20 @@ private fun MoreMenu(model: AppModel, close: () -> Unit, modifier: Modifier) {
             Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { close(); click() }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
             Alignment.CenterStart,
         ) { Txt(text, size = 15.sp) }
+    }
+}
+
+@Composable
+private fun Toggle(text: String, on: Boolean, click: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, role = Role.Switch) { click() }.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+        Arrangement.SpaceBetween, Alignment.CenterVertically,
+    ) {
+        Txt(text, Modifier.weight(1f), 15.sp)
+        Box(
+            Modifier.size(46.dp, 27.dp).clip(RoundedCornerShape(99.dp)).background(if (on) p.accent else p.off).padding(3.dp),
+            if (on) Alignment.CenterEnd else Alignment.CenterStart,
+        ) { Box(Modifier.size(21.dp).clip(RoundedCornerShape(99.dp)).background(if (on) p.onAccent else p.bg1)) }
     }
 }

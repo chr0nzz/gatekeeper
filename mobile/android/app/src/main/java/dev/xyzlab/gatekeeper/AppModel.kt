@@ -58,6 +58,8 @@ sealed interface Page {
     data class WrongCode(val host: String) : Page
 }
 
+class Opening(val url: Uri, val browser: Boolean)
+
 val tabs = listOf(Page.Home, Page.Security, Page.Devices)
 
 class AppModel(application: Application) : AndroidViewModel(application) {
@@ -86,7 +88,9 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         private set
     var signInUrl by mutableStateOf<Uri?>(null)
         private set
-    var openUrl by mutableStateOf<Uri?>(null)
+    var openUrl by mutableStateOf<Opening?>(null)
+        private set
+    var browser by mutableStateOf(store.browser)
         private set
     var theme by mutableStateOf(store.theme)
         private set
@@ -113,6 +117,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     fun chooseTheme(value: String) { theme = value; store.theme = value }
     fun chooseLock(value: Boolean) { lock = value; store.lock = value }
+    fun chooseBrowser(value: Boolean) { browser = value; store.browser = value }
     fun unlock() { locked = false }
 
     fun shown() {
@@ -345,7 +350,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
         notice = ""
         run {
             val url = api.openLink(kind, id)
-            if (url == null) notice = "In the demo nothing opens outside the app." else openUrl = url.toUri()
+            if (url == null) notice = "In the demo nothing opens outside the app." else openUrl = Opening(url.toUri(), browser && kind == "app")
         }
     }
 
