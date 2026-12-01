@@ -76,7 +76,7 @@ The app sends its token in the `Authorization` header as `Bearer`. It does not u
 
 | Method | Path | What it is |
 |---|---|---|
-| `GET` | `/auth/verify` | `200` with the headers below, a redirect to the sign-in page without a session, `403` without a key. `?rule=` (`?policy=` before v1.0.2) names a [rule](/admin/rules). |
+| `GET` | `/auth/verify` | `200` with the headers below, a redirect to the sign-in page without a session, `403` without a key. `?rule=` (`?policy=` before v1.1.0) names a [rule](/admin/rules). |
 
 | Header | Value |
 |---|---|

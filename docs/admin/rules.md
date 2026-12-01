@@ -32,7 +32,7 @@ http:
           - X-Auth-Groups
 ```
 
-::: warning Needs v1.0.2
+::: warning Needs v1.1.0
 v1.0.1 and older do not know `?rule=` and let everyone who is signed in through. Use `?policy=` there. It still works in newer versions too. Do not use both.
 :::
 

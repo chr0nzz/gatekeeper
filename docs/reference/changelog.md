@@ -4,8 +4,14 @@ description: What changed in every version.
 search: false
 ---
 
-## v1.0.2
+## v1.1.0
 
+- There are apps for Android and iOS, with **Add a phone** under Devices. See [Android and iPhone](/getting-started/mobile-app).
+- **Phone QR** shows which browser asks before you say yes.
+- Signing in by Phone QR no longer makes the longest session start again.
+- Signing out a device also ends sign-ins it approved but that are not finished.
+- Changing a password allows 20 wrong tries in 15 minutes.
+- Admins are told when signing someone out, disabling or deleting an account did not work.
 - Making the first admin signs you in.
 - The first Today page also asks you to add a passkey to your account.
 - The Version page no longer shows a dot after the number.

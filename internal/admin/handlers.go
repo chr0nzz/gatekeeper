@@ -281,7 +281,7 @@ func (h *Handlers) requireUser(next http.Handler) http.Handler {
 	})
 }
 
-// movedPages are the addresses pages had before v1.0.2.
+// movedPages are the addresses pages had before v1.1.0.
 var movedPages = map[string]string{
 	"/users": "/people", "/policies": "/rules", "/audit": "/log", "/settings": "/system",
 	"/webhooks": "/notifications", "/integrations": "/guides", "/profile": "/account", "/clients": "/apps/oidc",

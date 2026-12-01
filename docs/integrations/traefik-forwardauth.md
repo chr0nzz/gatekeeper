@@ -92,7 +92,7 @@ http:
           - Authorization
 ```
 
-`?rule=` needs v1.0.2 or newer. Older versions use `?policy=` and let everyone who is signed in through if they get `?rule=`.
+`?rule=` needs v1.1.0 or newer. Older versions use `?policy=` and let everyone who is signed in through if they get `?rule=`.
 
 See [Rules](/admin/rules#sign-in-to-the-app-for-them).
 
