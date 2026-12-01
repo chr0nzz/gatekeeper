@@ -1,0 +1,7 @@
+*.xcodeproj/
+GateKeeper/Info.plist
+build/
+DerivedData/
+*.xcarchive
+*.ipa
+*.p8

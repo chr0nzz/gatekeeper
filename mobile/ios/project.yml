@@ -1,0 +1,65 @@
+name: GateKeeper
+options:
+  bundleIdPrefix: dev.xyzlab
+  createIntermediateGroups: true
+  developmentLanguage: en
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 8QCK35QCDX
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 2
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  GateKeeper:
+    type: application
+    platform: iOS
+    sources:
+      - path: GateKeeper
+        excludes:
+          - Info.plist
+    info:
+      path: GateKeeper/Info.plist
+      properties:
+        CFBundleDisplayName: GateKeeper
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSApplicationCategoryType: public.app-category.utilities
+        NSCameraUsageDescription: GateKeeper uses the camera to scan sign-in codes. Nothing is recorded.
+        NSFaceIDUsageDescription: GateKeeper uses Face ID for the app lock, if you turn it on.
+        NSLocalNetworkUsageDescription: GateKeeper connects to your own server, which may be on your local network.
+        UIAppFonts: [SchibstedGrotesk.ttf]
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen:
+          UIColorName: Ink
+        UISupportedInterfaceOrientations~iphone: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xyzlab.gatekeeper
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+  GateKeeperTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: GateKeeper
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.xyzlab.gatekeeper.tests
+schemes:
+  GateKeeper:
+    build:
+      targets:
+        GateKeeper: all
+        GateKeeperTests: [test]
+    test:
+      targets: [GateKeeperTests]
