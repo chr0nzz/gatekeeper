@@ -26,7 +26,8 @@ export default defineConfig({
           { text: 'Install', link: '/getting-started/installation' },
           { text: 'First sign-in', link: '/getting-started/first-login' },
           { text: 'Settings file', link: '/getting-started/configuration' },
-          { text: 'Phone app', link: '/getting-started/pwa' },
+          { text: 'Android and iPhone', link: '/getting-started/mobile-app' },
+          { text: 'Browser app', link: '/getting-started/pwa' },
           { text: 'Screenshots', link: '/screenshots' },
         ],
       },
@@ -87,6 +88,7 @@ export default defineConfig({
           { text: 'Authenticator', link: '/security/totp-security' },
           { text: 'Rate limits', link: '/security/rate-limiting' },
           { text: 'OIDC', link: '/security/oidc-security' },
+          { text: 'App privacy', link: '/privacy' },
         ],
       },
       {

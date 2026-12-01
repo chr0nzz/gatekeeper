@@ -1,0 +1,19 @@
+GateKeeper is a client for a self-hosted GateKeeper server (open source, https://github.com/chr0nzz/gatekeeper). Reviewers do not need a server or an account.
+
+To review the app:
+1. Open the app.
+2. Tap "Try demo" at the bottom of the first screen.
+3. The whole app now runs on built-in sample data. Nothing is sent, and changes are gone after a restart.
+
+Worth trying in the demo:
+- Home: ask for another app, edit profile.
+- Security: change password (any new password of 12 characters or more), new recovery codes (any 6 digits), remove and set up the authenticator.
+- Devices: sign out a device, disconnect an account.
+- The scan button in the middle of the bar, then "Use a sample code". No second screen is needed.
+- More: theme.
+
+In the demo, apps do not open and passkeys are not added, because both need a real server. App lock is for real sign-ins only.
+
+The app does not create accounts. Accounts are made by whoever runs the server, so there is no account deletion in the app. Sign-in happens on the person's own server in the system sign-in sheet. The app has no business model and collects no data.
+
+To leave the demo: More, then "Leave the demo".
