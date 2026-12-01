@@ -4,7 +4,6 @@
 |---|---|
 | `android` | Kotlin and Compose. Android 13 or newer. |
 | `ios` | Swift and SwiftUI. iOS 18 or newer. |
-| `store` | Texts for the app stores |
 
 How to use them: https://gatekeeper.xyzlab.dev/getting-started/mobile-app
 

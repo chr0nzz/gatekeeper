@@ -1,1 +1,0 @@
-sso,passkey,self-hosted,selfhosted,homelab,oidc,login,2fa,totp,authenticator,qr,forward auth,traefik

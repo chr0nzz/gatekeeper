@@ -29,3 +29,6 @@ docs/.vitepress/cache/
 # test binaries and logs
 *.test
 logs/
+
+# store texts
+mobile/store/
