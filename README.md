@@ -23,6 +23,7 @@ Single Docker container, SQLite database, configured entirely through the admin 
 [Discord](https://discord.gg/eUb9CyuqHC)
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.xyzlab.gatekeeper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fchr0nzz%2Fgatekeeper%22%2C%22author%22%3A%22chr0nzz%22%2C%22name%22%3A%22GateKeeper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5Emobile-v%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5Emobile-v%28.%2B%29%24%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%241%5C%22%7D%22%7D"><img src=".github/assets/get-it-on-obtainium.png" alt="Get the Android app on Obtainium" height="48"></a>
+<a href="https://apps.apple.com/us/app/gatekeeper-by-xyzlab/id6841236949"><img src=".github/assets/download-on-the-app-store.svg" alt="Download on the App Store" height="48"></a>
 
 </div>
 

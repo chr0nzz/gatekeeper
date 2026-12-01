@@ -9,10 +9,11 @@ The app shows your own pages: your apps, your security, your devices. It also sc
 ## Get the app
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.xyzlab.gatekeeper%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fchr0nzz%2Fgatekeeper%22%2C%22author%22%3A%22chr0nzz%22%2C%22name%22%3A%22GateKeeper%22%2C%22additionalSettings%22%3A%22%7B%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5Emobile-v%5C%22%2C%5C%22versionExtractionRegEx%5C%22%3A%5C%22%5Emobile-v%28.%2B%29%24%5C%22%2C%5C%22matchGroupToUse%5C%22%3A%5C%22%241%5C%22%7D%22%7D"><img src="/badges/get-it-on-obtainium.png" alt="Get it on Obtainium" width="161"></a>
+<a href="https://apps.apple.com/us/app/gatekeeper-by-xyzlab/id6841236949"><img src="/badges/download-on-the-app-store.svg" alt="Download on the App Store" style="height:48px"></a>
 
 On Android, use Obtainium, an app that installs and updates apps from GitHub. Or download the APK (the Android install file) from [GitHub](https://github.com/chr0nzz/gatekeeper/releases?q=mobile).
 
-The App Store and Google Play links will be here when the app is out there.
+On iPhone and iPad, get it from the App Store. It is not on Google Play yet.
 
 It works with Android 13 or newer and iOS 18 or newer. Your server needs GateKeeper v1.1.0 or newer.
 
