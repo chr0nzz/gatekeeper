@@ -52,6 +52,7 @@ final class AppModel {
     private(set) var avatarVersion = 0
     private(set) var demo = false
     private(set) var signedIn = false
+    var plain = false
     var address = ""
     var error = ""
     var notice = ""

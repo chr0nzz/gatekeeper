@@ -61,7 +61,7 @@ struct HomePage: View {
         let panel = model.panel
         PanelPage(
             model: model, first: "Hi \(panel.user.firstName).", second: "Where to?",
-            lede: panel.apps.isEmpty ? "You have no apps yet." : "Tap an app to open it."
+            lede: panel.apps.isEmpty ? "You have no apps yet." : "Tap an app to open it.", long: panel.apps.count > 9
         ) {
             Kicker(text: panel.user.email)
         } picture: {
@@ -187,7 +187,7 @@ struct DevicesPage: View {
         let n = panel.devices.count
         PanelPage(
             model: model, first: n == 1 ? "1 device." : "\(n) devices.", second: n == 1 ? "Just this one." : "All yours?",
-            lede: "If you do not know one, sign it out and change your password."
+            lede: "If you do not know one, sign it out and change your password.", long: n + panel.accounts.count > 6
         ) {
             Kicker(text: "Devices and accounts")
         } picture: {} details: {
@@ -238,7 +238,7 @@ private struct HomeBack: View {
 struct AskPage: View {
     let model: AppModel
     var body: some View {
-        PanelPage(model: model, first: "Ask for", second: "a key.", lede: "An admin gets your request.") {
+        PanelPage(model: model, first: "Ask for", second: "a key.", lede: "An admin gets your request.", long: model.panel.others.count > 9) {
             HomeBack(model: model)
         } picture: {} details: {} stage: { _ in
             VStack(spacing: 0) {
@@ -304,7 +304,7 @@ struct AboutPage: View {
     private let licence = Bundle.main.url(forResource: "OFL", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
 
     var body: some View {
-        PanelPage(model: model, first: "GateKeeper", second: version, lede: "Free and open source. github.com/chr0nzz/gatekeeper") {
+        PanelPage(model: model, first: "GateKeeper", second: version, lede: "Free and open source. github.com/chr0nzz/gatekeeper", long: true) {
             HomeBack(model: model)
         } picture: {} details: {} stage: { _ in
             Txt("Schibsted Grotesk", size: 19, weight: 700)

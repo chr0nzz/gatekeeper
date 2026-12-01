@@ -33,6 +33,7 @@ struct GateKeeperApp: App {
             func value(_ name: String) -> String? { args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
             if let theme = value("-theme") { model.theme = theme }
             guard args.contains("-demo") else { return }
+            model.plain = args.contains("-plain")
             model.tryDemo()
             switch value("-page") {
             case "security": model.go(.security)

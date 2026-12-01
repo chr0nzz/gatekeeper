@@ -78,6 +78,7 @@ struct PanelPage<Kicker: View, Picture: View, Details: View, Stage: View>: View 
     let first: String
     let second: String
     let lede: String
+    var long = false
     @ViewBuilder let kicker: Kicker
     @ViewBuilder let picture: Picture
     @ViewBuilder let details: Details
@@ -106,9 +107,9 @@ struct PanelPage<Kicker: View, Picture: View, Details: View, Stage: View>: View 
             )
             ScrollView {
                 VStack(spacing: 0) {
-                    if model.demo { DemoBar(model: model) }
+                    if model.demo, !model.plain { DemoBar(model: model) }
                     if wide || short {
-                        HStack(alignment: short ? .top : .center, spacing: short ? 30 : 60) {
+                        HStack(alignment: short || long ? .top : .center, spacing: short ? 30 : 60) {
                             VStack(alignment: .leading, spacing: short ? 11 : 18) {
                                 head(l)
                                 details
