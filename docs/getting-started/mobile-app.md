@@ -6,7 +6,11 @@ description: The GateKeeper app for your phone and tablet.
 
 The app shows your own pages: your apps, your security, your devices. It also scans sign-in codes, so you can sign in on another screen with your phone.
 
-It works with Android 13 or newer and iOS 18 or newer. Your server needs the GateKeeper release that added the app.
+::: info Not in the stores yet
+The apps are being tested. The store links will be here when they are out.
+:::
+
+It works with Android 13 or newer and iOS 18 or newer. Your server needs GateKeeper v1.1.0 or newer.
 
 ## Sign in by address
 
@@ -15,6 +19,8 @@ It works with Android 13 or newer and iOS 18 or newer. Your server needs the Gat
 3. Tap **Yes, sign in**.
 
 The address must use HTTPS (an encrypted connection). On your own network, Android 17 and newer ask whether the app may reach local devices.
+
+The app does not make accounts. If you need one, make it in the browser first. See [Sign-up](/admin/sign-up).
 
 ## Add a phone by QR
 

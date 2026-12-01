@@ -1,8 +1,10 @@
 ---
-title: Phone
+title: Browser
 sub: app.
 description: Put GateKeeper on your home screen.
 ---
+
+This page is about installing GateKeeper from your browser. For the app with a scanner, see [Android and iPhone](/getting-started/mobile-app).
 
 GateKeeper ships as a Progressive Web App (PWA). You can install it on your phone or computer and use it like a native app - no browser chrome, standalone window, and a home screen icon.
 

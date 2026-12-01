@@ -68,6 +68,7 @@ Who is signed in, and where.
 | `last_seen` | INTEGER |
 | `ip` | TEXT |
 | `user_agent` | TEXT |
+| `kind` | TEXT |
 
 ## admin_sessions
 
@@ -398,6 +399,26 @@ Notifications that were sent.
 | `created_at` | INTEGER |
 | `expires_at` | INTEGER |
 | `binding` | TEXT |
+| `session_id` | TEXT |
+| `device` | TEXT |
+| `ip` | TEXT |
+
+## app_grants
+
+A phone app that is being signed in. Codes and secrets are stored as a hash.
+
+| Column | Type |
+|---|---|
+| `id` | TEXT, key |
+| `user_id` | TEXT |
+| `session_id` | TEXT |
+| `status` | TEXT |
+| `challenge` | TEXT |
+| `secret` | TEXT |
+| `number` | TEXT |
+| `device` | TEXT |
+| `ip` | TEXT |
+| `expires_at` | INTEGER |
 
 ## handoff_tokens
 

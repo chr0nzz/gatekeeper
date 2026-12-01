@@ -30,6 +30,7 @@ Single Docker container, SQLite database, configured entirely through the admin 
 - **Many ways to sign in** - passkeys, a password with an emailed code, an emailed code alone, authenticator apps, a QR code scanned with your phone, or GitHub, Google and Discord.
 - **Keys to apps** - see every person and every app on one page, and give or take keys with a click. People can ask for a key.
 - **Rules and groups** - rules say who may open an app. Groups are sent to apps that use them.
+- **Phone app** - for Android and iOS, with a scanner to sign in on another screen. Not in the stores yet.
 - **Today and Log** - who came in, who was refused and what changed, in plain words.
 - **Notifications** - Discord, Slack, Telegram, ntfy, email or any HTTP address.
 - **Backups** - encrypted, on a schedule, to a folder or S3 storage.
@@ -94,6 +95,8 @@ cd gatekeeper
 go build -o gatekeeper ./cmd/gatekeeper
 go test ./...
 ```
+
+The phone apps are in [mobile](mobile).
 
 ## Contributing
 

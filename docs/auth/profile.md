@@ -23,6 +23,8 @@ A ring with four sides: passkeys, authenticator, password and recovery codes. A 
 
 Every device you are signed in on. Sign out one, or all the others.
 
+**Add a phone** shows a QR code that signs in the [GateKeeper app](/getting-started/mobile-app).
+
 Below that are your connected accounts, if an admin turned on [social login](/admin/social-login).
 
 ## More

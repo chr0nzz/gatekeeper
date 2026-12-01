@@ -28,7 +28,7 @@ const tiles = [
   { name: 'Social login', text: 'GitHub, Google, Discord', link: '/admin/social-login' },
   { name: 'Invites', text: 'A link that works once', link: '/admin/invites' },
   { name: 'Groups', text: 'Sent to apps that use them', link: '/admin/groups' },
-  { name: 'Phone app', text: 'Install it on your home screen', link: '/getting-started/pwa' },
+  { name: 'Phone app', text: 'For Android and iOS', link: '/getting-started/mobile-app' },
   { name: 'Light and dark', text: 'Follows your device', link: '/screenshots' },
   { name: 'Open source', text: 'Free, GPL-3.0', link: 'https://github.com/chr0nzz/gatekeeper' },
 ]

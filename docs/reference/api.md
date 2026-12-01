@@ -52,7 +52,7 @@ The app sends its token in the `Authorization` header as `Bearer`. It does not u
 | `POST` | `/devices/add/answer` | Lets the phone in, or not |
 | `GET` | `/app/pair` | Where the QR code points |
 | `POST` | `/app/api/pair` | The phone scanned the code |
-| `POST` | `/app/api/pair/poll` | The phone checks for the answer |
+| `POST` | `/app/api/pair/poll` | The phone checks for the answer. With `answer` set to `yes` it signs in, with `no` it stops |
 | `GET` `POST` | `/app/open` | Opens a page in the browser from the app |
 | `GET` | `/app/api/state` | Everything the app shows |
 | `POST` | `/app/api/open` | Makes a link for `/app/open` |
@@ -60,7 +60,7 @@ The app sends its token in the `Authorization` header as `Bearer`. It does not u
 | `POST` | `/app/api/avatar` | Gets the Gravatar picture |
 | `POST` | `/app/api/ask` | Asks for a key |
 | `POST` | `/app/api/password` | Changes the password |
-| `POST` | `/app/api/qr` | Checks a Phone QR code |
+| `POST` | `/app/api/qr` | Shows which browser made a Phone QR code |
 | `POST` | `/app/api/qr/approve` | Approves it |
 | `POST` | `/app/api/totp/begin` | Starts setting up the authenticator |
 | `POST` | `/app/api/totp/confirm` | Turns it on |

@@ -24,6 +24,8 @@ body:
         - Docker (official image)
         - Docker (self-built)
         - Binary (built from source)
+        - Android app
+        - iOS app
     validations:
       required: true
 

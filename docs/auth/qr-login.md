@@ -9,21 +9,23 @@ QR code sign-in lets you authenticate on a PC or shared device by scanning a cod
 ## How it works
 
 1. On the device you want to sign in to, open the sign-in page and choose **Phone QR**.
-2. A QR code appears. Open your phone's camera and scan it.
-3. Your browser opens a GateKeeper approval page. If your phone does not already have an active GateKeeper session, you are asked to sign in first.
+2. Scan the code with the [GateKeeper app](/getting-started/mobile-app), or with your phone's camera.
+3. Your phone shows which browser is asking and from which address. If you used the camera and are not signed in, you sign in first.
 4. Tap **Yes, sign in**.
-5. The PC detects the approval and signs you in automatically.
+5. The other device signs in by itself.
 
 ## Requirements
 
-Your phone must have an active GateKeeper session. Sign in on your phone once using any method (password, passkey, or email code). After that you can use QR sign-in to authenticate on any other device without re-entering credentials.
+Your phone must be signed in, in the app or in its browser. Sign in there once with any method. After that you can sign in on other devices by QR.
 
-## QR code expiry
+## How long a code works
 
-Each QR code is valid for 5 minutes. If it expires before you scan it, a new code loads automatically after a short pause.
+5 minutes. If it gets too old before you scan it, a new one loads after a short pause.
 
 ## Security
 
-The QR code encodes a one-time token. Approving the token creates a new session on the device that displayed the code. The token is deleted from the database once it is used or after it expires.
+- The code works once, and only in the browser that showed it.
+- The new session is as old as the one on your phone, so it does not make the [longest session](/security/session-security) start again.
+- If the phone is signed out before the other device has finished, the code stops working.
 
-Only approve a sign-in if you are looking at the other screen right now. Otherwise tap **No**.
+Say yes only if you are looking at the other screen right now, and it is the browser your phone shows. Otherwise tap **No**.

@@ -68,7 +68,21 @@ Password reset emails are rate-limited to prevent abuse of the mail sender.
 
 When the limit is hit, the endpoint still responds as if an email was sent - it just silently drops the request. This prevents confirming whether an address is registered.
 
+## Password change
+
+| Limit | Scope | Window |
+|---|---|---|
+| 20 wrong passwords | Per session | 15 minutes |
+| 100 wrong passwords | Per person | 15 minutes |
+
+A right password does not count. Wrong ones are in the [log](/admin/log).
+
+## Phone app - IP-based limit
+
+| Limit | Window | Action on breach |
+|---|---|---|
+| 20 sign-in codes or pairing codes that do not work | 15 minutes | Error returned until the window resets |
+
 ## What is not rate limited
 
-- Password change (already requires the current password, TOTP if enrolled, and an active session)
 - Passkey registration (requires an active session)

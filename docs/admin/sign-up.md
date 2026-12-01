@@ -17,6 +17,8 @@ Someone who signs up gets a code by email and is signed in once they enter it, s
 
 Invites always work.
 
+While someone signs in to the [phone app](/getting-started/mobile-app), sign-up is hidden in that browser for up to 10 minutes.
+
 ## Email domains
 
 - **That may sign up**: for open and approval. Empty means any.

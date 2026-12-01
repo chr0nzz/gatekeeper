@@ -38,13 +38,14 @@ A session made for a [protected app on another domain](/integrations/cross-domai
 The app has its own session, separate from the browser. Its token is sent in a header, does not work as a cookie, and only its hash (a one-way fingerprint) is stored. It ends after 30 days without use, and never later than the sign-in it came from. Change the 30 days under [System](/admin/system#sessions).
 
 - **Sign in by address:** the browser hands the app a code that works once, for 2 minutes, and only in the app that asked for it (PKCE, a check that the same app started and finished the sign-in).
-- **Add a phone:** the QR code can be scanned once, within 2 minutes. The phone and the web page show the same number, and nothing happens until you say yes on the web page.
+- **Add a phone:** the QR code can be scanned once, within 2 minutes. The phone and the web page show the same number, and nothing happens until you say yes on the web page. The phone then shows whose account it is, and gets its token only after you say yes there too.
 
 ## Session invalidation
 
 Sessions are revoked (deleted from the database) in these situations:
 
 - The user logs out.
+- The user signs out a device under **Devices**, from the web or the phone app.
 - An admin signs them out on their page under People.
 - The user changes their password (all sessions except the current one are revoked).
 - The user completes a password reset via email link (all sessions are revoked).

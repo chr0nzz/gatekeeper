@@ -30,6 +30,8 @@ DB_PATH=./dev.db \
 
 GateKeeper listens on two ports. The public side (login, OIDC, ForwardAuth) is on `8282`, and the admin panel is on `8283`, served at the root rather than under `/admin`. Open `http://localhost:8283` to create the first admin account.
 
+For the Android and iOS apps, see [mobile](mobile/README.md).
+
 ## Tests
 
 ```bash
