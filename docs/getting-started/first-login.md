@@ -39,12 +39,15 @@ Open your public address in a private window and sign in as the person you added
 
 ## Keyboard shortcuts
 
-| Keys | Opens |
+| Key | Opens |
 |---|---|
 | `Ctrl K`, `⌘K` or `/` | Search |
-| `g d` | Today |
-| `g u` | People |
-| `g c` | Apps |
-| `g a` | Log |
-| `g s` | System |
-| `g p` | My account |
+| `t` | Today |
+| `p` | People |
+| `a` | Apps |
+| `r` | Rules |
+| `l` | Log |
+| `s` | System |
+| `m` | My account |
+
+They work in the admin panel, and not while you type in a field.

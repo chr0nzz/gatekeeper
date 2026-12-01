@@ -234,10 +234,11 @@ var GK = (function () {
       if (inp) inp.addEventListener('input', function () { search(inp.value); });
     }
 
-    var gSeq = '';
-    var gTimer = null;
+    var pageKeys = { t: '/', p: '/people', a: '/apps', r: '/rules', l: '/log', s: '/system', m: '/account' };
+    function typing(el) {
+      return el.isContentEditable || (el.closest && el.closest('input, textarea, select, [role=textbox], dialog[open]'));
+    }
     window.addEventListener('keydown', function (e) {
-      var inInput = e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         open ? closeCmd() : openCmd();
@@ -250,13 +251,9 @@ var GK = (function () {
         if (e.key === 'Enter') { e.preventDefault(); run(allItems[sel]); return; }
         return;
       }
-      if (inInput) return;
+      if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector('dialog[open]')) return;
       if (e.key === '/') { e.preventDefault(); openCmd(); return; }
-      gSeq += e.key;
-      clearTimeout(gTimer);
-      gTimer = setTimeout(function () { gSeq = ''; }, 700);
-      var navMap = { 'gd': ADMIN_BASE + '/', 'gu': ADMIN_BASE + '/people', 'gc': ADMIN_BASE + '/apps', 'ga': ADMIN_BASE + '/log', 'gs': ADMIN_BASE + '/system', 'gp': ADMIN_BASE + '/account' };
-      if (navMap[gSeq]) { window.location.href = navMap[gSeq]; gSeq = ''; }
+      if (!e.shiftKey && Object.hasOwn(pageKeys, e.key)) window.location.href = ADMIN_BASE + pageKeys[e.key];
     });
   });
 })();

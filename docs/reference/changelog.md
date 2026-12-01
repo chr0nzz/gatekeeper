@@ -12,6 +12,7 @@ search: false
 - Signing out a device also ends sign-ins it approved but that are not finished.
 - Changing a password allows 20 wrong tries in 15 minutes.
 - Admins are told when signing someone out, disabling or deleting an account did not work.
+- Keyboard shortcuts in the admin panel are one letter and work again. See [Keyboard shortcuts](/getting-started/first-login#keyboard-shortcuts).
 - Making the first admin signs you in.
 - The first Today page also asks you to add a passkey to your account.
 - The Version page no longer shows a dot after the number.
