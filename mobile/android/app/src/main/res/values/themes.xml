@@ -1,0 +1,11 @@
+<resources>
+    <color name="ink">#0a1a1c</color>
+    <style name="Theme.GateKeeper" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+    </style>
+    <style name="Theme.GateKeeper.Start" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ink</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.GateKeeper</item>
+    </style>
+</resources>

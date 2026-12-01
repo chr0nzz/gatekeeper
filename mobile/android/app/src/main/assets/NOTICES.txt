@@ -1,0 +1,3 @@
+AndroidX, CameraX, Kotlin, kotlinx.coroutines, kotlinx.serialization, OkHttp, Okio, Coil, AndroidSVG and ZXing are used under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+The font Schibsted Grotesk is used under the SIL Open Font License, Version 1.1, below.
