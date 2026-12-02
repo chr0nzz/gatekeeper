@@ -27,6 +27,7 @@ search: false
 - QR codes have the colors of the theme.
 - The red dots on Today no longer touch the hours next to them.
 - Today refreshes itself every 15 seconds, like the Log.
+- On Apps and People the heading stays in view while a long list scrolls.
 - Admin addresses match the names of their pages, such as `/rules`, `/people` and `/system`. The old ones redirect.
 - Forward-auth takes `?rule=`. `?policy=` still works. Do not use `?rule=` with v1.0.1 or older, which let everyone who is signed in through. See [Rules](/admin/rules).
 

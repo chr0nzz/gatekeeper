@@ -1,7 +1,7 @@
 {{template "admin_base" .}}
 {{define "title"}}People - GateKeeper Admin{{end}}
 {{define "content"}}
-<div class="split people">
+<div class="split people still">
   <section class="hero">
     <div class="kicker">People</div>
     <h1>{{.TotalText}}.<br><span>{{if eq .Weak 0}}All well protected.{{else}}{{.Weak}} could be safer.{{end}}</span></h1>

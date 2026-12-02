@@ -1,7 +1,7 @@
 {{template "admin_base" .}}
 {{define "title"}}Apps - GateKeeper Admin{{end}}
 {{define "content"}}
-<div class="split people">
+<div class="split people still">
   <section class="hero">
     <div class="kicker">Apps</div>
     <h1>{{.CountText}}.<br><span>{{if not .Apps}}Add the first.{{else if .Empty}}{{.Empty}} has no keys.{{else if gt .OpenCount 0}}{{.OpenCount}} open to everyone.{{else}}All have a rule.{{end}}</span></h1>
