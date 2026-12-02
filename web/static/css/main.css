@@ -875,7 +875,8 @@ dialog::backdrop {
 .keys thead .app-tile { margin: 0 auto 7px; width: 46px; height: 46px; border-radius: 13px; font-size: 20px; }
 .keys thead span:not(.app-tile) { display: block; max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .keys tbody th[scope=row] { min-width: 150px; position: sticky; left: 0; z-index: 1; padding-right: 8px; }
-@media (min-width: 981px) { .keys-scroll.scrolled .keys tbody th[scope=row] { background: linear-gradient(90deg, var(--bg-0) calc(100% - 12px), transparent); } }
+.keys td, .keys thead th { transition: opacity 0.15s; }
+.keys .under { opacity: 0; pointer-events: none; }
 .keys th a { display: block; }
 .keys th a b { display: block; font-size: 17px; font-weight: 700; }
 .keys th a:hover b { color: var(--ac); }
@@ -888,9 +889,9 @@ dialog::backdrop {
 .keys.md thead .app-tile { width: 38px; height: 38px; border-radius: 11px; font-size: 17px; }
 .keys.md thead span:not(.app-tile) { max-width: 46px; font-size: 12px; }
 .keys.sm { border-spacing: 4px; margin: -4px; }
-.keys.sm td .slot { width: 26px; height: 26px; border-radius: 8px; border-width: 1.5px; }
-.keys.sm .slot svg { width: 9px; height: 12px; }
-.keys.sm thead .app-tile { width: 26px; height: 26px; border-radius: 8px; font-size: 13px; margin: 0; }
+.keys.sm td .slot { width: 29px; height: 29px; border-radius: 9px; border-width: 1.5px; }
+.keys.sm .slot svg { width: 10px; height: 13px; }
+.keys.sm thead .app-tile { width: 29px; height: 29px; border-radius: 9px; font-size: 14px; margin: 0; }
 .keys.sm thead span:not(.app-tile) { display: none; }
 .keys.sm th a b { font-size: 15px; }
 @media (min-width: 981px) {
@@ -898,7 +899,7 @@ dialog::backdrop {
   .keys.sm th[scope=row] a { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; padding-right: 8px; }
   .keys.sm th[scope=row] a span.warn { font-size: 12.5px; }
   .keys.sm thead th { height: 118px; position: relative; }
-  .keys.sm thead th a span:not(.app-tile):not(.warn) { display: block; position: absolute; right: 50%; bottom: 40px; transform-origin: 100% 100%; transform: rotate(55deg); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--tx-1); }
+  .keys.sm thead th a span:not(.app-tile):not(.warn) { display: block; position: absolute; right: 50%; bottom: 43px; transform-origin: 100% 100%; transform: rotate(55deg); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--tx-1); }
 }
 .keys tr.row-on th[scope=row] b { color: var(--ac); }
 .keys thead th.col-on .app-tile { outline: 2px solid var(--ac); outline-offset: 2px; }

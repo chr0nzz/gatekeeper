@@ -129,7 +129,26 @@
   }
 
   var box = grid.closest('.keys-scroll');
-  if (box) box.addEventListener('scroll', function () { box.classList.toggle('scrolled', box.scrollLeft > 0); }, { passive: true });
+  var wide = window.matchMedia('(min-width: 981px)');
+  var queued = false;
+  function hideUnderNames() {
+    queued = false;
+    var name = grid.querySelector('tbody th[scope=row]');
+    if (!grid.tHead || !name) return;
+    var edge = name.getBoundingClientRect().right;
+    var heads = grid.tHead.rows[0].cells;
+    for (var i = 1; i < heads.length; i++) {
+      var under = wide.matches && box.scrollLeft > 0 && heads[i].getBoundingClientRect().left < edge;
+      if (heads[i].classList.contains('under') === under) continue;
+      heads[i].classList.toggle('under', under);
+      grid.querySelectorAll('tbody tr[data-search]').forEach(function (row) {
+        if (row.cells[i]) row.cells[i].classList.toggle('under', under);
+      });
+    }
+  }
+  if (box) box.addEventListener('scroll', function () {
+    if (!queued) { queued = true; requestAnimationFrame(hideUnderNames); }
+  }, { passive: true });
 
   var filter = document.getElementById('people-filter');
   if (!filter) return;
