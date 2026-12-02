@@ -4,15 +4,13 @@ sub: security.
 description: How tokens are signed and ended.
 ---
 
-## PKCE required
+## PKCE
 
-PKCE (Proof Key for Code Exchange, pronounced "pixie") is a security extension to OAuth 2.0 that prevents authorization code interception. In the standard authorization code flow, an attacker who intercepts the code (for example, through a compromised redirect URI) can exchange it for tokens. PKCE prevents this by requiring the client to prove it initiated the request.
-
-GateKeeper requires PKCE for all authorization requests. Clients that do not send a `code_challenge` parameter will receive an error.
+PKCE (an extra check that stops a stolen code from being used) is checked whenever an app uses it. Turn it on in apps that have the choice. Apps must also send their client secret.
 
 ## Implicit flow disabled
 
-The implicit flow returns access tokens directly in the URL fragment, making them visible in browser history and server logs. GateKeeper does not support it. Use the authorization code flow with PKCE.
+The implicit flow puts tokens in the address bar, where they end up in history and logs. GateKeeper does not support it.
 
 ## Signing keys
 
@@ -42,4 +40,4 @@ Disabling a user or revoking their sessions deletes their tokens right away. The
 
 ## Client authentication
 
-Confidential clients (server-side apps) must authenticate using HTTP Basic Auth with their client ID and secret on the token endpoint. Public clients are not supported.
+Apps send their client ID and secret to the token address, with HTTP Basic or in the request body. Apps without a secret (public clients) are not supported.

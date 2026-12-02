@@ -29,12 +29,16 @@ Authorization code with PKCE (an extra check that stops a stolen code from being
 
 ## Supported scopes
 
-| Scope | Claims returned |
+| Scope | What the app gets |
 |---|---|
-| `openid` | `sub` (user ID) |
-| `profile` | `preferred_username` (email) |
-| `email` | `email`, `email_verified` |
+| `openid` | `sub` (user ID) and `groups` |
+| `profile` | `name`, and `preferred_username` (the email address) |
+| `email` | `email`, and `email_verified` if the address is [verified](/admin/people#verified-email) |
 | `offline_access` | A refresh token, so the app can stay signed in. The app must have a client secret. |
+
+The ID token and the userinfo address carry the same values. [Extra claims](/admin/custom-claims) are in both too.
+
+People can change their own name, so an app should not use `name` to tell people apart.
 
 ## Add an app
 

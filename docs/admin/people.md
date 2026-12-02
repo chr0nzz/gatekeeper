@@ -35,6 +35,7 @@ Click a name to see the apps they can open, how they sign in, and where they are
 | Email a reset | Sends a link to set a new password. It works for 30 minutes. |
 | Set a password | Signs them out everywhere. They choose a new password at the next sign-in. |
 | Sign in without a password | Lets an email code be enough on its own. Someone with an authenticator enters that code too. |
+| Mark as verified | Tells apps that the email address belongs to this person |
 | Ask for a passkey | Emails them a link to add one |
 | Make an admin | Makes a separate admin account with its own password |
 | Remove a passkey or authenticator | They can set up a new one |
@@ -49,3 +50,13 @@ Five wrong codes in 10 minutes lock an account for 10 minutes. **Unlock** on the
 ## Waiting for you
 
 People who asked for an account appear at the top of the page, with **Approve** and **Decline**. Requests for a key are on the Apps page.
+
+## Verified email
+
+Some apps only let people in with a verified email address. An address is verified when someone:
+
+- enters a code sent to it
+- sets a new password with a link sent to it
+- signs in with a social account that has the same verified address
+
+You can also mark it as verified yourself.

@@ -80,19 +80,20 @@ and set **Mobile Redirect URI Override** in Immich to the same value. Sign-in th
 
 ## Optional claims
 
-Immich can read extra values from the identity token. GateKeeper supplies these out of the box:
+GateKeeper sends Immich these values:
 
 | Claim | Value GateKeeper sends |
 |---|---|
 | `sub` | The user's GateKeeper ID, which Immich uses to match accounts |
 | `email` | The user's email address |
-| `email_verified` | Whether the address was confirmed by an emailed code |
+| `email_verified` | Sent when the address is [verified](/admin/people#verified-email) |
+| `name` | The user's name |
 | `preferred_username` | The user's email address |
 | `groups` | The names of every group the user belongs to |
 
 Immich's **Storage Label Claim** defaults to `preferred_username`, so uploads are filed under the user's email address. Leave it, or point it at a custom claim if you want something shorter.
 
-To send anything else, use **Custom claims** on the GateKeeper client. A claim can carry the user's ID, email, display name, group membership, or a fixed string.
+To send anything else, use **Extra claims** on the app. A claim can carry the user's ID, email, display name, group membership, or a fixed string.
 
 ::: warning Role and quota claims
 Immich's **Role Claim** expects a single value of `user` or `admin`, and **Storage Quota Claim** expects a number. GateKeeper can only send a fixed string or the full group list for a claim, so neither can be varied per user today. Leave both unset and manage administrators and quotas inside Immich.

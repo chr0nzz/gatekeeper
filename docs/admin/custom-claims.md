@@ -16,9 +16,15 @@ Open the app, then **Extra claims**. Choose a name (letters, digits and undersco
 | Groups | The list of their groups, under another name |
 | A fixed value | The same text for everyone |
 
-It is in the next token the app gets.
+It is in the ID token and the userinfo answer the next time the app asks.
 
-These names are part of the OIDC standard and cannot be used: `sub`, `iss`, `aud`, `exp`, `iat`, `auth_time`, `nonce`, `acr`, `amr`, `azp`, `at_hash`, `c_hash`, `jti`.
+::: warning Before v1.1.0
+Extra claims were saved but not sent. They start to work when you update, so check the ones you have.
+:::
+
+These names cannot be used: `sub`, `email`, `email_verified`, `iss`, `aud`, `exp`, `iat`, `nbf`, `auth_time`, `nonce`, `acr`, `amr`, `azp`, `at_hash`, `c_hash`, `jti`, `sid`, `act`, `client_id`.
+
+A claim named `name`, `preferred_username` or `groups` replaces the one GateKeeper sends.
 
 ## Example: Grafana
 
