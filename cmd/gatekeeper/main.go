@@ -31,7 +31,6 @@ import (
 	"github.com/chr0nzz/gatekeeper/internal/ui"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
-	"github.com/zitadel/oidc/v3/pkg/op"
 )
 
 var version = "0.9.5"
@@ -244,15 +243,7 @@ func main() {
 
 	secretKey := [32]byte{}
 	copy(secretKey[:], []byte(cfg.SecretKey))
-	oidcProvider, err := op.NewProvider(
-		&op.Config{
-			CryptoKey:             secretKey,
-			GrantTypeRefreshToken: true,
-		},
-		oidcStorage,
-		op.StaticIssuer(cfg.BaseURL),
-		op.WithAllowInsecure(),
-	)
+	oidcProvider, err := oidcstore.NewProvider(oidcStorage, cfg.BaseURL, secretKey)
 	if err != nil {
 		slog.Error("oidc provider error", "err", err)
 		os.Exit(1)

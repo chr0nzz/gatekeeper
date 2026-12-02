@@ -54,17 +54,18 @@ func TestUserinfoAcceptsRawAccessTokenValue(t *testing.T) {
 	}
 }
 
-func TestGetUserinfoRefusesDisabledUser(t *testing.T) {
+func TestClaimsRefuseDisabledUser(t *testing.T) {
 	conn := oidcTestDB(t)
 	seedUserAndToken(t, conn, 1, nil)
 	s := NewStorage(conn, "https://auth.example.com", []byte("0123456789abcdef0123456789abcdef"))
 
-	if _, err := s.GetUserinfo(context.Background(), "u1", "client1", []string{"email"}); err != nil {
-		t.Fatalf("GetUserinfo for active user: %v", err)
+	var info oidc.UserInfo
+	if err := s.SetUserinfoFromScopes(context.Background(), &info, "u1", "client1", []string{"email"}); err != nil {
+		t.Fatalf("claims for active user: %v", err)
 	}
 	conn.Exec(`UPDATE users SET disabled=1 WHERE id='u1'`)
-	if _, err := s.GetUserinfo(context.Background(), "u1", "client1", []string{"email"}); err == nil {
-		t.Error("GetUserinfo succeeded for a disabled user")
+	if err := s.SetUserinfoFromScopes(context.Background(), &info, "u1", "client1", []string{"email"}); err == nil {
+		t.Error("claims were filled for a disabled user")
 	}
 }
 

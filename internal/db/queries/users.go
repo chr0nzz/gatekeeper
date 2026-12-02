@@ -465,6 +465,13 @@ func (a *AdminSessionStore) DestroyAllExcept(ctx context.Context, adminID, excep
 	a.db.ExecContext(ctx, `DELETE FROM admin_pending_totp WHERE admin_id=?`, adminID)
 }
 
+// EmailVerified reports whether a user proved control of their email address.
+func (u *UserStore) EmailVerified(ctx context.Context, id string) (bool, error) {
+	var verified bool
+	err := u.db.QueryRowContext(ctx, `SELECT email_verified FROM users WHERE id=?`, id).Scan(&verified)
+	return verified, err
+}
+
 // MarkEmailVerified records that a user proved control of their email address.
 func (u *UserStore) MarkEmailVerified(ctx context.Context, id string) error {
 	_, err := u.db.ExecContext(ctx, `UPDATE users SET email_verified=1 WHERE id=?`, id)

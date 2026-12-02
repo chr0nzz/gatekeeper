@@ -138,7 +138,18 @@ func TestPersonPageActions(t *testing.T) {
 	if u, _ := a.users.GetByID(ctx, id); u.DisplayName != "Sarah Chen" {
 		t.Errorf("name = %q", u.DisplayName)
 	}
-	for _, event := range []string{"user.renamed", "user.unlocked", "user.devices_forgotten"} {
+	if b := a.get("/people/"+id, cookie).Body.String(); !strings.Contains(b, "is not verified") {
+		t.Error("the page does not say the email is not verified")
+	}
+	a.postWithoutCSRF("/people/"+id+"/verify-email", cookie)
+	if verified, _ := a.users.EmailVerified(ctx, id); verified {
+		t.Error("verified without a CSRF token")
+	}
+	a.postForm("/people/"+id+"/verify-email", nil, cookie)
+	if b := a.get("/people/"+id, cookie).Body.String(); strings.Contains(b, "is not verified") || !strings.Contains(b, "is verified") {
+		t.Error("the email is not marked as verified")
+	}
+	for _, event := range []string{"user.renamed", "user.unlocked", "user.devices_forgotten", "user.email_verified"} {
 		if n, actor := a.audits(event); n != 1 || actor != a.adminID {
 			t.Errorf("%s: %d by %q", event, n, actor)
 		}

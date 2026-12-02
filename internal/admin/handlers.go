@@ -348,6 +348,7 @@ func (h *Handlers) Mount(r chi.Router) {
 			r.Post("/people/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
 			r.Post("/people/{id}/ask-passkey", h.PostAskForPasskey)
 			r.Post("/people/{id}/name", h.PostUserName)
+			r.Post("/people/{id}/verify-email", h.PostUserVerifyEmail)
 			r.Post("/people/{id}/unlock", h.PostUserUnlock)
 			r.Post("/people/{id}/forget-devices", h.PostUserForgetDevices)
 			r.Post("/people/{id}/sessions/{session}/revoke", h.PostUserSessionRevoke)
@@ -1250,12 +1251,6 @@ func (h *Handlers) PostDeleteClient(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, h.adminBase+"/apps?ok=deleted", http.StatusFound)
 }
 
-var reservedClaims = map[string]bool{
-	"sub": true, "iss": true, "aud": true, "exp": true, "iat": true,
-	"auth_time": true, "nonce": true, "acr": true, "amr": true, "azp": true,
-	"at_hash": true, "c_hash": true, "jti": true,
-}
-
 func (h *Handlers) GetClientTest(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 	type check struct {
@@ -1359,7 +1354,7 @@ func (h *Handlers) PostCreateClaim(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimSpace(r.FormValue("claim_key"))
 	sourceType := r.FormValue("value_source")
 	literal := strings.TrimSpace(r.FormValue("literal_value"))
-	if key == "" || reservedClaims[key] {
+	if key == "" || oidcstore.ReservedClaim(key) {
 		http.Redirect(w, r, h.appURL("oidc:"+id, "claims"), http.StatusFound)
 		return
 	}

@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -583,10 +582,9 @@ func (s *Storage) AuthorizeClientIDSecret(ctx context.Context, clientID, clientS
 	return nil
 }
 
-// SetUserinfoFromScopes keeps the subject of an ID token. Everything else comes from the userinfo endpoint.
+// SetUserinfoFromScopes fills an ID token.
 func (s *Storage) SetUserinfoFromScopes(ctx context.Context, userinfo *oidc.UserInfo, userID, clientID string, scopes []string) error {
-	userinfo.Subject = userID
-	return nil
+	return s.fillUserinfo(ctx, userinfo, userID, clientID, scopes)
 }
 
 // SetUserinfoFromToken populates userinfo from an access token.
@@ -595,15 +593,7 @@ func (s *Storage) SetUserinfoFromToken(ctx context.Context, userinfo *oidc.UserI
 	if err != nil {
 		return err
 	}
-	userinfo.Subject = subject
-	if len(tok.scopes) == 0 || hasScope(tok.scopes, oidc.ScopeEmail) {
-		userinfo.UserInfoEmail = oidc.UserInfoEmail{Email: tok.email, EmailVerified: oidc.Bool(tok.emailVerified)}
-	}
-	if len(tok.scopes) == 0 || hasScope(tok.scopes, oidc.ScopeProfile) {
-		userinfo.UserInfoProfile = oidc.UserInfoProfile{PreferredUsername: tok.email}
-	}
-	userinfo.Claims = s.userGroupClaims(ctx, subject)
-	return nil
+	return s.fillUserinfo(ctx, userinfo, subject, tok.clientID, tok.scopes)
 }
 
 // accessToken is a stored access token joined with its (enabled) owner.
@@ -642,12 +632,6 @@ func (s *Storage) activeAccessToken(ctx context.Context, tokenID, subject string
 	return &tok, nil
 }
 
-func (s *Storage) emailVerified(ctx context.Context, userID string) bool {
-	var v int
-	s.db.QueryRowContext(ctx, `SELECT email_verified FROM users WHERE id=?`, userID).Scan(&v)
-	return v == 1
-}
-
 func hasScope(scopes []string, want string) bool {
 	for _, s := range scopes {
 		if s == want {
@@ -682,76 +666,9 @@ func (s *Storage) SetIntrospectionFromToken(ctx context.Context, resp *oidc.Intr
 	return nil
 }
 
-// GetPrivateClaimsFromScopes adds group membership and per-client custom claims.
+// GetPrivateClaimsFromScopes is only used for JWT access tokens, which no client has.
 func (s *Storage) GetPrivateClaimsFromScopes(ctx context.Context, userID, clientID string, scopes []string) (map[string]any, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT gr.name FROM groups gr
-		 INNER JOIN group_members gm ON gm.group_id = gr.id
-		 WHERE gm.user_id=?
-		 ORDER BY gr.name`,
-		userID,
-	)
-	if err != nil {
-		return nil, nil
-	}
-	defer rows.Close()
-	var groups []string
-	for rows.Next() {
-		var name string
-		rows.Scan(&name)
-		groups = append(groups, name)
-	}
-	if len(groups) == 0 {
-		groups = []string{}
-	}
-
-	claims := map[string]any{"groups": groups}
-
-	crows, err := s.db.QueryContext(ctx,
-		`SELECT claim_key, value_source FROM client_claims WHERE client_id=?`,
-		clientID,
-	)
-	if err != nil {
-		return claims, nil
-	}
-	defer crows.Close()
-
-	var needUser bool
-	type pending struct{ key, source string }
-	var pendings []pending
-	for crows.Next() {
-		var key, source string
-		crows.Scan(&key, &source)
-		pendings = append(pendings, pending{key, source})
-		if source == "user.email" || source == "user.display_name" {
-			needUser = true
-		}
-	}
-
-	var userEmail, userDisplayName string
-	if needUser && userID != "" {
-		s.db.QueryRowContext(ctx, `SELECT COALESCE(email,''), COALESCE(display_name,'') FROM users WHERE id=?`, userID).
-			Scan(&userEmail, &userDisplayName)
-	}
-
-	for _, p := range pendings {
-		switch p.source {
-		case "user.id":
-			claims[p.key] = userID
-		case "user.email":
-			claims[p.key] = userEmail
-		case "user.display_name":
-			claims[p.key] = userDisplayName
-		case "groups":
-			claims[p.key] = groups
-		default:
-			if strings.HasPrefix(p.source, "literal:") {
-				claims[p.key] = p.source[len("literal:"):]
-			}
-		}
-	}
-
-	return claims, nil
+	return nil, nil
 }
 
 // GetKeyByIDAndClientID retrieves a signing key by ID.
@@ -927,7 +844,7 @@ func (c *OIDCClient) LoginURL(id string) string            { return "/login?oidc
 func (c *OIDCClient) AccessTokenType() op.AccessTokenType  { return op.AccessTokenTypeBearer }
 func (c *OIDCClient) IDTokenLifetime() time.Duration       { return accessTokenTTL }
 func (c *OIDCClient) ClockSkew() time.Duration             { return 0 }
-func (c *OIDCClient) IDTokenUserinfoClaimsAssertion() bool { return false }
+func (c *OIDCClient) IDTokenUserinfoClaimsAssertion() bool { return true }
 func (c *OIDCClient) RestrictAdditionalIdTokenScopes() func([]string) []string {
 	return func(s []string) []string { return s }
 }
@@ -1044,45 +961,6 @@ func randomToken(n int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
-}
-
-// GetUserinfo returns userinfo claims for a user.
-func (s *Storage) GetUserinfo(ctx context.Context, userID, clientID string, scopes []string) (*oidc.UserInfo, error) {
-	var email string
-	err := s.db.QueryRowContext(ctx, `SELECT email FROM users WHERE id=? AND disabled=0`, userID).Scan(&email)
-	if err != nil {
-		return nil, fmt.Errorf("user not found: %w", err)
-	}
-	info := &oidc.UserInfo{Subject: userID}
-	for _, scope := range scopes {
-		switch scope {
-		case "email":
-			info.UserInfoEmail = oidc.UserInfoEmail{Email: email, EmailVerified: oidc.Bool(s.emailVerified(ctx, userID))}
-		case "profile":
-			info.UserInfoProfile = oidc.UserInfoProfile{PreferredUsername: email}
-		}
-	}
-	info.Claims = s.userGroupClaims(ctx, userID)
-	return info, nil
-}
-
-func (s *Storage) userGroupClaims(ctx context.Context, userID string) map[string]any {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT gr.name FROM groups gr
-		 INNER JOIN group_members gm ON gm.group_id = gr.id
-		 WHERE gm.user_id=? ORDER BY gr.name`,
-		userID,
-	)
-	groups := []string{}
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var name string
-			rows.Scan(&name)
-			groups = append(groups, name)
-		}
-	}
-	return map[string]any{"groups": groups}
 }
 
 // IsRegisteredRedirect reports whether target exactly matches a registered URI.

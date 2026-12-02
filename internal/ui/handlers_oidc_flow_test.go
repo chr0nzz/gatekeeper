@@ -16,7 +16,6 @@ import (
 	"github.com/chr0nzz/gatekeeper/internal/auth"
 	gkmiddleware "github.com/chr0nzz/gatekeeper/internal/middleware"
 	oidcstore "github.com/chr0nzz/gatekeeper/internal/oidc"
-	"github.com/zitadel/oidc/v3/pkg/op"
 )
 
 const (
@@ -32,7 +31,7 @@ type oidcFlow struct {
 func newOIDCFlow(t *testing.T) *oidcFlow {
 	t.Helper()
 	u := newUIHarness(t)
-	provider, err := op.NewProvider(&op.Config{CryptoKey: [32]byte{1}, GrantTypeRefreshToken: true}, u.h.oidcStorage, op.StaticIssuer("https://auth.example.com"), op.WithAllowInsecure())
+	provider, err := oidcstore.NewProvider(u.h.oidcStorage, "https://auth.example.com", [32]byte{1})
 	if err != nil {
 		t.Fatal(err)
 	}

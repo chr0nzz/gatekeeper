@@ -83,6 +83,7 @@ var logPhrases = map[string]string{
 	"user.enabled":              "enabled",
 	"user.deleted":              "deleted an account",
 	"user.renamed":              "changed the name of",
+	"user.email_verified":       "marked as verified the email of",
 	"user.unlocked":             "unlocked",
 	"user.devices_forgotten":    "forgot the trusted devices of",
 	"user.passwordless_changed": "changed passwordless sign-in for",

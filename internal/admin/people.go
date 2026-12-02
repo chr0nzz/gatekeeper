@@ -227,6 +227,12 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 	existingAdmin, _ := h.admins.GetByEmail(ctx, user.Email)
 	strength, weak, off := signInStrength(*user, len(passkeys), locked)
 
+	emailVerified, err := h.users.EmailVerified(ctx, id)
+	if err != nil {
+		http.Error(w, "DB error", http.StatusInternalServerError)
+		return
+	}
+
 	successMessages := map[string]string{
 		"reset_sent":     "Password reset email sent.",
 		"passkey_asked":  "Email sent asking for a passkey.",
@@ -252,6 +258,7 @@ func (h *Handlers) GetUser(w http.ResponseWriter, r *http.Request) {
 		"NewestAt":      newestAt,
 		"IsAdmin":       existingAdmin != nil,
 		"HasPassword":   user.PasswordHash != "",
+		"EmailVerified": emailVerified,
 		"Error":         h.userErrors(ctx)[r.URL.Query().Get("err")],
 		"Success":       successMessages[r.URL.Query().Get("success")],
 	})
@@ -269,6 +276,20 @@ func (h *Handlers) PostUserName(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.auditLog.Log(r.Context(), "user.renamed", id, h.adminIDFromRequest(r), r.RemoteAddr, name)
+	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=saved", http.StatusSeeOther)
+}
+
+func (h *Handlers) PostUserVerifyEmail(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
+	id := chi.URLParam(r, "id")
+	if err := h.users.MarkEmailVerified(r.Context(), id); err != nil {
+		http.Error(w, "DB error", http.StatusInternalServerError)
+		return
+	}
+	h.auditLog.Log(r.Context(), "user.email_verified", id, h.adminIDFromRequest(r), r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=saved", http.StatusSeeOther)
 }
 

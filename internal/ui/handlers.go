@@ -1020,6 +1020,7 @@ func (h *Handlers) PostResetPassword(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "DB error", http.StatusInternalServerError)
 		return
 	}
+	h.users.MarkEmailVerified(r.Context(), userID)
 	revoked := h.revokeUserAccess(r.Context(), userID, "")
 	h.auditLog.Log(r.Context(), audit.EventPasswordResetDone, userID, "", r.RemoteAddr, "")
 
@@ -1934,6 +1935,10 @@ func (h *Handlers) GetSocialCallback(w http.ResponseWriter, r *http.Request) {
 	if user == nil || user.Disabled {
 		http.Redirect(w, r, "/login?social_err=account_disabled", http.StatusFound)
 		return
+	}
+
+	if strings.EqualFold(profile.Email, user.Email) {
+		h.users.MarkEmailVerified(r.Context(), userID)
 	}
 
 	sd := auth.SessionData{UserID: userID, OIDCRequestID: oidcReq, RedirectURI: returnTo, LoginMethod: socialMethodPrefix + provider}
