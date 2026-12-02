@@ -68,6 +68,69 @@
     fold.setAttribute('aria-expanded', body.hidden ? 'false' : 'true');
   });
 
+  var card = document.createElement('div');
+  card.className = 'slot-card';
+  card.hidden = true;
+  card.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(card);
+  var lit = [];
+
+  function hideCard() {
+    card.hidden = true;
+    lit.forEach(function (el) { el.classList.remove('row-on', 'col-on'); });
+    lit = [];
+  }
+
+  function showCard(slot) {
+    var cell = slot.closest('td');
+    var head = cell && grid.tHead && grid.tHead.rows[0].cells[cell.cellIndex];
+    if (!head) return;
+    hideCard();
+    var row = cell.parentElement;
+    var app = head.querySelector('span:not(.app-tile)').textContent;
+    var name = row.querySelector('th[scope=row] b').textContent;
+    var state = slot.dataset.state;
+    var last = slot.dataset.last ? ', opened ' + slot.dataset.last : '';
+    var line = state === 'none' ? 'No key' : (state === 'open' ? 'Open to everyone' : 'Has a key') + last;
+    var b = document.createElement('b');
+    b.textContent = app;
+    var span = document.createElement('span');
+    span.textContent = name + ', ' + line;
+    var p = document.createElement('p');
+    var em = document.createElement('em');
+    em.textContent = state === 'none' ? 'give a key' : 'take the key';
+    p.append('Click to ', em);
+    card.replaceChildren(head.querySelector('.app-tile').cloneNode(true), b, span, p);
+    row.classList.add('row-on');
+    head.classList.add('col-on');
+    lit = [row, head];
+    card.hidden = false;
+    var r = slot.getBoundingClientRect();
+    var left = Math.min(Math.max(8, r.left + r.width / 2 - card.offsetWidth / 2), window.innerWidth - card.offsetWidth - 8);
+    var top = r.top - card.offsetHeight - 10;
+    card.style.left = left + 'px';
+    card.style.top = (top < 8 ? r.bottom + 10 : top) + 'px';
+  }
+
+  if (grid.tHead && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    grid.addEventListener('mouseover', function (e) {
+      var slot = e.target.closest('.slot[data-app]');
+      if (slot) showCard(slot);
+    });
+    grid.addEventListener('mouseleave', hideCard);
+    grid.addEventListener('mouseout', function (e) {
+      if (e.target.closest('.slot[data-app]') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.slot[data-app]'))) hideCard();
+    });
+    grid.addEventListener('click', function (e) {
+      var slot = e.target.closest('.slot[data-app]');
+      if (slot) setTimeout(function () { if (!slot.disabled && slot.matches(':hover')) showCard(slot); }, 600);
+    });
+    window.addEventListener('scroll', hideCard, true);
+  }
+
+  var box = grid.closest('.keys-scroll');
+  if (box) box.addEventListener('scroll', function () { box.classList.toggle('scrolled', box.scrollLeft > 0); }, { passive: true });
+
   var filter = document.getElementById('people-filter');
   if (!filter) return;
   var folded = Array.from(grid.tBodies).filter(function (body) { return body.hidden; });

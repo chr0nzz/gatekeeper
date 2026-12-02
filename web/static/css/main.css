@@ -875,6 +875,7 @@ dialog::backdrop {
 .keys thead .app-tile { margin: 0 auto 7px; width: 46px; height: 46px; border-radius: 13px; font-size: 20px; }
 .keys thead span:not(.app-tile) { display: block; max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .keys tbody th[scope=row] { min-width: 150px; position: sticky; left: 0; z-index: 1; padding-right: 8px; }
+@media (min-width: 981px) { .keys-scroll.scrolled .keys tbody th[scope=row] { background: linear-gradient(90deg, var(--bg-0) calc(100% - 12px), transparent); } }
 .keys th a { display: block; }
 .keys th a b { display: block; font-size: 17px; font-weight: 700; }
 .keys th a:hover b { color: var(--ac); }
@@ -896,7 +897,18 @@ dialog::backdrop {
   .keys.sm th a span:not(.app-tile):not(.warn) { display: none; }
   .keys.sm th[scope=row] a { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; padding-right: 8px; }
   .keys.sm th[scope=row] a span.warn { font-size: 12.5px; }
+  .keys.sm thead th { height: 118px; position: relative; }
+  .keys.sm thead th a span:not(.app-tile):not(.warn) { display: block; position: absolute; right: 50%; bottom: 40px; transform-origin: 100% 100%; transform: rotate(55deg); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--tx-1); }
 }
+.keys tr.row-on th[scope=row] b { color: var(--ac); }
+.keys thead th.col-on .app-tile { outline: 2px solid var(--ac); outline-offset: 2px; }
+.slot-card { position: fixed; z-index: 50; width: 260px; padding: 14px 16px; border-radius: 16px; background: var(--bg-elev); box-shadow: var(--shadow-pop); display: grid; grid-template-columns: 40px 1fr; gap: 3px 12px; align-items: center; pointer-events: none; }
+.slot-card[hidden] { display: none; }
+.slot-card .app-tile { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; font-size: 18px; margin: 0; outline: 0; }
+.slot-card b { font-size: 15.5px; overflow-wrap: anywhere; }
+.slot-card span { font-size: 13.5px; color: var(--tx-2); }
+.slot-card p { grid-column: 1 / -1; margin: 8px 0 0; padding-top: 9px; border-top: 1px dashed var(--bd-1); font-size: 13.5px; }
+.slot-card p em { font-style: normal; font-weight: 600; color: var(--ac); }
 .keys .fold button { background: none; border: 0; padding: 8px 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--tx-0); cursor: pointer; }
 .keys .fold button::before { content: ''; display: inline-block; width: 8px; height: 8px; margin: 0 10px 2px 2px; border: solid var(--tx-2); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
 .keys .fold button[aria-expanded=true]::before { transform: rotate(45deg); }
