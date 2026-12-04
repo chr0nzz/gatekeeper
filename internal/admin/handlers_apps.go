@@ -175,12 +175,12 @@ func (h *Handlers) GetApp(w http.ResponseWriter, r *http.Request) {
 	}
 	if app.Kind == "oidc" {
 		tabs["claims"], tabs["machine"] = true, true
-		var scopes, uris string
-		h.db.QueryRowContext(ctx, `SELECT redirect_uris, credentials_scopes FROM oidc_clients WHERE client_id=?`, app.ID).Scan(&uris, &scopes)
+		var scopes, uris, usernameClaim string
+		h.db.QueryRowContext(ctx, `SELECT redirect_uris, credentials_scopes, username_claim FROM oidc_clients WHERE client_id=?`, app.ID).Scan(&uris, &scopes, &usernameClaim)
 		var list []string
 		json.Unmarshal([]byte(uris), &list)
 		claims, _ := h.claims.List(ctx, app.ID)
-		data["RedirectURIs"], data["Scopes"], data["Claims"] = strings.Join(list, "\n"), scopes, claims
+		data["RedirectURIs"], data["Scopes"], data["Claims"], data["UsernameClaim"] = strings.Join(list, "\n"), scopes, claims, usernameClaim
 	}
 	if !tabs[tab] {
 		tab = "main"
@@ -262,6 +262,9 @@ func (h *Handlers) PostAppEdit(w http.ResponseWriter, r *http.Request) {
 		if err := h.oidcStorage.UpdateClient(ctx, app.ID, name, strings.TrimSpace(r.FormValue("client_secret")), scopes, splitLines(r.FormValue("redirect_uris"))); err != nil {
 			http.Error(w, "DB error", http.StatusInternalServerError)
 			return
+		}
+		if claim := r.FormValue("username_claim"); claim == "email" || claim == "username" {
+			h.db.ExecContext(ctx, `UPDATE oidc_clients SET username_claim=? WHERE client_id=?`, claim, app.ID)
 		}
 	}
 	result := "&ok=saved"

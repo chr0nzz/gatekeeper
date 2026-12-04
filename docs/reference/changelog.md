@@ -4,6 +4,12 @@ description: What changed in every version.
 search: false
 ---
 
+## v1.1.1
+
+- People can have a username, set by an admin on their page or when adding them. See [Usernames](/admin/people#usernames).
+- Each OIDC app chooses whether `preferred_username` carries the email or the username. Existing apps keep the email. See [OIDC apps](/admin/oidc-apps#usernames).
+- Forward-auth sends the username in a new `X-Auth-Username` header. Add it to `authResponseHeaders` (Traefik), `auth_request_set` (Nginx) or `copy_headers` (Caddy) to pass it on.
+
 ## v1.1.0
 
 - Ready for the Android and iOS apps, with **Add a phone** under Devices. The Android app is not on Google Play yet. See [Android and iPhone](/getting-started/mobile-app).

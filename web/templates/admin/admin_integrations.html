@@ -173,6 +173,7 @@ app.immich:///oauth-callback</pre>
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
+          - X-Auth-Username
           - X-Auth-Groups</pre>
           </div>
           <div>
@@ -187,7 +188,7 @@ app.immich:///oauth-callback</pre>
           </div>
         </div>
         <div style="padding:10px 16px;border-top:1px solid var(--bd-0);font-size:11.5px;color:var(--tx-3)">
-          On success GateKeeper sets <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-User</span>, <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Email</span>, and <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Groups</span> (comma-separated group names) headers on the forwarded request.
+          On success GateKeeper sets <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-User</span>, <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Email</span>, <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Username</span> and <span style="font-family:var(--font-mono);color:var(--tx-2)">X-Auth-Groups</span> (comma-separated group names) headers on the forwarded request.
           <span style="display:inline-block;margin-left:10px;padding-left:10px;border-left:1px solid var(--bd-1)">Using <a href="{{$.AdminBase}}/rules" style="color:var(--ac)">app sign-in</a>? Also add <span style="font-family:var(--font-mono);color:var(--tx-2)">Authorization</span> to <span style="font-family:var(--font-mono);color:var(--tx-2)">authResponseHeaders</span>.</span>
         </div>
       </div>
@@ -202,10 +203,12 @@ app.immich:///oauth-callback</pre>
         auth_request     /gk-auth;
         auth_request_set $auth_user   $upstream_http_x_auth_user;
         auth_request_set $auth_email  $upstream_http_x_auth_email;
+        auth_request_set $auth_username $upstream_http_x_auth_username;
         auth_request_set $auth_groups $upstream_http_x_auth_groups;
         auth_request_set $auth_cred   $upstream_http_authorization;
         proxy_set_header X-Auth-User   $auth_user;
         proxy_set_header X-Auth-Email  $auth_email;
+        proxy_set_header X-Auth-Username $auth_username;
         proxy_set_header X-Auth-Groups $auth_groups;
         proxy_set_header Authorization $auth_cred;
         proxy_pass       http://localhost:3000;
@@ -243,7 +246,7 @@ app.immich:///oauth-callback</pre>
           <pre style="background:var(--bg-2);border:1px solid var(--bd-1);border-radius:6px;padding:12px;font-family:var(--font-mono);font-size:11px;color:var(--tx-1);overflow:auto;margin:0;line-height:1.6">app.example.com {
     forward_auth {{.BaseURL}} {
         uri /auth/verify
-        copy_headers X-Auth-User X-Auth-Email X-Auth-Groups Authorization
+        copy_headers X-Auth-User X-Auth-Email X-Auth-Username X-Auth-Groups Authorization
     }
     reverse_proxy localhost:3000
 }</pre>
@@ -280,15 +283,15 @@ app.immich:///oauth-callback</pre>
     gk-open:
       forwardAuth:
         address: "http://gatekeeper:8282/auth/verify"
-        authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]
+        authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Username, X-Auth-Groups]
     gk-staff:
       forwardAuth:
         address: "http://gatekeeper:8282/auth/verify?rule=staff"
-        authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]
+        authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Username, X-Auth-Groups]
     gk-admins:
       forwardAuth:
         address: "http://gatekeeper:8282/auth/verify?rule=admins"
-        authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Groups]</pre>
+        authResponseHeaders: [X-Auth-User, X-Auth-Email, X-Auth-Username, X-Auth-Groups]</pre>
         </div>
       </div>
 
@@ -332,7 +335,7 @@ location = /gk-staff {
     handle /admin* {
         forward_auth {{.BaseURL}} {
             uri /auth/verify?rule=admins
-            copy_headers X-Auth-User X-Auth-Email X-Auth-Groups
+            copy_headers X-Auth-User X-Auth-Email X-Auth-Username X-Auth-Groups
         }
         reverse_proxy localhost:3000
     }
@@ -340,7 +343,7 @@ location = /gk-staff {
     handle {
         forward_auth {{.BaseURL}} {
             uri /auth/verify?rule=staff
-            copy_headers X-Auth-User X-Auth-Email X-Auth-Groups
+            copy_headers X-Auth-User X-Auth-Email X-Auth-Username X-Auth-Groups
         }
         reverse_proxy localhost:3000
     }

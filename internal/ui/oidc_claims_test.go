@@ -185,3 +185,16 @@ func TestSocialSignInVerifiesOnlyTheSameAddress(t *testing.T) {
 		t.Fatal("the same address was not verified")
 	}
 }
+
+func TestSignInWithAUsername(t *testing.T) {
+	for claim, want := range map[string]string{"email": "a@example.com", "username": "ann"} {
+		f := newOIDCFlow(t)
+		id := f.addUser(t, "a@example.com", "")
+		f.mustExec(t, `UPDATE users SET username='ann' WHERE id=?`, id)
+		f.mustExec(t, `UPDATE oidc_clients SET username_claim=? WHERE client_id='app'`, claim)
+		idToken, userinfo := f.issued(t, id, "openid email profile")
+		if idToken["preferred_username"] != want || userinfo["preferred_username"] != want || userinfo["email"] != "a@example.com" {
+			t.Errorf("%s: ID token %v, userinfo %v", claim, idToken["preferred_username"], userinfo)
+		}
+	}
+}

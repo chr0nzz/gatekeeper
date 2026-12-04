@@ -37,6 +37,7 @@ var formPages = map[string]formPage{
 	"upload": {Dock: "settings", Back: "/backups", BackLabel: "Backups", Title: "Restore", Sub: "from a file.",
 		Lede: "It must come from a GateKeeper with the same SECRET_KEY. Everything here is replaced after you restart GateKeeper, and everyone is signed out.", Action: "/backups/upload", Button: "Restore", Danger: true, Upload: true},
 	"user-name":     {Dock: "users", Title: "Name", Sub: "of %s.", Button: "Save"},
+	"user-username": {Dock: "users", Title: "Username", Sub: "of %s.", Lede: "Apps set to send usernames get this instead of the email. Lowercase letters, digits, dot, dash and underscore, 2 to 32 of them.", Button: "Save"},
 	"user-groups":   {Dock: "users", Title: "Groups", Sub: "of %s.", Lede: "Groups are sent to apps that use them."},
 	"user-password": {Dock: "users", Title: "New password", Sub: "for %s.", Lede: "They are signed out everywhere and choose a new password at the next sign-in.", Button: "Set password"},
 	"user-admin":    {Dock: "users", Title: "Make an admin", Sub: "of %s.", Lede: "This makes a separate admin account with its own password.", Button: "Make an admin"},
@@ -88,9 +89,15 @@ func (h *Handlers) getUserForm(form string) http.HandlerFunc {
 		name := personName(*user)
 		page.Back, page.BackLabel, page.Sub = "/people/"+id, name, fmt.Sprintf(page.Sub, name)
 		page.Action = "/people/" + id + "/" + map[string]string{
-			"user-name": "name", "user-password": "password", "user-admin": "make-admin",
+			"user-name": "name", "user-username": "username", "user-password": "password", "user-admin": "make-admin",
 		}[form]
 		data := map[string]interface{}{"User": user, "Error": h.userErrors(ctx)[r.URL.Query().Get("err")]}
+		if form == "user-username" {
+			data["Username"] = user.Username
+			if user.Username == "" {
+				data["Username"] = queries.SuggestUsername(user.Email)
+			}
+		}
 		if form == "user-groups" {
 			data["Groups"] = h.groupMemberships(ctx, id)
 		}
