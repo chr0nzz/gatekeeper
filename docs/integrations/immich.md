@@ -13,7 +13,9 @@ Mobile sign-in needs GateKeeper v0.9.4 or newer. Earlier versions refuse custom 
 
 ## Step 1 - create the app in GateKeeper
 
-In the admin panel open **Add**, then **App**.
+Easiest: open **Apps > Setup guides > Applications**, pick Immich, type its address and click **Add Immich to GateKeeper**. It makes the app with the values below and shows the secret.
+
+Or add it by hand: in the admin panel open **Add**, then **App**.
 
 | Field | Value |
 |---|---|

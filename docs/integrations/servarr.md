@@ -137,3 +137,28 @@ A rule can hold a username and password and send them as an `Authorization: Basi
 That only works with HTTP Basic. Of these four applications only Sonarr still offers it, and it is marked obsolete there, so it will go the same way. Form based login cannot be filled in this way: it needs a form submission and the application's own session cookie, which a header cannot provide.
 
 `External` is the better answer for all four. It needs no stored credentials, so there is no password in GateKeeper's database to protect or rotate.
+
+## Sign in with GateKeeper
+
+Sonarr 5 and Radarr 7 can sign in with OIDC instead of forward-auth. Older versions cannot. They allow one person only.
+
+::: info Not tested with GateKeeper yet
+These settings come from the apps' own documentation.
+:::
+
+1. In GateKeeper open **Apps > Setup guides > Applications**, pick Sonarr 5 and Radarr 7, type the address and click **Add Sonarr to GateKeeper** (or Radarr). Or add it by hand under **Add**, then **App**: use the client ID `sonarr` or `radarr`, make a secret, and set **Username sent to the app** to Email.
+2. Where to send people after sign-in: `https://sonarr.example.com/signin-oidc`, with your own address.
+3. In Sonarr or Radarr open **Settings > General > Security** with **Show Advanced** on:
+
+| Setting | Value |
+|---|---|
+| Authentication | OIDC |
+| Authentication required | Enabled |
+| OIDC authority | `https://auth.example.com` |
+| OIDC client ID | `sonarr` |
+| OIDC client secret | The secret from GateKeeper |
+| OIDC user | Your email address |
+| OIDC scopes | `openid email profile` |
+| Trusted networks | Your proxy's address |
+
+Restart the app. Remove the forward-auth middleware from its router, or people sign in twice.
