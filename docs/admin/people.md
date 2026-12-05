@@ -66,7 +66,7 @@ You can also mark it as verified yourself.
 
 ## Usernames
 
-Some apps want a short username, such as `sam`, instead of an email address. Only admins can set one, on the person's page. People cannot see or change their own.
+Some apps want a short username, such as `sam`, instead of an email address. Only admins can set one, on the person's page. People see theirs next to their email on Home, but cannot change it.
 
 - Lowercase letters, digits, dot, dash and underscore, 2 to 32 of them.
 - Each username belongs to one person. Capitals do not count, so `Sam` and `sam` are the same.

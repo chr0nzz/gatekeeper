@@ -10,6 +10,9 @@ search: false
 - Each OIDC app chooses whether `preferred_username` carries the email or the username. Existing apps keep the email. See [OIDC apps](/admin/oidc-apps#usernames).
 - Forward-auth sends the username in a new `X-Auth-Username` header. Add it to `authResponseHeaders` (Traefik), `auth_request_set` (Nginx) or `copy_headers` (Caddy) to pass it on.
 - **Apps > Setup guides > Applications** has guides for 18 apps, including Grafana, Nextcloud, Proxmox, Vaultwarden and Sonarr 5 and Radarr 7 with their new OIDC sign-in. Pick an app and type its address to get its exact settings. For OIDC apps one button adds the app to GateKeeper, with its icon, and fills its secret into the settings. See [Apps](/integrations/apps).
+- Home shows your username next to your email, when you have one.
+- On a person's page the left side stays in view while the page scrolls, like on People and Apps.
+- On Devices and Security the left side stays in view while a long list scrolls.
 - With many apps, Home keeps the left side in the middle of the screen while the apps scroll, instead of at the top.
 
 ## v1.1.0

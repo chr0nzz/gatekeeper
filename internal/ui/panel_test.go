@@ -32,7 +32,7 @@ func TestPanelPagesRender(t *testing.T) {
 	theirs := u.signIn(t, other)
 	cookie := u.signIn(t, id)
 	for path, wants := range map[string][]string{
-		"/":         {"Hi Sarah.", "You have no apps yet."},
+		"/":         {"Hi Sarah.", "You have no apps yet.", ">sarah@example.com</div>"},
 		"/security": {"Barely locked.", "Three sides open.", "Add a passkey"},
 		"/devices":  {"2 devices.", "sarah@gmail.example", "Disconnect", "Sign out the others"},
 	} {
@@ -90,5 +90,14 @@ func TestFirstName(t *testing.T) {
 		if got := firstName(&user); got != want {
 			t.Errorf("%q, want %q", got, want)
 		}
+	}
+}
+
+func TestHomeShowsTheUsername(t *testing.T) {
+	u := newUIHarness(t)
+	id := u.addUser(t, "sarah@example.com", "correct-horse-battery")
+	u.users.SetUsername(context.Background(), id, "sarah")
+	if body := u.get("/", u.signIn(t, id)).Body.String(); !strings.Contains(body, ">sarah | sarah@example.com</div>") {
+		t.Error("Home does not show the username next to the email")
 	}
 }
