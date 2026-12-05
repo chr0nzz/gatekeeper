@@ -394,6 +394,8 @@ func (h *Handlers) Mount(r chi.Router) {
 		r.Post("/groups/{id}/members", h.PostAddGroupMember)
 		r.Post("/groups/{id}/members/{userID}/remove", h.PostRemoveGroupMember)
 		r.Get("/guides", h.GetIntegrations)
+		r.Get("/guides/icon", h.GetGuideIcon)
+		r.Post("/guides/apps/add", h.PostGuideAdd)
 		r.Get("/guides/{section}", h.GetIntegrations)
 		r.Get("/log", h.GetAudit)
 		r.Get("/log/export.csv", h.GetAuditExport)
@@ -1408,10 +1410,13 @@ func (h *Handlers) GetIntegrations(w http.ResponseWriter, r *http.Request) {
 	if !known {
 		section = integrationSections[0].Key
 	}
+	policies, _ := h.policies.List(r.Context())
 	h.render(w, r, "admin_integrations.html", map[string]interface{}{
 		"BaseURL":  h.baseURL,
 		"Section":  section,
 		"Sections": integrationSections,
+		"Guides":   guidesFor(h.baseURL),
+		"Policies": policies,
 	})
 }
 
