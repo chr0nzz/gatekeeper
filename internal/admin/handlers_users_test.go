@@ -348,3 +348,21 @@ func TestAdminRevokeSessionsRevokesOIDCTokens(t *testing.T) {
 		t.Errorf("bystander oidc tokens = %d, want 1", n)
 	}
 }
+
+func TestAdminCreateUserWithUsername(t *testing.T) {
+	a := newAdminHarness(t)
+	cookie := a.signIn(t)
+	ctx := context.Background()
+
+	a.postForm("/people", url.Values{"email": {"kim@example.com"}, "password": {admUsersLongPassword}, "username": {" Kim "}}, cookie)
+	if user, _ := a.users.GetByEmail(ctx, "kim@example.com"); user == nil || user.Username != "kim" {
+		t.Fatalf("user = %+v, want username kim", user)
+	}
+	rec := a.postForm("/people", url.Values{"email": {"kimberly@example.com"}, "password": {admUsersLongPassword}, "username": {"kim"}}, cookie)
+	if rec.Code == http.StatusFound || !strings.Contains(rec.Body.String(), "Someone else has that username.") {
+		t.Errorf("a used username: status %d", rec.Code)
+	}
+	if user, _ := a.users.GetByEmail(ctx, "kimberly@example.com"); user != nil {
+		t.Error("the person was added although the username was taken")
+	}
+}

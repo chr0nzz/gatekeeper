@@ -37,6 +37,17 @@ Which updates of the database have run.
 | `pending_approval` | INTEGER |
 | `totp_last_step` | INTEGER |
 | `email_verified` | INTEGER |
+| `username` | TEXT, unique without capitals, empty is NULL |
+
+## released_usernames
+
+Usernames given up in the last 30 days, kept for the person who had them.
+
+| Column | Type |
+|---|---|
+| `username` | TEXT, key |
+| `user_id` | TEXT |
+| `released_at` | INTEGER |
 
 ## admin_users
 
@@ -162,6 +173,7 @@ OIDC apps. `redirect_uris` is a JSON list.
 | `policy_id` | TEXT |
 | `credentials_scopes` | TEXT |
 | `hidden` | INTEGER |
+| `username_claim` | TEXT, `email` or `username` |
 
 ## oidc_auth_requests
 

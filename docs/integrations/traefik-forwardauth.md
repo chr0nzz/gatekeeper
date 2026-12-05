@@ -28,6 +28,7 @@ http:
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
+          - X-Auth-Username
           - X-Auth-Groups
 ```
 
@@ -71,6 +72,7 @@ When authentication succeeds, GateKeeper sets headers that Traefik forwards to y
 
 - `X-Auth-User` - the user's internal UUID
 - `X-Auth-Email` - the user's email address
+- `X-Auth-Username` - the user's username (empty when they have none)
 - `X-Auth-Groups` - comma-separated list of group names the user belongs to (empty when the user has no groups)
 
 Your app can read these to identify who is logged in and what roles they have, without any SDK or API call.
@@ -88,6 +90,7 @@ http:
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
+          - X-Auth-Username
           - X-Auth-Groups
           - Authorization
 ```

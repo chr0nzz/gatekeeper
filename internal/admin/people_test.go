@@ -149,12 +149,29 @@ func TestPersonPageActions(t *testing.T) {
 	if b := a.get("/people/"+id, cookie).Body.String(); strings.Contains(b, "is not verified") || !strings.Contains(b, "is verified") {
 		t.Error("the email is not marked as verified")
 	}
-	for _, event := range []string{"user.renamed", "user.unlocked", "user.devices_forgotten", "user.email_verified"} {
+	if b := a.get("/people/"+id+"/username", cookie).Body.String(); !strings.Contains(b, `value="sarah"`) {
+		t.Error("the username page does not suggest one from the email")
+	}
+	a.postForm("/people/"+id+"/username", url.Values{"username": {" Sarah "}}, cookie)
+	if u, _ := a.users.GetByID(ctx, id); u.Username != "sarah" {
+		t.Errorf("username = %q", u.Username)
+	}
+	if b := a.get("/people/"+id, cookie).Body.String(); !strings.Contains(b, ">sarah</b>") {
+		t.Error("the person page does not show the username")
+	}
+	sam := a.addUser(t, "sam@example.com")
+	if rec := a.postForm("/people/"+sam+"/username", url.Values{"username": {"sarah"}}, cookie); !strings.HasSuffix(rec.Header().Get("Location"), "/username?err=username_taken") {
+		t.Errorf("taking a used username went to %q", rec.Header().Get("Location"))
+	}
+	if b := a.get("/people/"+sam+"/username?err=username_taken", cookie).Body.String(); !strings.Contains(b, "Someone else has that username.") {
+		t.Error("the username page does not explain the error")
+	}
+	for _, event := range []string{"user.renamed", "user.username_changed", "user.unlocked", "user.devices_forgotten", "user.email_verified"} {
 		if n, actor := a.audits(event); n != 1 || actor != a.adminID {
 			t.Errorf("%s: %d by %q", event, n, actor)
 		}
 	}
-	for _, path := range []string{"name", "unlock", "forget-devices", "sessions/s1/revoke", "passkeys/k1/delete"} {
+	for _, path := range []string{"name", "username", "unlock", "forget-devices", "sessions/s1/revoke", "passkeys/k1/delete"} {
 		if rec := a.postWithoutCSRF("/people/"+id+"/"+path, cookie); rec.Code != http.StatusForbidden {
 			t.Errorf("%s without CSRF = %d", path, rec.Code)
 		}

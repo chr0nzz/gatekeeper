@@ -29,6 +29,7 @@ http:
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
+          - X-Auth-Username
           - X-Auth-Groups
 ```
 
@@ -60,6 +61,7 @@ http:
         authResponseHeaders:
           - X-Auth-User
           - X-Auth-Email
+          - X-Auth-Username
           - X-Auth-Groups
           - Authorization
 ```
@@ -76,6 +78,6 @@ Caddy:
 ```text
 forward_auth gatekeeper:8282 {
     uri /auth/verify?rule=sonarr
-    copy_headers X-Auth-User X-Auth-Email X-Auth-Groups Authorization
+    copy_headers X-Auth-User X-Auth-Email X-Auth-Username X-Auth-Groups Authorization
 }
 ```
