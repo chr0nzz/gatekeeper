@@ -30,6 +30,7 @@ func TestFormPagesRender(t *testing.T) {
 		"/notifications/" + hooks[0].ID: {`action="/notifications/` + hooks[0].ID + `/edit"`, `value="alerts"`, `value="login.failure"`},
 		"/backups/upload":               {`action="/backups/upload"`, "multipart/form-data"},
 		"/people/" + id + "/name":       {`action="/people/` + id + `/name"`, `name="display_name"`},
+		"/people/" + id + "/username":   {`action="/people/` + id + `/username"`, `name="username"`},
 		"/people/" + id + "/groups":     {"/groups/", ">Add</button>"},
 		"/people/" + id + "/password":   {`action="/people/` + id + `/password"`},
 		"/people/" + id + "/make-admin": {`action="/people/` + id + `/make-admin"`},

@@ -53,6 +53,8 @@
       <label class="field"><span class="field-label">Backup file</span><input class="input" type="file" name="backup" required style="padding-top:11px"></label>
       {{else if eq .Form "user-name"}}
       <label class="field"><span class="field-label">Name</span><input class="input" name="display_name" value="{{.User.DisplayName}}" autofocus autocomplete="off"></label>
+      {{else if eq .Form "user-username"}}
+      <label class="field"><span class="field-label">Username</span><input class="input mono" name="username" value="{{.Username}}" autofocus autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[a-z0-9._\-]{2,32}"><span class="field-hint">{{if .User.Username}}Apps that use the username see a new one as a new person. Leave empty to remove it.{{else}}Suggested from the email. Leave empty for none.{{end}}</span></label>
       {{else if eq .Form "user-password"}}
       <label class="field"><span class="field-label">New password, at least {{.PasswordMinLength}} characters</span><input class="input" type="password" name="password" required autofocus minlength="{{.PasswordMinLength}}" autocomplete="new-password"></label>
       {{else if eq .Form "user-admin"}}

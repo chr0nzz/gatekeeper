@@ -22,6 +22,7 @@
       <a class="btn btn-ghost btn-lg" href="{{$base}}/name">Edit name</a>
     </div>
     <div class="todo">
+      <div><span>Username {{if .User.Username}}<b class="mono">{{.User.Username}}</b>{{else}}<span class="dim">is not set</span>{{end}}</span><a href="{{$base}}/username">{{if .User.Username}}Change{{else}}Set{{end}}</a></div>
       <div><span>Groups: {{if .GroupNames}}{{range $i, $g := .GroupNames}}{{if $i}}, {{end}}{{$g}}{{end}}{{else}}<span class="dim">none</span>{{end}}</span>{{if .Groups}}<a href="{{$base}}/groups">Change</a>{{end}}</div>
       {{if .EmailVerified}}<div><span>Email <span class="dim">is verified</span></span></div>{{else}}<form method="POST" action="{{$base}}/verify-email"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><span>Email <span class="dim">is not verified</span></span><button type="submit" data-confirm="Mark {{.User.Email}} as verified? Apps then trust that it belongs to {{.Name}}.">Mark as verified</button></form>{{end}}
       <div><span>Password {{if .HasPassword}}<span class="dim">is set</span>{{else}}<span class="dim">is not set</span>{{end}}</span><span class="acts"><form method="POST" action="{{$base}}/reset-email"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit">Email a reset</button></form><a href="{{$base}}/password">Set</a></span></div>

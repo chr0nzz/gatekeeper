@@ -13,7 +13,9 @@ Mobile sign-in needs GateKeeper v0.9.4 or newer. Earlier versions refuse custom 
 
 ## Step 1 - create the app in GateKeeper
 
-In the admin panel open **Add**, then **App**.
+Easiest: open **Apps > Setup guides > Applications**, pick Immich, type its address and click **Add Immich to GateKeeper**. It makes the app with the values below and shows the secret.
+
+Or add it by hand: in the admin panel open **Add**, then **App**.
 
 | Field | Value |
 |---|---|
@@ -88,10 +90,10 @@ GateKeeper sends Immich these values:
 | `email` | The user's email address |
 | `email_verified` | Sent when the address is [verified](/admin/people#verified-email) |
 | `name` | The user's name |
-| `preferred_username` | The user's email address |
+| `preferred_username` | The user's email address, or their [username](/admin/oidc-apps#usernames) |
 | `groups` | The names of every group the user belongs to |
 
-Immich's **Storage Label Claim** defaults to `preferred_username`, so uploads are filed under the user's email address. Leave it, or point it at a custom claim if you want something shorter.
+Immich's **Storage Label Claim** defaults to `preferred_username`, so uploads are filed under the user's email address, or their username if the app sends usernames. Changing that setting on an app already in use moves new uploads to a new folder.
 
 To send anything else, use **Extra claims** on the app. A claim can carry the user's ID, email, display name, group membership, or a fixed string.
 

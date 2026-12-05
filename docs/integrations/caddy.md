@@ -10,7 +10,7 @@ Caddy's `forward_auth` directive sends each incoming request to an authenticatio
 
 1. A browser requests `app.example.com`.
 2. Caddy sends a `GET /auth/verify` subrequest to GateKeeper, passing the session cookie.
-3. GateKeeper returns 200 with `X-Auth-User`, `X-Auth-Email`, and `X-Auth-Groups` headers.
+3. GateKeeper returns 200 with `X-Auth-User`, `X-Auth-Email`, `X-Auth-Username` and `X-Auth-Groups` headers.
 4. Caddy copies those headers into the upstream request and proxies it.
 5. Someone who is not signed in gets a redirect to the sign-in page, which Caddy passes on.
 
@@ -27,7 +27,7 @@ auth.example.com {
 app.example.com {
     forward_auth localhost:8282 {
         uri /auth/verify
-        copy_headers X-Auth-User X-Auth-Email X-Auth-Groups
+        copy_headers X-Auth-User X-Auth-Email X-Auth-Username X-Auth-Groups
     }
 
     reverse_proxy localhost:8081
@@ -44,7 +44,7 @@ Link the app to a [rule](/admin/rules) in GateKeeper, or name the rule in the ad
 app.example.com {
     forward_auth localhost:8282 {
         uri /auth/verify?rule=my-rule
-        copy_headers X-Auth-User X-Auth-Email X-Auth-Groups
+        copy_headers X-Auth-User X-Auth-Email X-Auth-Username X-Auth-Groups
     }
 
     reverse_proxy localhost:8081
@@ -61,6 +61,7 @@ GateKeeper sets the following response headers on a successful 200:
 |---|---|
 | `X-Auth-User` | The user's internal UUID |
 | `X-Auth-Email` | The user's email address |
+| `X-Auth-Username` | The user's username (empty when they have none) |
 | `X-Auth-Groups` | Comma-separated group names (empty when the user has no groups) |
 
 The `copy_headers` directive forwards these to your backend automatically.

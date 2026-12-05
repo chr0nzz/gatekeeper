@@ -4,7 +4,7 @@ sub: in short.
 description: Let your apps share one sign-in.
 ---
 
-GateKeeper is a full OIDC identity provider. Any application that supports OIDC can delegate authentication to it - Traefik Manager, Grafana, Jellyfin, Portainer, or any custom app.
+GateKeeper is a full OIDC identity provider. Any application that supports OIDC can delegate authentication to it - Traefik Manager, Grafana, Portainer, or any custom app. See [Apps](/integrations/apps) for step-by-step guides.
 
 ## What this means
 
@@ -32,7 +32,7 @@ Authorization code with PKCE (an extra check that stops a stolen code from being
 | Scope | What the app gets |
 |---|---|
 | `openid` | `sub` (user ID) and `groups` |
-| `profile` | `name`, and `preferred_username` (the email address) |
+| `profile` | `name`, and `preferred_username` (the email address, or the [username](/admin/oidc-apps#usernames)) |
 | `email` | `email`, and `email_verified` if the address is [verified](/admin/people#verified-email) |
 | `offline_access` | A refresh token, so the app can stay signed in. The app must have a client secret. |
 
