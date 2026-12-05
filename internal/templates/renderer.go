@@ -57,6 +57,7 @@ var funcMap = template.FuncMap{
 		}
 		return "?"
 	},
+	"add": func(a, b int) int { return a + b },
 	"clock": func(ts int64) string {
 		return time.Unix(ts, 0).Format("15:04")
 	},
