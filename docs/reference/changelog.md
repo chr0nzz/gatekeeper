@@ -4,6 +4,10 @@ description: What changed in every version.
 search: false
 ---
 
+## v1.1.1
+
+- With many apps, Home keeps the left side in the middle of the screen while the apps scroll, instead of at the top.
+
 ## v1.1.0
 
 - Ready for the Android and iOS apps, with **Add a phone** under Devices. The Android app is not on Google Play yet. See [Android and iPhone](/getting-started/mobile-app).
