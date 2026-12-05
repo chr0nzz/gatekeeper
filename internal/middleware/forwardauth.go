@@ -180,9 +180,9 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var email string
+	var email, username string
 	var forceChange bool
-	f.db.QueryRowContext(r.Context(), `SELECT email, force_password_change FROM users WHERE id=? AND disabled=0`, data.UserID).Scan(&email, &forceChange)
+	f.db.QueryRowContext(r.Context(), `SELECT email, force_password_change, COALESCE(username,'') FROM users WHERE id=? AND disabled=0`, data.UserID).Scan(&email, &forceChange, &username)
 	if email == "" {
 		http.Redirect(w, r, f.loginURL(r), http.StatusFound)
 		return
@@ -228,6 +228,7 @@ func (f *ForwardAuth) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("X-Auth-User", data.UserID)
 	w.Header().Set("X-Auth-Email", email)
+	w.Header().Set("X-Auth-Username", username)
 	names, err := f.groups.GetUserGroups(r.Context(), data.UserID)
 	if err != nil {
 		slog.Error("load groups failed", "user_id", data.UserID, "err", err)

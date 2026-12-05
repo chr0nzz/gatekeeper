@@ -10,7 +10,7 @@ Nginx's `auth_request` module sends a subrequest to an authentication server bef
 
 1. A browser requests `app.example.com`.
 2. Nginx sends a `GET /auth/verify` subrequest to GateKeeper, passing the session cookie.
-3. GateKeeper returns 200 with `X-Auth-User`, `X-Auth-Email`, and `X-Auth-Groups` headers.
+3. GateKeeper returns 200 with `X-Auth-User`, `X-Auth-Email`, `X-Auth-Username` and `X-Auth-Groups` headers.
 4. Nginx injects those headers into the upstream request and proxies it.
 5. Someone who is not signed in gets a redirect from GateKeeper. `auth_request` only understands 401 and 403, so two lines turn the redirect into a 401, and `error_page 401` sends the browser to the sign-in page.
 
@@ -67,10 +67,12 @@ server {
         auth_request     /gk-auth;
         auth_request_set $auth_user   $upstream_http_x_auth_user;
         auth_request_set $auth_email  $upstream_http_x_auth_email;
+        auth_request_set $auth_username $upstream_http_x_auth_username;
         auth_request_set $auth_groups $upstream_http_x_auth_groups;
 
         proxy_set_header X-Auth-User   $auth_user;
         proxy_set_header X-Auth-Email  $auth_email;
+        proxy_set_header X-Auth-Username $auth_username;
         proxy_set_header X-Auth-Groups $auth_groups;
 
         proxy_pass http://127.0.0.1:8081;
@@ -126,6 +128,7 @@ GateKeeper sets the following response headers on a successful 200:
 |---|---|
 | `X-Auth-User` | The user's internal UUID |
 | `X-Auth-Email` | The user's email address |
+| `X-Auth-Username` | The user's username (empty when they have none) |
 | `X-Auth-Groups` | Comma-separated group names (empty when the user has no groups) |
 
 The `auth_request_set` directives in the config above capture these and `proxy_set_header` forwards them to your backend.

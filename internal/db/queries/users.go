@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"github.com/chr0nzz/gatekeeper/internal/auth"
+	"regexp"
+	"strings"
 	"time"
+
+	"github.com/chr0nzz/gatekeeper/internal/auth"
 
 	"github.com/google/uuid"
 )
@@ -23,6 +26,7 @@ type User struct {
 	CreatedAt           int64
 	DisplayName         string
 	HasAvatar           bool
+	Username            string
 }
 
 // UserStore handles user CRUD operations.
@@ -52,7 +56,7 @@ func (u *UserStore) Create(ctx context.Context, email, passwordHash string, forc
 // GetByEmail retrieves a user by email.
 func (u *UserStore) GetByEmail(ctx context.Context, email string) (*User, error) {
 	return u.scan(u.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0)
+		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0), COALESCE(username,'')
 		 FROM users WHERE email=? COLLATE NOCASE ORDER BY email=? DESC LIMIT 1`,
 		email, email,
 	))
@@ -61,7 +65,7 @@ func (u *UserStore) GetByEmail(ctx context.Context, email string) (*User, error)
 // GetByID retrieves a user by ID.
 func (u *UserStore) GetByID(ctx context.Context, id string) (*User, error) {
 	return u.scan(u.db.QueryRowContext(ctx,
-		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0)
+		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0), COALESCE(username,'')
 		 FROM users WHERE id=?`,
 		id,
 	))
@@ -70,7 +74,7 @@ func (u *UserStore) GetByID(ctx context.Context, id string) (*User, error) {
 // List returns all users.
 func (u *UserStore) List(ctx context.Context) ([]User, error) {
 	rows, err := u.db.QueryContext(ctx,
-		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0)
+		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0), COALESCE(username,'')
 		 FROM users ORDER BY email`,
 	)
 	if err != nil {
@@ -81,7 +85,7 @@ func (u *UserStore) List(ctx context.Context) ([]User, error) {
 	for rows.Next() {
 		var usr User
 		var ph sql.NullString
-		if err := rows.Scan(&usr.ID, &usr.Email, &ph, &usr.PasswordlessEnabled, &usr.ForcePasswordChange, &usr.TOTPEnabled, &usr.Disabled, &usr.PendingApproval, &usr.CreatedAt, &usr.DisplayName, &usr.HasAvatar); err != nil {
+		if err := rows.Scan(&usr.ID, &usr.Email, &ph, &usr.PasswordlessEnabled, &usr.ForcePasswordChange, &usr.TOTPEnabled, &usr.Disabled, &usr.PendingApproval, &usr.CreatedAt, &usr.DisplayName, &usr.HasAvatar, &usr.Username); err != nil {
 			return nil, err
 		}
 		usr.PasswordHash = ph.String
@@ -173,7 +177,7 @@ func (u *UserStore) CreatePending(ctx context.Context, email, passwordHash strin
 // ListPendingApproval returns users waiting for admin approval.
 func (u *UserStore) ListPendingApproval(ctx context.Context) ([]User, error) {
 	rows, err := u.db.QueryContext(ctx,
-		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0)
+		`SELECT id, email, password_hash, passwordless_enabled, force_password_change, totp_enabled, disabled, pending_approval, created_at, COALESCE(display_name,''), (avatar_data IS NOT NULL AND LENGTH(avatar_data)>0), COALESCE(username,'')
 		 FROM users WHERE pending_approval=1 ORDER BY created_at ASC`,
 	)
 	if err != nil {
@@ -184,7 +188,7 @@ func (u *UserStore) ListPendingApproval(ctx context.Context) ([]User, error) {
 	for rows.Next() {
 		var usr User
 		var ph sql.NullString
-		if err := rows.Scan(&usr.ID, &usr.Email, &ph, &usr.PasswordlessEnabled, &usr.ForcePasswordChange, &usr.TOTPEnabled, &usr.Disabled, &usr.PendingApproval, &usr.CreatedAt, &usr.DisplayName, &usr.HasAvatar); err != nil {
+		if err := rows.Scan(&usr.ID, &usr.Email, &ph, &usr.PasswordlessEnabled, &usr.ForcePasswordChange, &usr.TOTPEnabled, &usr.Disabled, &usr.PendingApproval, &usr.CreatedAt, &usr.DisplayName, &usr.HasAvatar, &usr.Username); err != nil {
 			return nil, err
 		}
 		usr.PasswordHash = ph.String
@@ -221,16 +225,101 @@ func (u *UserStore) Delete(ctx context.Context, userID string) error {
 			return err
 		}
 	}
+	if err := releaseUsername(ctx, tx, userID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id=?`, userID); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
+const usernameHold = 30 * 24 * time.Hour
+
+var (
+	ErrUsernameInvalid = errors.New("username invalid")
+	ErrUsernameTaken   = errors.New("username taken")
+	ErrUsernameHeld    = errors.New("username held")
+	usernamePattern    = regexp.MustCompile(`^[a-z0-9._-]{2,32}$`)
+)
+
+// SuggestUsername turns the part of an email before the @ into a valid username, or returns "".
+func SuggestUsername(email string) string {
+	local, _, _ := strings.Cut(strings.ToLower(email), "@")
+	name := strings.Map(func(r rune) rune {
+		if strings.ContainsRune("abcdefghijklmnopqrstuvwxyz0123456789._-", r) {
+			return r
+		}
+		return -1
+	}, local)
+	if len(name) > 32 {
+		name = name[:32]
+	}
+	if !usernamePattern.MatchString(name) {
+		return ""
+	}
+	return name
+}
+
+// CheckUsername reports why userID may not take name, or nil. A name another person gave up stays theirs for 30 days.
+func (u *UserStore) CheckUsername(ctx context.Context, userID, name string) error {
+	if name == "" {
+		return nil
+	}
+	if !usernamePattern.MatchString(name) {
+		return ErrUsernameInvalid
+	}
+	var taken int
+	u.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM users WHERE username=? COLLATE NOCASE AND id!=?`, name, userID).Scan(&taken)
+	if taken > 0 {
+		return ErrUsernameTaken
+	}
+	var held int
+	u.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM released_usernames WHERE username=? AND user_id!=? AND released_at>?`,
+		name, userID, time.Now().Add(-usernameHold).Unix()).Scan(&held)
+	if held > 0 {
+		return ErrUsernameHeld
+	}
+	return nil
+}
+
+// SetUsername gives a user a username, or removes it when name is empty.
+func (u *UserStore) SetUsername(ctx context.Context, userID, name string) error {
+	if err := u.CheckUsername(ctx, userID, name); err != nil {
+		return err
+	}
+	tx, err := u.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := releaseUsername(ctx, tx, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM released_usernames WHERE username=?`, name); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE users SET username=NULLIF(?,''), updated_at=? WHERE id=?`, name, time.Now().Unix(), userID); err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ErrUsernameTaken
+		}
+		return err
+	}
+	return tx.Commit()
+}
+
+func releaseUsername(ctx context.Context, tx *sql.Tx, userID string) error {
+	_, err := tx.ExecContext(ctx,
+		`INSERT INTO released_usernames (username, user_id, released_at) SELECT username, id, ? FROM users WHERE id=? AND username IS NOT NULL
+		 ON CONFLICT(username) DO UPDATE SET user_id=excluded.user_id, released_at=excluded.released_at`,
+		time.Now().Unix(), userID)
+	return err
+}
+
 func (u *UserStore) scan(row *sql.Row) (*User, error) {
 	var usr User
 	var ph sql.NullString
-	err := row.Scan(&usr.ID, &usr.Email, &ph, &usr.PasswordlessEnabled, &usr.ForcePasswordChange, &usr.TOTPEnabled, &usr.Disabled, &usr.PendingApproval, &usr.CreatedAt, &usr.DisplayName, &usr.HasAvatar)
+	err := row.Scan(&usr.ID, &usr.Email, &ph, &usr.PasswordlessEnabled, &usr.ForcePasswordChange, &usr.TOTPEnabled, &usr.Disabled, &usr.PendingApproval, &usr.CreatedAt, &usr.DisplayName, &usr.HasAvatar, &usr.Username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}

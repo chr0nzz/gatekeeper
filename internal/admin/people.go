@@ -117,7 +117,7 @@ func (h *Handlers) GetUsers(w http.ResponseWriter, r *http.Request) {
 		}
 		row := personRow{User: u, Name: personName(u), Slots: userSlots(u.ID, apps, members, last)}
 		row.Strength, row.Weak, row.Off = signInStrength(u, passkeys[u.ID], locked[u.ID] > 0)
-		row.Search = strings.ToLower(row.Name + " " + u.Email + " " + row.Strength)
+		row.Search = strings.ToLower(row.Name + " " + u.Email + " " + u.Username + " " + row.Strength)
 		if row.Weak {
 			weak++
 		}
@@ -279,6 +279,31 @@ func (h *Handlers) PostUserName(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=saved", http.StatusSeeOther)
 }
 
+var usernameErrors = map[error]string{
+	queries.ErrUsernameInvalid: "username_invalid",
+	queries.ErrUsernameTaken:   "username_taken",
+	queries.ErrUsernameHeld:    "username_held",
+}
+
+func (h *Handlers) PostUserUsername(w http.ResponseWriter, r *http.Request) {
+	if !h.checkCSRF(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
+	id := chi.URLParam(r, "id")
+	name := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
+	if err := h.users.SetUsername(r.Context(), id, name); err != nil {
+		if code, ok := usernameErrors[err]; ok {
+			http.Redirect(w, r, h.adminBase+"/people/"+id+"/username?err="+code, http.StatusSeeOther)
+			return
+		}
+		http.Error(w, "DB error", http.StatusInternalServerError)
+		return
+	}
+	h.auditLog.Log(r.Context(), "user.username_changed", id, h.adminIDFromRequest(r), r.RemoteAddr, name)
+	http.Redirect(w, r, h.adminBase+"/people/"+id+"?success=saved", http.StatusSeeOther)
+}
+
 func (h *Handlers) PostUserVerifyEmail(w http.ResponseWriter, r *http.Request) {
 	if !h.checkCSRF(r) {
 		http.Error(w, "CSRF check failed", http.StatusForbidden)
@@ -365,13 +390,16 @@ func (h *Handlers) groupMemberships(ctx context.Context, userID string) []groupM
 
 func (h *Handlers) userErrors(ctx context.Context) map[string]string {
 	return map[string]string{
-		"admin_missing":  "Password is required.",
-		"admin_mismatch": "Passwords do not match.",
-		"admin_exists":   "An admin account with this email already exists.",
-		"admin_server":   "Server error. Please try again.",
-		"delete_email":   "The email did not match, so nothing was deleted.",
-		"passkey_failed": "The email could not be sent. Check the email settings.",
-		"reset_failed":   "The password reset email could not be sent. Check the email settings.",
-		"weak_password":  fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(ctx).MinLength),
+		"admin_missing":    "Password is required.",
+		"admin_mismatch":   "Passwords do not match.",
+		"admin_exists":     "An admin account with this email already exists.",
+		"admin_server":     "Server error. Please try again.",
+		"delete_email":     "The email did not match, so nothing was deleted.",
+		"username_invalid": "Use 2 to 32 lowercase letters, digits, dots, dashes or underscores.",
+		"username_taken":   "Someone else has that username.",
+		"username_held":    "Someone gave up that username less than 30 days ago. It stays theirs until then.",
+		"passkey_failed":   "The email could not be sent. Check the email settings.",
+		"reset_failed":     "The password reset email could not be sent. Check the email settings.",
+		"weak_password":    fmt.Sprintf("Password does not meet the password rules in Settings (at least %d characters).", h.passwordPolicy(ctx).MinLength),
 	}
 }

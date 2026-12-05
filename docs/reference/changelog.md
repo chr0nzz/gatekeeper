@@ -6,6 +6,10 @@ search: false
 
 ## v1.1.1
 
+- People can have a username, set by an admin on their page or when adding them. See [Usernames](/admin/people#usernames).
+- Each OIDC app chooses whether `preferred_username` carries the email or the username. Existing apps keep the email. See [OIDC apps](/admin/oidc-apps#usernames).
+- Forward-auth sends the username in a new `X-Auth-Username` header. Add it to `authResponseHeaders` (Traefik), `auth_request_set` (Nginx) or `copy_headers` (Caddy) to pass it on.
+- **Apps > Setup guides > Applications** has guides for 18 apps, including Grafana, Nextcloud, Proxmox, Vaultwarden and Sonarr 5 and Radarr 7 with their new OIDC sign-in. Pick an app and type its address to get its exact settings. For OIDC apps one button adds the app to GateKeeper, with its icon, and fills its secret into the settings. See [Apps](/integrations/apps).
 - On Devices and Security the left side stays in view while a long list scrolls.
 
 ## v1.1.0
@@ -691,7 +695,6 @@ The admin panel can use passkeys when it runs on its own subdomain (e.g. `admin.
 - **Login rate limiting** - The login endpoint now enforces an IP-based rate limit of 20 failed attempts per 15-minute window. Excess attempts receive an error before any password check.
 - **OTP issuance rate limit** - Each user can request at most 3 OTP codes per 10-minute window, preventing email flooding.
 - **Tightened Content-Security-Policy** - Added `object-src 'none'`, `base-uri 'self'`, `connect-src 'self'`, and `frame-ancestors 'none'`. Added `https://www.gravatar.com` to `img-src`.
-
 
 ### User home redesign
 

@@ -604,6 +604,7 @@ type accessToken struct {
 	expiresAt     time.Time
 	email         string
 	emailVerified bool
+	username      string
 }
 
 // activeAccessToken loads a stored, unexpired access token owned by subject: an enabled user, or the client for a machine token.
@@ -613,12 +614,13 @@ func (s *Storage) activeAccessToken(ctx context.Context, tokenID, subject string
 	var created, expires int64
 	var verified int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT t.client_id, t.scopes, t.created_at, t.access_expires, COALESCE(u.email, ''), COALESCE(u.email_verified, 0)
+		`SELECT t.client_id, t.scopes, t.created_at, t.access_expires, COALESCE(u.email, ''), COALESCE(u.email_verified, 0),
+		        CASE WHEN c.username_claim='username' AND u.username IS NOT NULL THEN u.username ELSE COALESCE(u.email, '') END
 		 FROM oidc_tokens t JOIN oidc_clients c ON c.client_id = t.client_id LEFT JOIN users u ON u.id = t.user_id
 		 WHERE (t.id=? OR t.access_token=?) AND t.access_expires>?
 		   AND ((t.user_id=? AND u.disabled=0) OR (t.user_id IS NULL AND t.client_id=?))`,
 		tokenID, auth.HashToken(tokenID), time.Now().Unix(), subject, subject,
-	).Scan(&tok.clientID, &scopesRaw, &created, &expires, &tok.email, &verified)
+	).Scan(&tok.clientID, &scopesRaw, &created, &expires, &tok.email, &verified, &tok.username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errors.New("invalid access token")
 	}
@@ -656,12 +658,12 @@ func (s *Storage) SetIntrospectionFromToken(ctx context.Context, resp *oidc.Intr
 	resp.Subject = subject
 	resp.Audience = oidc.Audience{tok.clientID}
 	resp.Issuer = s.issuer
-	resp.Username = tok.email
+	resp.Username = tok.username
 	if len(tok.scopes) == 0 || hasScope(tok.scopes, oidc.ScopeEmail) {
 		resp.UserInfoEmail = oidc.UserInfoEmail{Email: tok.email, EmailVerified: oidc.Bool(tok.emailVerified)}
 	}
 	if len(tok.scopes) == 0 || hasScope(tok.scopes, oidc.ScopeProfile) {
-		resp.UserInfoProfile = oidc.UserInfoProfile{PreferredUsername: tok.email}
+		resp.UserInfoProfile = oidc.UserInfoProfile{PreferredUsername: tok.username}
 	}
 	return nil
 }
@@ -732,7 +734,7 @@ func (s *Storage) CreateClient(ctx context.Context, clientID, secret, name, icon
 		return err
 	}
 	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, icon_url, icon_data, icon_mime, credentials_scopes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+		`INSERT INTO oidc_clients (id, client_id, client_secret, redirect_uris, name, icon_url, icon_data, icon_mime, credentials_scopes, created_at, username_claim) VALUES (?,?,?,?,?,?,?,?,?,?,'username')`,
 		uuid.New().String(), clientID, sealed, string(raw), name, iconURL, iconData, iconMime, credentialsScopes, time.Now().Unix(),
 	)
 	return err

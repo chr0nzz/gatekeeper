@@ -62,6 +62,13 @@ func TestVerifyAllowsActiveUser(t *testing.T) {
 	if got := rec.Header().Get("X-Auth-Email"); got != "ok@example.com" {
 		t.Errorf("X-Auth-Email = %q", got)
 	}
+	if values, sent := rec.Header()["X-Auth-Username"]; !sent || values[0] != "" {
+		t.Errorf("X-Auth-Username without a username = %q, %v", values, sent)
+	}
+	queries.NewUserStore(conn).SetUsername(context.Background(), uid, "ok")
+	if got := verifyAs(t, fa, sessions, uid).Header().Get("X-Auth-Username"); got != "ok" {
+		t.Errorf("X-Auth-Username = %q, want ok", got)
+	}
 }
 
 func TestVerifySendsForcedPasswordChangeToChangePage(t *testing.T) {

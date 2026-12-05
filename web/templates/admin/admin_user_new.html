@@ -14,6 +14,7 @@
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label class="field"><span class="field-label">Email</span><input class="input" type="email" name="email" required autofocus autocomplete="off" placeholder="person@example.com"></label>
       <label class="field"><span class="field-label">Name, optional</span><input class="input" type="text" name="display_name" autocomplete="off"></label>
+      <label class="field"><span class="field-label">Username, optional</span><input class="input mono" type="text" name="username" autocomplete="off" autocapitalize="none" spellcheck="false" pattern="[a-z0-9._\-]{2,32}"><span class="field-hint">For apps that want a username instead of the email.</span></label>
       <div class="field">
         <span class="field-label">How they sign in</span>
         <div class="seg" style="margin:0">

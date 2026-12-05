@@ -41,6 +41,17 @@ Open the app. You can change everything except the client ID. **Make one** next 
 
 **Check the setup** looks for common mistakes and lets you try the sign-in.
 
+## Usernames
+
+**Username sent to the app**, on the app's Connection tab, chooses what goes in `preferred_username` (the claim most apps use as the account name):
+
+| Choice | Sent |
+|---|---|
+| Email | The email address |
+| Username | The person's [username](/admin/people#usernames), or their email address if they have none |
+
+New apps start on **Username**. Apps added before v1.1.1 stay on **Email**, so nobody's account changes. Changing it later can make the app see people as new.
+
 ## Redirect addresses
 
 They must match exactly, including the path. Use HTTPS, except for `http://localhost` while you test.

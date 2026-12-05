@@ -44,7 +44,3 @@ api_url = https://auth.example.com/userinfo
 scopes = openid email profile
 role_attribute_path = contains(groups[*], 'grafana-admins') && 'Admin' || contains(groups[*], 'grafana-editors') && 'Editor' || 'Viewer'
 ```
-
-## Jellyfin
-
-In the SSO plugin, put the name of your admin group in **Admin Roles**.

@@ -23,9 +23,9 @@ func ReservedClaim(name string) bool {
 }
 
 func (s *Storage) fillUserinfo(ctx context.Context, info *oidc.UserInfo, userID, clientID string, scopes []string) error {
-	var email, name string
+	var email, name, username string
 	var verified bool
-	err := s.db.QueryRowContext(ctx, `SELECT email, display_name, email_verified FROM users WHERE id=? AND disabled=0`, userID).Scan(&email, &name, &verified)
+	err := s.db.QueryRowContext(ctx, `SELECT email, display_name, email_verified, COALESCE(username,'') FROM users WHERE id=? AND disabled=0`, userID).Scan(&email, &name, &verified, &username)
 	if err != nil && (userID != clientID || !errors.Is(err, sql.ErrNoRows)) {
 		return fmt.Errorf("load user: %w", err)
 	}
@@ -44,7 +44,7 @@ func (s *Storage) fillUserinfo(ctx context.Context, info *oidc.UserInfo, userID,
 		info.UserInfoEmail = oidc.UserInfoEmail{Email: email, EmailVerified: oidc.Bool(verified)}
 	}
 	if len(scopes) == 0 || hasScope(scopes, oidc.ScopeProfile) {
-		info.UserInfoProfile = oidc.UserInfoProfile{Name: name, PreferredUsername: email}
+		info.UserInfoProfile = oidc.UserInfoProfile{Name: name, PreferredUsername: s.preferredUsername(ctx, clientID, email, username)}
 	}
 	for key, source := range extra {
 		switch key {
@@ -69,6 +69,15 @@ func (s *Storage) fillUserinfo(ctx context.Context, info *oidc.UserInfo, userID,
 		}
 	}
 	return nil
+}
+
+func (s *Storage) preferredUsername(ctx context.Context, clientID, email, username string) string {
+	var claim string
+	s.db.QueryRowContext(ctx, `SELECT username_claim FROM oidc_clients WHERE client_id=?`, clientID).Scan(&claim)
+	if claim == "username" && username != "" {
+		return username
+	}
+	return email
 }
 
 func (s *Storage) userGroups(ctx context.Context, userID string) ([]string, error) {
