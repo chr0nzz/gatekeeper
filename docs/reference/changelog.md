@@ -9,6 +9,7 @@ search: false
 - People can have a username, set by an admin on their page or when adding them. See [Usernames](/admin/people#usernames).
 - Each OIDC app chooses whether `preferred_username` carries the email or the username. Existing apps keep the email. See [OIDC apps](/admin/oidc-apps#usernames).
 - Forward-auth sends the username in a new `X-Auth-Username` header. Add it to `authResponseHeaders` (Traefik), `auth_request_set` (Nginx) or `copy_headers` (Caddy) to pass it on.
+- Home shows your username next to your email, when you have one.
 
 ## v1.1.0
 
