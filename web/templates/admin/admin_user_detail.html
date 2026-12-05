@@ -2,7 +2,7 @@
 {{define "title"}}{{.Name}} - GateKeeper Admin{{end}}
 {{define "content"}}
 {{$base := printf "%s/people/%s" $.AdminBase .User.ID}}
-<div class="split">
+<div class="split still">
   <section class="hero">
     <div class="kicker {{if .Weak}}warn{{end}}"><a href="{{$.AdminBase}}/people" aria-label="Back to people"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>{{.Strength}}</div>
     <div class="person-head">{{if .User.HasAvatar}}<img src="/avatar/{{.User.ID}}" alt="" width="72" height="72">{{end}}<h1>{{.Name}}</h1></div>

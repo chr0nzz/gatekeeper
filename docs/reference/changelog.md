@@ -4,6 +4,10 @@ description: What changed in every version.
 search: false
 ---
 
+## v1.1.1
+
+- On a person's page the left side stays in view while the page scrolls, like on People and Apps.
+
 ## v1.1.0
 
 - Ready for the Android and iOS apps, with **Add a phone** under Devices. The Android app is not on Google Play yet. See [Android and iPhone](/getting-started/mobile-app).
