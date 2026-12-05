@@ -82,6 +82,7 @@ The app sends its token in the `Authorization` header as `Bearer`. It does not u
 |---|---|
 | `X-Auth-User` | The person's ID |
 | `X-Auth-Email` | Their email address |
+| `X-Auth-Username` | Their username. Empty if they have none. |
 | `X-Auth-Groups` | Their groups, separated by commas. Left out if there are none. |
 | `Authorization` | Only when the rule signs in to the app for them |
 

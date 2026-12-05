@@ -331,6 +331,7 @@ func (h *Handlers) Mount(r chi.Router) {
 			r.Get("/people/{id}", h.GetUser)
 			r.Post("/people/{id}/password", h.PostSetPassword)
 			r.Get("/people/{id}/name", h.getUserForm("user-name"))
+			r.Get("/people/{id}/username", h.getUserForm("user-username"))
 			r.Get("/people/{id}/groups", h.getUserForm("user-groups"))
 			r.Get("/people/{id}/password", h.getUserForm("user-password"))
 			r.Get("/people/{id}/make-admin", h.getUserForm("user-admin"))
@@ -348,6 +349,7 @@ func (h *Handlers) Mount(r chi.Router) {
 			r.Post("/people/{id}/groups/{groupID}/remove", h.PostRemoveUserFromGroup)
 			r.Post("/people/{id}/ask-passkey", h.PostAskForPasskey)
 			r.Post("/people/{id}/name", h.PostUserName)
+			r.Post("/people/{id}/username", h.PostUserUsername)
 			r.Post("/people/{id}/verify-email", h.PostUserVerifyEmail)
 			r.Post("/people/{id}/unlock", h.PostUserUnlock)
 			r.Post("/people/{id}/forget-devices", h.PostUserForgetDevices)
@@ -874,8 +876,8 @@ func (h *Handlers) GetSearch(w http.ResponseWriter, r *http.Request) {
 	if q != "" {
 		like := "%" + q + "%"
 		rows, err := h.db.QueryContext(r.Context(),
-			`SELECT id, COALESCE(NULLIF(display_name,''),email), email FROM users WHERE email LIKE ? OR display_name LIKE ? LIMIT 8`,
-			like, like,
+			`SELECT id, COALESCE(NULLIF(display_name,''),email), email FROM users WHERE email LIKE ? OR display_name LIKE ? OR username LIKE ? LIMIT 8`,
+			like, like, like,
 		)
 		if err == nil {
 			defer rows.Close()
@@ -1003,6 +1005,11 @@ func (h *Handlers) PostCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	email := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	passwordless := r.FormValue("passwordless") == "1"
+	username := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
+	if err := h.users.CheckUsername(r.Context(), "", username); err != nil {
+		h.renderNewUser(w, r, h.userErrors(r.Context())[usernameErrors[err]])
+		return
+	}
 
 	var hash string
 	if !passwordless {
@@ -1030,6 +1037,9 @@ func (h *Handlers) PostCreateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if name := strings.TrimSpace(r.FormValue("display_name")); name != "" {
 		h.users.SetDisplayName(r.Context(), id, name)
+	}
+	if username != "" {
+		h.users.SetUsername(r.Context(), id, username)
 	}
 	for _, policyID := range r.Form["policy_ids"] {
 		if pol, err := h.policies.GetByID(r.Context(), policyID); err == nil && pol != nil {
