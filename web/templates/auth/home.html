@@ -2,7 +2,7 @@
 {{define "title"}}Home - GateKeeper{{end}}
 {{define "content"}}
 <main class="main"><div class="page">
-<div class="split {{if gt (len .Apps) 9}}guides{{end}}">
+<div class="split {{if gt (len .Apps) 9}}guides still{{end}}">
   <section class="hero lead">
     <div class="kicker">{{with .User.Username}}{{.}} | {{end}}{{.User.Email}}</div>
     <div class="person-head">{{if .User.HasAvatar}}<img src="/avatar/{{.User.ID}}" alt="" width="72" height="72">{{end}}<h1>Hi {{.Name}}.<br><span>Where to?</span></h1></div>

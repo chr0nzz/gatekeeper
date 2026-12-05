@@ -13,6 +13,7 @@ search: false
 - Home shows your username next to your email, when you have one.
 - On a person's page the left side stays in view while the page scrolls, like on People and Apps.
 - On Devices and Security the left side stays in view while a long list scrolls.
+- With many apps, Home keeps the left side in the middle of the screen while the apps scroll, instead of at the top.
 
 ## v1.1.0
 
