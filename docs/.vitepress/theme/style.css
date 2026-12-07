@@ -109,7 +109,7 @@ body:has(.site-home) { background: var(--bg-0); }
 .copy-step { padding: 14px 0; border-top: 1.5px dashed var(--bd-1); font-size: 17px; }
 .copy-line button, .copy-step button { color: var(--ac); font-weight: 600; font-size: 15px; }
 .copy-line button:hover, .copy-step button:hover { text-decoration: underline; text-underline-offset: 4px; }
-.app-tile { display: grid; place-items: center; flex-shrink: 0; width: 50px; height: 50px; border-radius: 14px; background: hsl(var(--h) 52% 42%); color: #fff; font-size: 22px; font-weight: 800; }
+.app-tile { display: block; flex-shrink: 0; width: 50px; height: 50px; border-radius: 14px; object-fit: cover; background: var(--bg-3); }
 .slot { display: grid; place-items: center; border: 2px dashed var(--bd-1); border-radius: 20px; }
 .slot svg { width: 22px; height: 28px; fill: transparent; }
 .slot.is-key { border: 2px solid var(--slot-bd); background: var(--slot); }
@@ -152,7 +152,8 @@ body:has(.site-home) { background: var(--bg-0); }
 .legend .slot { width: 24px; height: 24px; border-radius: 7px; }
 .keys { display: grid; gap: 10px; }
 .keys-row { display: grid; grid-template-columns: 130px repeat(6, minmax(0, 76px)); gap: 10px; align-items: center; }
-.keys-app { display: grid; justify-items: center; gap: 6px; }
+.keys-app { display: grid; justify-items: center; gap: 6px; min-width: 0; }
+.keys-app small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .keys small { font-size: 13.5px; color: var(--tx-2); }
 .keys small.warn { color: var(--warn); }
 .keys-who { display: grid; line-height: 1.3; }
@@ -162,7 +163,6 @@ body:has(.site-home) { background: var(--bg-0); }
 .steps { gap: 0; }
 .steps .copy-step:last-child { border-bottom: 1.5px dashed var(--bd-1); }
 .door-apps { display: flex; gap: 9px; }
-.door-apps .app-tile { color: #fff; font-size: 22px; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .site-foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px 30px; max-width: 1216px; margin: 0 auto; padding: 28px 0 130px; border-top: 1.5px dashed var(--bd-1); color: var(--tx-2); font-size: 15px; }
 .site-foot span:last-child { display: flex; gap: 22px; }
@@ -184,7 +184,7 @@ body:has(.site-home) { background: var(--bg-0); }
   .keys-who { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin-top: 8px; }
   .keys .slot { border-radius: 15px; }
   .keys .slot svg { width: 15px; height: 20px; }
-  .keys-app .app-tile { width: 42px; height: 42px; font-size: 18px; }
+  .keys-app .app-tile { width: 42px; height: 42px; }
   .keys-app small { font-size: 11.5px; }
   .tiles { grid-template-columns: 1fr 1fr; gap: 11px; }
   .tiles .slot-box { min-height: 104px; padding: 14px 16px; border-radius: 22px; }
