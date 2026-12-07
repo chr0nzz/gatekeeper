@@ -14,9 +14,29 @@ import secrets
 import sqlite3
 import sys
 import time
+import urllib.request
 import uuid
 
 DAY = 86400
+ICONS = "https://cdn.jsdelivr.net/gh/selfhst/icons/png/{}.png"
+ICON_NAMES = {"vault": "hashicorp-vault", "paperless": "paperless-ngx", "uptime": "uptime-kuma"}
+
+
+def add_icons(conn: sqlite3.Connection) -> None:
+    apps = [("oidc_clients", "client_id", row[0]) for row in conn.execute("SELECT client_id FROM oidc_clients")]
+    apps += [("forward_apps", "id", row[0]) for row in conn.execute("SELECT id FROM forward_apps")]
+    for table, column, key in apps:
+        url = ICONS.format(ICON_NAMES.get(key, key))
+        try:
+            with urllib.request.urlopen(url, timeout=15) as res:
+                data = res.read()
+        except OSError as err:
+            print(f"no icon for {key}: {err}")
+            continue
+        conn.execute(
+            f"UPDATE {table} SET icon_url=?, icon_data=?, icon_mime='image/png' WHERE {column}=?",
+            (url, data, key),
+        )
 
 
 def main(db_path: str, cookie_path: str = "cookies.json") -> None:
@@ -52,6 +72,7 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
             "totp_enabled,disabled,email_verified) VALUES (?,?,?,?,?,?,?,0,1)",
             (uid, email, "x", now - (60 - i * 7) * DAY, now - i * DAY, name, totp),
         )
+        conn.execute("UPDATE users SET username=? WHERE id=?", (email.split("@")[0], uid))
 
     raw = secrets.token_hex(32)
     session_id = hashlib.sha256(raw.encode()).hexdigest()
@@ -78,7 +99,7 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
 
     groups = [
         ("Engineering", "Full access to internal tooling", user_ids[:3]),
-        ("Media", "Jellyfin and media apps", user_ids[2:5]),
+        ("Media", "Audiobookshelf and media apps", user_ids[2:5]),
         ("Admins", "Infrastructure administrators", user_ids[:1]),
     ]
     for name, desc, members in groups:
@@ -110,9 +131,13 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
 
     clients = [
         ("Grafana", "grafana", "internal-tools"),
-        ("Jellyfin", "jellyfin", "media"),
+        ("Audiobookshelf", "audiobookshelf", "media"),
         ("Immich", "immich", "media"),
         ("Traefik Manager", "traefik-manager", "admins"),
+        ("Nextcloud", "nextcloud", "media"),
+        ("Gitea", "gitea", "internal-tools"),
+        ("Home Assistant", "home-assistant", ""),
+        ("Portainer", "portainer", "admins"),
     ]
     for name, cid, policy in clients:
         uris = [f"https://{cid}.example.com/oauth/callback"]
@@ -168,7 +193,11 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
     midnight = int(time.mktime((today.tm_year, today.tm_mon, today.tm_mday, 0, 0, 0, 0, 0, -1)))
     ids = {name.split()[0]: uid for (name, _, _), uid in zip(people, user_ids)}
 
-    forward = [("radarr", "Radarr", ""), ("vault", "Vault", "admins"), ("komodo", "Komodo", "admins"), ("paperless", "Paperless", "media")]
+    forward = [
+        ("radarr", "Radarr", ""), ("sonarr", "Sonarr", "media"),
+        ("vault", "Vault", "admins"), ("komodo", "Komodo", "admins"), ("paperless", "Paperless", "media"),
+        ("uptime", "Uptime Kuma", ""),
+    ]
     for key, name, policy in forward:
         conn.execute(
             "INSERT INTO forward_apps (id,host,name,policy_id,created_at) VALUES (?,?,?,?,?)",
@@ -180,12 +209,12 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
     sign_ins = [
         (8.1, "Sarah", "login.passkey", "Grafana", ""),
         (9.4, "Marcus", "login.success", "Immich", "password"),
-        (10.2, "Tom", "login.passkey", "Jellyfin", ""),
+        (10.2, "Tom", "login.passkey", "Audiobookshelf", ""),
         (11.0, "Priya", "login.success", "Immich", "passwordless"),
         (12.7, "Lena", "login.success", "radarr.example.com", "passwordless"),
         (15.3, "Sarah", "login.success", "Grafana", "sso"),
         (15.86, "Diego", "login.failure", "", "wrong password"),
-        (16.2, "Marcus", "login.passkey", "Jellyfin", ""),
+        (16.2, "Marcus", "login.passkey", "Audiobookshelf", ""),
         (16.73, "Sarah", "login.passkey", "Immich", ""),
     ]
     changes = [
@@ -200,7 +229,7 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
             " VALUES (?,?,?,?,?,?,?)",
             (str(uuid.uuid4()), event, user, actor, "192.168.1.20:0", detail, midnight + int(hour * 3600)),
         )
-    for name, key, hour in [("Sarah", "oidc:immich", 16.73), ("Marcus", "oidc:jellyfin", 16.2), ("Sarah", "oidc:grafana", 15.3), ("Lena", "fa:radarr", 12.7)]:
+    for name, key, hour in [("Sarah", "oidc:immich", 16.73), ("Marcus", "oidc:audiobookshelf", 16.2), ("Sarah", "oidc:grafana", 15.3), ("Lena", "fa:radarr", 12.7)]:
         conn.execute("INSERT INTO app_access VALUES (?,?,?)", (ids[name], key, midnight + int(hour * 3600)))
 
     conn.execute(
@@ -233,6 +262,7 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
     }.items():
         conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)", (key, value))
 
+    add_icons(conn)
     conn.commit()
     conn.close()
 

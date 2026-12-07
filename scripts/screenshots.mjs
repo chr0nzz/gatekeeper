@@ -38,7 +38,7 @@ const pages = [
   { name: 'security', url: PUBLIC + '/security', auth: 'user' },
   { name: 'devices', url: PUBLIC + '/devices', auth: 'user' },
   { name: 'today', url: ADMIN + '/', auth: 'admin' },
-  { name: 'people', url: ADMIN + '/people', auth: 'admin' },
+  { name: 'people', url: ADMIN + '/people', auth: 'admin', hover: 'tbody tr[data-search]:nth-child(5) td:nth-of-type(5) .slot' },
   { name: 'person', url: ADMIN + '/people', auth: 'admin', click: 'th[scope=row] a' },
   { name: 'apps', url: ADMIN + '/apps', auth: 'admin' },
   { name: 'app', url: ADMIN + '/apps/view?key=oidc%3Aimmich', auth: 'admin' },
@@ -118,6 +118,14 @@ async function capture(browser, list) {
           hasTouch: viewport.name !== '',
         })
 
+        // Headless Chrome reports no mouse, so the People hover card would never switch on.
+        if (page.hover && viewport.name === '') {
+          await tab.evaluateOnNewDocument(() => {
+            const media = window.matchMedia.bind(window)
+            window.matchMedia = (q) => (q.includes('hover: hover') ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : media(q))
+          })
+        }
+
         const origin = page.url.startsWith(ADMIN) ? ADMIN : PUBLIC
         // The theme is read from local storage by an inline script on load.
         await tab.goto(origin + '/favicon.svg', { waitUntil: 'domcontentloaded' }).catch(() => {})
@@ -140,9 +148,18 @@ async function capture(browser, list) {
           await Promise.all([tab.waitForNavigation({ waitUntil: 'networkidle2' }), tab.click(page.click)])
         }
         await wait(900)
+        if (page.hover && viewport.name === '') {
+          for (let i = 0; i < 5; i++) {
+            await tab.mouse.move(0, 0)
+            await tab.hover(page.hover)
+            await wait(1000)
+            if (await tab.$('.slot-card:not([hidden])')) break
+          }
+          await tab.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
+        }
 
         const file = path.join(OUT, `${page.name}${viewport.name}-${theme}.png`)
-        await tab.screenshot({ path: file })
+        await tab.screenshot({ path: file, captureBeyondViewport: false })
         console.log(`${theme.padEnd(5)} ${(viewport.name || '-desktop').padEnd(9)} ${page.name}`)
         taken++
         await tab.close().catch(() => {})
