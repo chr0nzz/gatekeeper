@@ -5,8 +5,8 @@ import CopyLine from './CopyLine.vue'
 const ring = 'M0-230H80A150 150 0 0 1 230-80V80A150 150 0 0 1 80 230H-80A150 150 0 0 1-230 80V-80A150 150 0 0 1-80-230Z'
 const lit = new Set([0, 1, 2, 8, 9, 10, 14, 15, 16, 17, 18, 20, 21, 22, 23])
 
-const hues: Record<string, number> = { Immich: 330, Jellyfin: 265, Grafana: 18, Gitea: 110, Radarr: 42, Vault: 225, Paperless: 165, Komodo: 205, Sonarr: 190 }
-const apps = ['Immich', 'Jellyfin', 'Grafana', 'Gitea', 'Radarr', 'Vault']
+const icons: Record<string, string> = { Immich: 'immich', Nextcloud: 'nextcloud', Grafana: 'grafana', Gitea: 'gitea', Radarr: 'radarr', Vault: 'hashicorp-vault', Paperless: 'paperless-ngx', Komodo: 'komodo', Sonarr: 'sonarr' }
+const apps = ['Immich', 'Nextcloud', 'Grafana', 'Gitea', 'Radarr', 'Vault']
 const people = [
   { name: 'Sarah', how: 'Passkey', keys: 'uukkkn' },
   { name: 'Diego', how: 'Authenticator', keys: 'kunnkn' },
@@ -106,7 +106,7 @@ function to(link: string) {
           <div class="btns"><a class="btn" :href="withBase('/admin/apps')">Apps and keys</a></div>
         </div>
         <div class="keys" aria-hidden="true">
-          <div class="keys-row keys-head"><span></span><span v-for="a in apps" :key="a" class="keys-app"><span class="app-tile" :style="{ '--h': hues[a] }">{{ a[0] }}</span><small>{{ a }}</small></span></div>
+          <div class="keys-row keys-head"><span></span><span v-for="a in apps" :key="a" class="keys-app"><img class="app-tile" :src="withBase(`/icons/${icons[a]}.webp`)" alt="" width="50" height="50"><small>{{ a }}</small></span></div>
           <div v-for="p in people" :key="p.name" class="keys-row">
             <span class="keys-who"><b>{{ p.name }}</b><small :class="{ warn: p.weak }">{{ p.how }}</small></span>
             <i v-for="(k, i) in p.keys" :key="i" class="slot" :class="states[k]"><svg viewBox="-6 -8 12 18"><circle cy="-3.4" r="4.2" /><path d="M-2-1h4l1.7 9.5h-7.4z" /></svg></i>
@@ -124,7 +124,7 @@ function to(link: string) {
           <div class="btns"><a class="btn" :href="withBase('/integrations/traefik-forwardauth')">Setup guides</a></div>
         </div>
         <div class="doors">
-          <a v-for="d in doors" :key="d.name" class="slot-box wide" :href="to(d.link)"><span><b>{{ d.name }}</b><span>{{ d.text }}</span></span><span class="door-apps"><span v-for="a in d.apps" :key="a" class="app-tile" :style="{ '--h': hues[a] }">{{ a[0] }}</span></span></a>
+          <a v-for="d in doors" :key="d.name" class="slot-box wide" :href="to(d.link)"><span><b>{{ d.name }}</b><span>{{ d.text }}</span></span><span class="door-apps"><img v-for="a in d.apps" :key="a" class="app-tile" :src="withBase(`/icons/${icons[a]}.webp`)" :alt="a" width="50" height="50"></span></a>
         </div>
       </div>
     </section>
