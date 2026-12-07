@@ -14,9 +14,29 @@ import secrets
 import sqlite3
 import sys
 import time
+import urllib.request
 import uuid
 
 DAY = 86400
+ICONS = "https://cdn.jsdelivr.net/gh/selfhst/icons/png/{}.png"
+ICON_NAMES = {"vault": "hashicorp-vault", "paperless": "paperless-ngx", "uptime": "uptime-kuma"}
+
+
+def add_icons(conn: sqlite3.Connection) -> None:
+    apps = [("oidc_clients", "client_id", row[0]) for row in conn.execute("SELECT client_id FROM oidc_clients")]
+    apps += [("forward_apps", "id", row[0]) for row in conn.execute("SELECT id FROM forward_apps")]
+    for table, column, key in apps:
+        url = ICONS.format(ICON_NAMES.get(key, key))
+        try:
+            with urllib.request.urlopen(url, timeout=15) as res:
+                data = res.read()
+        except OSError as err:
+            print(f"no icon for {key}: {err}")
+            continue
+        conn.execute(
+            f"UPDATE {table} SET icon_url=?, icon_data=?, icon_mime='image/png' WHERE {column}=?",
+            (url, data, key),
+        )
 
 
 def main(db_path: str, cookie_path: str = "cookies.json") -> None:
@@ -242,6 +262,7 @@ def main(db_path: str, cookie_path: str = "cookies.json") -> None:
     }.items():
         conn.execute("INSERT OR REPLACE INTO settings (key,value) VALUES (?,?)", (key, value))
 
+    add_icons(conn)
     conn.commit()
     conn.close()
 
