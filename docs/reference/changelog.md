@@ -14,6 +14,7 @@ search: false
 - On a person's page the left side stays in view while the page scrolls, like on People and Apps.
 - On Devices and Security the left side stays in view while a long list scrolls.
 - With many apps, Home keeps the left side in the middle of the screen while the apps scroll, instead of at the top.
+- Built with Go 1.27.5, and every Go library GateKeeper uses is updated to its latest version.
 
 ## v1.1.0
 
