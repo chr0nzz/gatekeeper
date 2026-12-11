@@ -5,6 +5,9 @@
     ":dependencyDashboard",
     ":semanticCommits"
   ],
+  "baseBranchPatterns": [
+    "dev"
+  ],
   "timezone": "America/Toronto",
   "schedule": [
     "before 6am on monday"
@@ -32,27 +35,26 @@
   },
   "packageRules": [
     {
-      "description": "Go runtime dependencies are reviewed by hand. This is an auth server, so a bad bump is a security problem rather than a broken build.",
+      "description": "Go, every Go module and the container images update together in one PR that merges on green CI.",
       "matchManagers": [
-        "gomod"
+        "gomod",
+        "dockerfile"
       ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch"
-      ],
-      "groupName": "go dependencies",
-      "automerge": false
+      "groupName": "go",
+      "automerge": true,
+      "automergeType": "pr"
     },
     {
-      "description": "Major Go updates always land on their own so the changelog gets read.",
       "matchManagers": [
         "gomod"
       ],
-      "matchUpdateTypes": [
-        "major"
+      "matchDepNames": [
+        "go"
       ],
-      "groupName": null,
-      "automerge": false
+      "matchDepTypes": [
+        "golang"
+      ],
+      "rangeStrategy": "bump"
     },
     {
       "description": "The documentation site does not ship in the container. Its routine updates merge on green CI.",
@@ -83,14 +85,6 @@
       "groupName": "github actions",
       "automerge": true,
       "automergeType": "pr"
-    },
-    {
-      "description": "Container base images are grouped, and the Go toolchain image is kept in step with go.mod by hand.",
-      "matchManagers": [
-        "dockerfile"
-      ],
-      "groupName": "container base images",
-      "automerge": false
     }
   ]
 }
