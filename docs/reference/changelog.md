@@ -4,6 +4,10 @@ description: What changed in every version.
 search: false
 ---
 
+## v1.1.2
+
+- Notifications name the app someone signed in to, and have a readable title such as "Ada signed in to Sonarr". JSON notifications gain `title` and `app` fields. The IP address no longer ends in `:0`.
+
 ## v1.1.1
 
 - People can have a username, set by an admin on their page or when adding them. See [Usernames](/admin/people#usernames).
