@@ -21,11 +21,11 @@ func client(local bool) *http.Client {
 	return httpguard.Client(sendTimeout)
 }
 
-func sendDiscord(url, event, msg string) error {
+func sendDiscord(url, event, title, msg string) error {
 	payload := map[string]interface{}{
 		"embeds": []map[string]interface{}{
 			{
-				"title":       event,
+				"title":       title,
 				"description": msg,
 				"color":       colorForEvent(event),
 				"timestamp":   time.Now().UTC().Format(time.RFC3339),

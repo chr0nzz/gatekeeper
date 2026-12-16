@@ -2,11 +2,11 @@ package notify
 
 import "time"
 
-func sendSlack(url, event, msg string) error {
+func sendSlack(url, event, title, msg string) error {
 	payload := map[string]interface{}{
 		"attachments": []map[string]interface{}{
 			{
-				"title":  event,
+				"title":  title,
 				"text":   msg,
 				"color":  slackColor(event),
 				"footer": "GateKeeper",

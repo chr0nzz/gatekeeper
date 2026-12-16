@@ -18,12 +18,16 @@ Open **System**, then **Notifications**, then **Add one**. Choose where to send 
 
 Use **Test** to send a message now, **Change** to edit, and **Turn off** to pause it.
 
+Each message has a short title, like "Ada signed in to Sonarr", and lists the event, the person, the app, the IP address, and any detail. The app line only appears when the event happened at an app.
+
 ## JSON
 
 ```json
 {
-  "event": "login.failure",
+  "event": "login.success",
+  "title": "Ada signed in to Sonarr",
   "user_id": "abc123",
+  "app": "Sonarr",
   "ip": "1.2.3.4",
   "detail": "",
   "timestamp": 1716000000,
