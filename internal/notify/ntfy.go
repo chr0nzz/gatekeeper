@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func sendNtfy(baseURL, topic, username, password, event, msg string, local bool) error {
+func sendNtfy(baseURL, topic, username, password, title, msg string, local bool) error {
 	if topic == "" {
 		return fmt.Errorf("ntfy topic is required")
 	}
@@ -17,7 +17,7 @@ func sendNtfy(baseURL, topic, username, password, event, msg string, local bool)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Title", "GateKeeper: "+event)
+	req.Header.Set("Title", title)
 	req.Header.Set("Content-Type", "text/plain")
 	if username != "" && password != "" {
 		req.SetBasicAuth(username, password)

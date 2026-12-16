@@ -113,10 +113,12 @@ func TestWebhookSendersRefuseInternalTargets(t *testing.T) {
 	defer srv.Close()
 
 	senders := map[string]func() error{
-		"discord": func() error { return sendDiscord(srv.URL, "login.failure", "message") },
-		"slack":   func() error { return sendSlack(srv.URL, "login.failure", "message") },
-		"generic": func() error { return sendGeneric(srv.URL, "login.failure", "user-1", "203.0.113.9", "detail", false) },
-		"ntfy":    func() error { return sendNtfy(srv.URL, "alerts", "user", "pass", "login.failure", "message", false) },
+		"discord": func() error { return sendDiscord(srv.URL, "login.failure", "title", "message") },
+		"slack":   func() error { return sendSlack(srv.URL, "login.failure", "title", "message") },
+		"generic": func() error {
+			return sendGeneric(srv.URL, "login.failure", "title", "user-1", "", "203.0.113.9", "detail", false)
+		},
+		"ntfy": func() error { return sendNtfy(srv.URL, "alerts", "user", "pass", "title", "message", false) },
 	}
 	for name, send := range senders {
 		if err := send(); err == nil {
@@ -156,13 +158,13 @@ func TestSendTestRefusesInternalTargets(t *testing.T) {
 func TestWebhookSendersRejectNonHTTPSchemes(t *testing.T) {
 	bad := []string{"file:///etc/passwd", "gopher://internal:70/", "javascript:alert(1)", "", "not a url"}
 	for _, raw := range bad {
-		if err := sendDiscord(raw, "login.failure", "message"); err == nil {
+		if err := sendDiscord(raw, "login.failure", "title", "message"); err == nil {
 			t.Errorf("sendDiscord(%q) = nil, want error", raw)
 		}
-		if err := sendSlack(raw, "login.failure", "message"); err == nil {
+		if err := sendSlack(raw, "login.failure", "title", "message"); err == nil {
 			t.Errorf("sendSlack(%q) = nil, want error", raw)
 		}
-		if err := sendGeneric(raw, "login.failure", "user-1", "203.0.113.9", "detail", false); err == nil {
+		if err := sendGeneric(raw, "login.failure", "title", "user-1", "", "203.0.113.9", "detail", false); err == nil {
 			t.Errorf("sendGeneric(%q) = nil, want error", raw)
 		}
 	}
@@ -178,7 +180,7 @@ func TestTelegramRequiresTokenAndChatID(t *testing.T) {
 }
 
 func TestNtfyRequiresTopic(t *testing.T) {
-	if err := sendNtfy("https://ntfy.example.com", "", "", "", "login.failure", "message", false); err == nil {
+	if err := sendNtfy("https://ntfy.example.com", "", "", "", "title", "message", false); err == nil {
 		t.Error("sendNtfy with no topic = nil, want error")
 	}
 }
@@ -248,7 +250,7 @@ func TestFailedDeliveryIsRecordedWithContext(t *testing.T) {
 		t.Fatalf("get webhook: %v", err)
 	}
 
-	svc.send(context.Background(), *wh, "login.failure", "user-1", "203.0.113.9", "wrong password")
+	svc.send(context.Background(), *wh, "login.failure", "user-1", "", "203.0.113.9", "wrong password")
 
 	n := ntfLatestFor(t, database, id)
 	if n.Status != "failed" {
@@ -270,7 +272,7 @@ func TestUnknownWebhookTypeIsRecordedAsFailed(t *testing.T) {
 	wh := queries.Webhook{ID: "wh-unknown", Name: "unknown", Type: "carrier-pigeon", Enabled: true, URL: "http://127.0.0.1:9/hook"}
 	ntfAddWebhook(t, database, wh)
 
-	svc.send(context.Background(), wh, "login.failure", "user-1", "203.0.113.9", "")
+	svc.send(context.Background(), wh, "login.failure", "user-1", "", "203.0.113.9", "")
 
 	n := ntfLatestFor(t, database, wh.ID)
 	if n.Status != "failed" {
@@ -286,7 +288,7 @@ func TestEmailWebhookWithoutSMTPFails(t *testing.T) {
 	wh := queries.Webhook{ID: "wh-email", Name: "ops-mail", Type: "email", Enabled: true, URL: "ops@example.com"}
 	ntfAddWebhook(t, database, wh)
 
-	svc.send(context.Background(), wh, "login.failure", "user-1", "203.0.113.9", "")
+	svc.send(context.Background(), wh, "login.failure", "user-1", "", "203.0.113.9", "")
 
 	n := ntfLatestFor(t, database, wh.ID)
 	if n.Status != "failed" {
@@ -332,14 +334,14 @@ func TestResolveUserPrefersDisplayNameThenEmail(t *testing.T) {
 }
 
 func TestBuildMessageOmitsEmptyFields(t *testing.T) {
-	full := buildMessage("login.failure", "Ada Lovelace", "203.0.113.9", "wrong password")
+	full := buildMessage("login.failure", "Ada Lovelace", "", "203.0.113.9", "wrong password")
 	for _, want := range []string{"Event: login.failure", "User: Ada Lovelace", "IP: 203.0.113.9", "Detail: wrong password"} {
 		if !strings.Contains(full, want) {
 			t.Errorf("message %q missing %q", full, want)
 		}
 	}
 
-	sparse := buildMessage("client.created", "", "", "")
+	sparse := buildMessage("client.created", "", "", "", "")
 	if sparse != "Event: client.created" {
 		t.Fatalf("sparse message = %q, want only the event line", sparse)
 	}
@@ -404,5 +406,52 @@ func TestOwnNetworkNeverReachesTheMachineItself(t *testing.T) {
 	}
 	if len(received) != 0 {
 		t.Fatal("a request got through")
+	}
+}
+
+func TestBuildTitleNamesTheApp(t *testing.T) {
+	cases := []struct{ event, user, app, want string }{
+		{"login.success", "Ada", "Sonarr", "Ada signed in to Sonarr"},
+		{"login.success", "Ada", "", "Ada signed in"},
+		{"login.social", "Ada", "google", "Ada signed in with google"},
+		{"forwardauth.denied", "Ada", "Radarr", "Ada was refused at Radarr"},
+		{"login.failure", "", "", "Someone was refused"},
+		{"client.created", "Ada", "", "GateKeeper: client.created"},
+	}
+	for _, c := range cases {
+		if got := buildTitle(c.event, c.user, c.app); got != c.want {
+			t.Errorf("buildTitle(%q, %q, %q) = %q, want %q", c.event, c.user, c.app, got, c.want)
+		}
+	}
+}
+
+func TestResolveAppUsesForwardAppName(t *testing.T) {
+	svc, database, _ := ntfNewService(t)
+	if _, err := database.Exec(`INSERT INTO forward_apps (id,host,name,created_at) VALUES ('a1','sonarr.example.com','Sonarr',0)`); err != nil {
+		t.Fatalf("insert forward app: %v", err)
+	}
+	ctx := context.Background()
+	cases := []struct{ event, actor, want string }{
+		{"login.success", "sonarr.example.com", "Sonarr"},
+		{"login.success", "Immich", "Immich"},
+		{"login.success", "", ""},
+		{"user.created", "admin-1", ""},
+	}
+	for _, c := range cases {
+		if got := svc.resolveApp(ctx, c.event, c.actor); got != c.want {
+			t.Errorf("resolveApp(%q, %q) = %q, want %q", c.event, c.actor, got, c.want)
+		}
+	}
+}
+
+func TestCleanIPDropsPort(t *testing.T) {
+	cases := map[string]string{"100.64.0.30:0": "100.64.0.30", "[2001:db8::1]:443": "2001:db8::1", "203.0.113.9": "203.0.113.9", "": ""}
+	for in, want := range cases {
+		if got := cleanIP(in); got != want {
+			t.Errorf("cleanIP(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if msg := buildMessage("login.social", "Ada", "google", "", ""); !strings.Contains(msg, "Provider: google") {
+		t.Errorf("social message %q missing provider line", msg)
 	}
 }
