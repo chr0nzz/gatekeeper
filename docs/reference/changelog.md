@@ -4,6 +4,17 @@ description: What changed in every version.
 search: false
 ---
 
+## v1.1.3
+
+- **GateKeeper no longer runs as root.** It runs as user `1000`, and takes over the files in `/data` by itself when it starts. Set `PUID` and `PGID` to use another user. See [Install](/getting-started/installation#the-user-it-runs-as).
+- **If you keep backups in a folder outside `/data`**, run `sudo chown -R 1000:1000 /host/path/backups` on the host when you update. Without it, backups fail.
+- If you use `cap_drop: ALL` or keep the database outside `/data`, read [Install](/getting-started/installation#the-user-it-runs-as) before you update.
+- Backups no longer fail silently. When one fails, or the folder cannot be written to, Today, System and Backups say so.
+- Security: many sign-ins at the same time can no longer use up the server's memory or get past the limit on wrong passwords.
+- Security: a wrong sign-in takes as long for an unknown email as for a known one.
+- Security: requests that are too large are refused, and unfinished passkey sign-ins are cleaned up.
+- The image installs the latest Alpine packages. This fixes CVE-2026-124747, CVE-2026-38753, CVE-2026-38755 and CVE-2025-60876 in BusyBox.
+
 ## v1.1.2
 
 - Notifications name the app someone signed in to, and have a readable title such as "Ada signed in to Sonarr". JSON notifications gain `title` and `app` fields. The IP address no longer ends in `:0`.
