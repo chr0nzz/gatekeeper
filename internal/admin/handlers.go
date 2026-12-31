@@ -509,7 +509,7 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	ip := adminRemoteIP(r)
 
-	if !h.limiter.Allow(ip) {
+	if !h.limiter.Take(ip) {
 		h.auditLog.Log(r.Context(), audit.EventAdminLoginFailed, "", "", r.RemoteAddr, "rate limited: "+email)
 		h.render(w, r, "admin_login.html", map[string]interface{}{"Error": "Too many attempts. Try again later.", "Email": email, "Mode": "password"})
 		return
@@ -520,11 +520,12 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 		auth.VerifyNoPassword(password)
 	}
 	if err != nil || admin == nil || auth.VerifyPassword(password, admin.PasswordHash) != nil {
-		h.limiter.Record(ip)
 		h.auditLog.Log(r.Context(), audit.EventAdminLoginFailed, "", "", r.RemoteAddr, email)
 		h.render(w, r, "admin_login.html", map[string]interface{}{"Error": "Invalid credentials", "Email": email, "Mode": "password"})
 		return
 	}
+
+	h.limiter.Release(ip)
 
 	if auth.NeedsRehash(admin.PasswordHash) {
 		if fresh, hashErr := auth.HashPassword(password); hashErr == nil {
