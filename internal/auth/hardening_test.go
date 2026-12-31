@@ -46,8 +46,10 @@ func TestPasswordHashesWaitForAFreeSlot(t *testing.T) {
 
 func TestLimiterTakeCountsBeforeTheAttempt(t *testing.T) {
 	l := NewLimiter(2, time.Minute)
-	if !l.Take("10.0.0.1") || !l.Take("10.0.0.1") {
-		t.Fatal("blocked too early")
+	for range 2 {
+		if !l.Take("10.0.0.1") {
+			t.Fatal("blocked too early")
+		}
 	}
 	if l.Take("10.0.0.1") {
 		t.Fatal("a third attempt was allowed while two were running")
