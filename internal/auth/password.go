@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"golang.org/x/crypto/argon2"
@@ -35,7 +34,18 @@ const (
 	resetWindow     = time.Hour
 
 	minPasswordLen = 8
+
+	argonParallelHashes = 4
 )
+
+var argonSlots = make(chan struct{}, argonParallelHashes)
+
+// argonKey waits for a free slot, because every hash holds 64 MB of memory.
+func argonKey(password string, salt []byte, iters, mem uint32, par uint8, keyLen uint32) []byte {
+	argonSlots <- struct{}{}
+	defer func() { <-argonSlots }()
+	return argon2.IDKey([]byte(password), salt, iters, mem, par, keyLen)
+}
 
 // ErrInvalidPassword is returned when password verification fails.
 var ErrInvalidPassword = errors.New("invalid password")
@@ -99,7 +109,7 @@ func HashPassword(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	hash := argon2.IDKey([]byte(password), salt, argonIterations, argonMemory, argonParallelism, argonKeyLen)
+	hash := argonKey(password, salt, argonIterations, argonMemory, argonParallelism, argonKeyLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%x$%x",
 		argon2.Version, argonMemory, argonIterations, argonParallelism, salt, hash), nil
 }
@@ -108,23 +118,21 @@ func HashPassword(password string) (string, error) {
 func VerifyPassword(password, stored string) error {
 	salt, expected, mem, iters, par, err := parseStoredHash(stored)
 	if err != nil {
+		VerifyNoPassword(password)
 		return ErrInvalidPassword
 	}
-	got := argon2.IDKey([]byte(password), salt, iters, mem, par, uint32(len(expected)))
+	got := argonKey(password, salt, iters, mem, par, uint32(len(expected)))
 	if !constantEqual(got, expected) {
 		return ErrInvalidPassword
 	}
 	return nil
 }
 
-var noPasswordHash = sync.OnceValue(func() string {
-	hash, _ := HashPassword("")
-	return hash
-})
+var noPasswordSalt = make([]byte, argonSaltLen)
 
 // VerifyNoPassword takes as long as VerifyPassword, for a sign-in to an account that does not exist.
 func VerifyNoPassword(password string) {
-	VerifyPassword(password, noPasswordHash())
+	argonKey(password, noPasswordSalt, argonIterations, argonMemory, argonParallelism, argonKeyLen)
 }
 
 func parseStoredHash(stored string) (salt, hash []byte, mem, iters uint32, par uint8, err error) {

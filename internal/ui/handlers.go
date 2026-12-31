@@ -438,7 +438,7 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 	loginMode := r.FormValue("login_mode")
 
-	if !h.limiter.allow(ip) {
+	if !h.limiter.take(ip, loginMaxFails) {
 		h.auditLog.Log(r.Context(), audit.EventLoginFailure, "", "", r.RemoteAddr, "rate limited: "+orBlank(email))
 		loginErr("Too many login attempts. Please try again later.")
 		return
@@ -447,31 +447,30 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	user, err := h.users.GetByEmail(r.Context(), email)
 	if err != nil || user == nil {
 		auth.VerifyNoPassword(password)
-		h.limiter.record(ip)
 		h.auditLog.Log(r.Context(), audit.EventLoginFailure, "", "", r.RemoteAddr, "unknown email: "+orBlank(email))
 		loginErr("Invalid credentials")
 		return
 	}
 	if user.Disabled {
-		h.limiter.record(ip)
+		auth.VerifyNoPassword(password)
 		h.auditLog.Log(r.Context(), audit.EventLoginFailure, user.ID, "", r.RemoteAddr, "account disabled")
 		loginErr("Invalid credentials")
 		return
 	}
 	if !h.emailDomainAllowed(r, email) {
-		h.limiter.record(ip)
+		auth.VerifyNoPassword(password)
 		h.auditLog.Log(r.Context(), audit.EventLoginFailure, user.ID, "", r.RemoteAddr, "domain not allowed: "+email)
 		loginErr("Invalid credentials")
 		return
 	}
 
 	if (password == "" || loginMode == "passwordless") && user.PasswordlessEnabled {
-		if !h.codeLimiter.allow(ip) {
+		h.limiter.release(ip)
+		if !h.codeLimiter.take(ip, loginMaxFails) {
 			h.auditLog.Log(r.Context(), audit.EventLoginFailure, user.ID, "", r.RemoteAddr, "rate limited: "+email)
 			loginErr("Too many login attempts. Please try again later.")
 			return
 		}
-		h.codeLimiter.record(ip)
 		if msg := h.handleOTPDispatch(w, r, user, redirectURI, oidcRequest, "passwordless"); msg != "" {
 			loginErr(msg)
 		}
@@ -479,11 +478,11 @@ func (h *Handlers) PostLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if auth.VerifyPassword(password, user.PasswordHash) != nil {
-		h.limiter.record(ip)
 		h.auditLog.Log(r.Context(), audit.EventLoginFailure, user.ID, "", r.RemoteAddr, "wrong password")
 		loginErr("Invalid credentials")
 		return
 	}
+	h.limiter.release(ip)
 
 	if auth.NeedsRehash(user.PasswordHash) {
 		if fresh, err := auth.HashPassword(password); err == nil {
@@ -1608,11 +1607,10 @@ func (h *Handlers) PostRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := remoteIP(r)
-	if !h.codeLimiter.allow(ip) {
+	if !h.codeLimiter.take(ip, loginMaxFails) {
 		h.renderCSRF(w, r, "register.html", errData("Too many attempts. Please try again later."))
 		return
 	}
-	h.codeLimiter.record(ip)
 	if existing, _ := h.users.GetByEmail(r.Context(), email); existing != nil {
 		h.auditLog.Log(r.Context(), "user.register_duplicate", existing.ID, "", r.RemoteAddr, email)
 		h.mailer.SendDuplicateRegistration(r.Context(), email)

@@ -50,6 +50,32 @@ func (l *Limiter) Allow(key string) bool {
 	return e.fails < l.maxFails
 }
 
+// Take counts an attempt before it is made and reports whether it is allowed.
+func (l *Limiter) Take(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	e, ok := l.entries[key]
+	if !ok || now.After(e.resetAt) {
+		e = &limiterEntry{resetAt: now.Add(l.window)}
+		l.entries[key] = e
+	}
+	if e.fails >= l.maxFails {
+		return false
+	}
+	e.fails++
+	return true
+}
+
+// Release gives back an attempt that did not fail.
+func (l *Limiter) Release(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if e, ok := l.entries[key]; ok && e.fails > 0 {
+		e.fails--
+	}
+}
+
 // Record counts a failed attempt against key.
 func (l *Limiter) Record(key string) {
 	l.mu.Lock()

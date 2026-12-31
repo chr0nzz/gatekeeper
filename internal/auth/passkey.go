@@ -109,6 +109,11 @@ func (p *PasskeyStore) GetSession(ctx context.Context, sessionID string) (*webau
 	return &sd, json.Unmarshal([]byte(raw), &sd)
 }
 
+// CleanExpired removes WebAuthn sessions nobody finished.
+func (p *PasskeyStore) CleanExpired(ctx context.Context) {
+	p.db.ExecContext(ctx, `DELETE FROM webauthn_sessions WHERE expires_at<?`, time.Now().Unix())
+}
+
 // RegisterCredential stores a newly registered credential.
 func (p *PasskeyStore) RegisterCredential(ctx context.Context, userID, name string, cred *webauthn.Credential) error {
 	raw, err := json.Marshal(cred)

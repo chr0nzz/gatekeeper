@@ -272,7 +272,8 @@ func main() {
 			w.Write([]byte(strings.Replace(string(data), `"start_url": "/"`, `"start_url": "`+base+`/"`, 1)))
 		}
 	}
-	attachBase := func(r chi.Router, ownURL string, bypass ...string) {
+	attachBase := func(r chi.Router, ownURL string, maxBody int64, bypass ...string) {
+		r.Use(gkmiddleware.LimitBody(maxBody))
 		r.Use(gkmiddleware.TrustedRealIP(cfg.TrustedProxyNets))
 		r.Use(chimiddleware.Recoverer)
 		r.Use(gkmiddleware.Timeout(20 * time.Second))
@@ -284,7 +285,7 @@ func main() {
 	}
 
 	pub := chi.NewRouter()
-	attachBase(pub, cfg.BaseURL, "/authorize", "/oauth/", "/userinfo", "/revoke", "/device_authorization", "/keys", "/end_session")
+	attachBase(pub, cfg.BaseURL, 1<<20, "/authorize", "/oauth/", "/userinfo", "/revoke", "/device_authorization", "/keys", "/end_session")
 	pub.Get("/manifest.json", serveManifest("manifest.json", ""))
 	pub.Get("/auth/verify", fwAuth.Verify)
 	appStore := queries.NewAppStore(database)
@@ -323,7 +324,7 @@ func main() {
 	})
 
 	adm := chi.NewRouter()
-	attachBase(adm, cfg.AdminURL)
+	attachBase(adm, cfg.AdminURL, 4<<20)
 	adm.Get("/manifest-admin.json", serveManifest("manifest-admin.json", cfg.AdminBasePath))
 	adm.Get("/app-icon/{key}", serveAppIcon)
 	adm.Get("/oidc/icon/{id}", func(w http.ResponseWriter, r *http.Request) {
@@ -359,6 +360,7 @@ func main() {
 			sessionStore.CleanExpired(context.Background())
 			handoffStore.CleanExpired(context.Background())
 			appGrantStore.CleanExpired(context.Background())
+			passkeyStore.CleanExpired(context.Background())
 		}
 	}()
 
