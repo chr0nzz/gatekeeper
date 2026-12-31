@@ -131,6 +131,9 @@ func (h *Handlers) systemTiles(ctx context.Context) []systemTile {
 	if !stale {
 		backups.State = "on-soft"
 	}
+	if h.backupProblem() != "" {
+		backups.Text, backups.State = "Not working", "bad"
+	}
 
 	var providers []string
 	for _, p := range socialProviders {

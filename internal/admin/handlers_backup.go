@@ -17,6 +17,17 @@ import (
 
 const sqliteHeader = "SQLite format 3\x00"
 
+// backupProblem says why backups do not work, or nothing when they do.
+func (h *Handlers) backupProblem() string {
+	if err := gkbackup.Check(h.settings); err != nil {
+		return "Backups will fail: " + err.Error() + "."
+	}
+	if last := gkbackup.LastError(h.settings); last != "" && gkbackup.Enabled(h.settings) {
+		return "The last backup failed: " + last + "."
+	}
+	return ""
+}
+
 func (h *Handlers) GetBackups(w http.ResponseWriter, r *http.Request) {
 	backups, _ := h.backups.List(r.Context())
 	last := ""
@@ -28,6 +39,7 @@ func (h *Handlers) GetBackups(w http.ResponseWriter, r *http.Request) {
 
 	h.render(w, r, "admin_backups.html", map[string]interface{}{
 		"Backups":     backups,
+		"Problem":     h.backupProblem(),
 		"Last":        last,
 		"Long":        len(backups) > 4,
 		"StorageType": get("backup_storage", ""),
@@ -67,6 +79,7 @@ func (h *Handlers) PostBackupSettings(w http.ResponseWriter, r *http.Request) {
 	set("backup_schedule", r.FormValue("backup_schedule"))
 	set("backup_retention", r.FormValue("backup_retention"))
 
+	gkbackup.ClearError(h.settings)
 	h.auditLog.Log(r.Context(), "backup.settings_updated", "", h.adminIDFromRequest(r), r.RemoteAddr, "")
 	http.Redirect(w, r, h.adminBase+"/backups?ok=Settings+saved", http.StatusSeeOther)
 }
@@ -77,19 +90,12 @@ func (h *Handlers) PostBackupNow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	storage := gkbackup.BuildStorage(h.settings)
-	if storage == nil {
+	if !gkbackup.Enabled(h.settings) {
 		http.Redirect(w, r, h.adminBase+"/backups?err=Configure+storage+before+running+a+backup", http.StatusSeeOther)
 		return
 	}
 
-	retentionStr := h.settings.Get(r.Context(), "backup_retention", "10")
-	retention, _ := strconv.Atoi(retentionStr)
-	if retention <= 0 {
-		retention = 10
-	}
-
-	if err := gkbackup.RunBackup(r.Context(), h.db, h.dbPath, []byte(h.secretKey), storage, h.backups, retention); err != nil {
+	if err := gkbackup.Run(r.Context(), h.db, h.dbPath, []byte(h.secretKey), h.settings, h.backups); err != nil {
 		http.Redirect(w, r, h.adminBase+"/backups?err="+encodeMsg(err.Error()), http.StatusSeeOther)
 		return
 	}

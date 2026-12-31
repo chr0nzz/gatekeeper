@@ -7,6 +7,7 @@
     <h1>{{if .Last}}Last backup<br><span>{{.Last}}.</span>{{else}}No backup<br><span>yet.</span>{{end}}</h1>
     <p class="lede">A copy of the database, locked with your SECRET_KEY. Keep that key somewhere safe, you need it to restore.</p>
     {{template "flash" .}}
+    {{if and .Problem (not .Error)}}<div class="alert alert-err" role="alert" style="margin:0"><b>{{.Problem}}</b></div>{{end}}
     <div class="todo"><div><span>Restore from a file</span><a href="{{$.AdminBase}}/backups/upload">Choose</a></div></div>
     <div class="btns">
       <form method="POST" action="{{$.AdminBase}}/backups/now"><input type="hidden" name="csrf_token" value="{{.CSRFToken}}"><button type="submit" class="btn btn-primary btn-lg">Back up now</button></form>

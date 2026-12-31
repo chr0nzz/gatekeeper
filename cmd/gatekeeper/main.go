@@ -398,25 +398,23 @@ func main() {
 		}
 	}()
 
+	if err := gkbackup.Check(settingsStore); err != nil {
+		slog.Warn("backups will fail until this is fixed", "err", err)
+	}
+
 	var backupScheduler gkbackup.Scheduler
 	backupScheduler.Start(
 		func() time.Duration {
+			if !gkbackup.Enabled(settingsStore) {
+				return 0
+			}
 			return gkbackup.ScheduleInterval(settingsStore.Get(context.Background(), "backup_schedule", "manual"))
 		},
 		func() time.Time {
 			return time.Unix(backupStore.LastCreatedAt(context.Background()), 0)
 		},
 		func(ctx context.Context) error {
-			storage := gkbackup.BuildStorage(settingsStore)
-			if storage == nil {
-				return nil
-			}
-			retentionStr := settingsStore.Get(ctx, "backup_retention", "10")
-			retention, _ := strconv.Atoi(retentionStr)
-			if retention <= 0 {
-				retention = 10
-			}
-			return gkbackup.RunBackup(ctx, database, cfg.DBPath, []byte(cfg.SecretKey), storage, backupStore, retention)
+			return gkbackup.Run(ctx, database, cfg.DBPath, []byte(cfg.SecretKey), settingsStore, backupStore)
 		},
 	)
 	defer backupScheduler.Stop()

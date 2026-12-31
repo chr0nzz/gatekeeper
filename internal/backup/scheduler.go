@@ -3,7 +3,9 @@ package backup
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
+	"strconv"
 	"sync"
 	"time"
 
@@ -97,7 +99,7 @@ func BuildStorage(settings *queries.SettingsStore) Storage {
 		s, err := NewLocalStorage(dir)
 		if err != nil {
 			slog.Error("backup: local storage init failed", "err", err)
-			return nil
+			return &LocalStorage{dir: dir}
 		}
 		return s
 	case "s3":
@@ -114,6 +116,60 @@ func BuildStorage(settings *queries.SettingsStore) Storage {
 		return NewS3Storage(endpoint, bucket, accessKey, secretKey, region, prefix, pathStyle)
 	}
 	return nil
+}
+
+// lastErrorKey holds why the last backup failed. It is empty after one that worked.
+const lastErrorKey = "backup_last_error"
+
+var errIncomplete = errors.New("the backup storage settings are not complete")
+
+// Enabled reports whether a place to keep backups is chosen.
+func Enabled(settings *queries.SettingsStore) bool {
+	kind := settings.Get(context.Background(), "backup_storage", "")
+	return kind == "local" || kind == "s3"
+}
+
+// Check reports why the next backup cannot work, as far as that is known without making one.
+func Check(settings *queries.SettingsStore) error {
+	if !Enabled(settings) {
+		return nil
+	}
+	storage := BuildStorage(settings)
+	if storage == nil {
+		return errIncomplete
+	}
+	if local, ok := storage.(*LocalStorage); ok {
+		return local.Check()
+	}
+	return nil
+}
+
+// LastError returns why the last backup failed, if it did.
+func LastError(settings *queries.SettingsStore) string {
+	return settings.Get(context.Background(), lastErrorKey, "")
+}
+
+// ClearError forgets the last failure.
+func ClearError(settings *queries.SettingsStore) {
+	settings.Set(context.Background(), lastErrorKey, "")
+}
+
+// Run makes a backup with the saved settings and remembers whether it failed.
+func Run(ctx context.Context, db *sql.DB, dbPath string, secretKey []byte, settings *queries.SettingsStore, backupStore *queries.BackupStore) error {
+	ClearError(settings)
+	storage := BuildStorage(settings)
+	err := errIncomplete
+	if storage != nil {
+		retention, _ := strconv.Atoi(settings.Get(ctx, "backup_retention", "10"))
+		if retention <= 0 {
+			retention = 10
+		}
+		err = RunBackup(ctx, db, dbPath, secretKey, storage, backupStore, retention)
+	}
+	if err != nil {
+		settings.Set(context.Background(), lastErrorKey, err.Error())
+	}
+	return err
 }
 
 // RunBackup performs a single backup: creates snapshot, uploads to storage, records in DB, prunes old entries.
