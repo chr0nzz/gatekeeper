@@ -63,9 +63,28 @@ The database is updated by itself when GateKeeper starts. Make a [backup](/admin
 
 ## The user it runs as
 
-From v1.1.3, GateKeeper runs as user and group `10001`, not as root. When the container starts, it gives that user the files in `/data`, so there is nothing to do there when you update.
+From v1.1.3, GateKeeper runs as user and group `1000`, not as root. When the container starts, it gives that user the files in `/data`, so there is nothing to do there when you update.
 
-- **Backups in a folder outside `/data`:** give the user access on the host, with `sudo chown -R 10001:10001 /host/path/backups`. Until you do, backups fail and the Backups page says so.
-- **Another user:** set `PUID` and `PGID` to its user and group number.
+- **Backups in a folder outside `/data`:** give the user access on the host, with `sudo chown -R 1000:1000 /host/path/backups`. Until you do, backups fail and the Backups page says so.
 - **A database outside `/data` (`DB_PATH`):** run the same `chown` on its folder.
-- **Dropped capabilities (`cap_drop: ALL`):** set `user: "10001:10001"` and run the `chown` on the data folder yourself.
+- **Dropped capabilities (`cap_drop: ALL`):** set `user: "1000:1000"` and run the `chown` on the data folder yourself.
+
+### Use another user
+
+Set `PUID` (the user number) and `PGID` (the group number) in your compose file. This example uses `1001`:
+
+```yaml
+services:
+  gatekeeper:
+    environment:
+      PUID: "1001"
+      PGID: "1001"
+```
+
+To see the numbers of a user on your server, run `id username`. A number that no user on the server has, such as `10001`, keeps GateKeeper apart from your own account.
+
+Then start it again with `docker compose up -d`. The files in `/data` are changed for you. If you keep backups in another folder, change that one yourself:
+
+```bash
+sudo chown -R 1001:1001 /host/path/backups
+```

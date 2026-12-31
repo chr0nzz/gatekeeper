@@ -28,11 +28,13 @@ volumes:
   - /host/path/backups:/backups
 ```
 
-GateKeeper runs as user `10001`, which needs access to that folder:
+GateKeeper runs as user `1000`, which needs access to that folder:
 
 ```bash
-sudo chown -R 10001:10001 /host/path/backups
+sudo chown -R 1000:1000 /host/path/backups
 ```
+
+If you set `PUID` and `PGID`, use those numbers instead. See [Install](/getting-started/installation#use-another-user).
 
 S3 works with any compatible store:
 
