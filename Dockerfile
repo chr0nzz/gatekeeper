@@ -10,9 +10,9 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${VERSION}" -o gatekeeper ./cmd/gatekeeper
 
-FROM alpine:latest
+FROM alpine:latest AS runtime
 
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata
 
 WORKDIR /app
 COPY --from=builder /build/gatekeeper .
