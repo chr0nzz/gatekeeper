@@ -60,3 +60,12 @@ docker compose up -d
 ```
 
 The database is updated by itself when GateKeeper starts. Make a [backup](/admin/backups) first.
+
+## The user it runs as
+
+From v1.1.3, GateKeeper runs as user and group `10001`, not as root. When the container starts, it gives that user the files in `/data`, so there is nothing to do there when you update.
+
+- **Backups in a folder outside `/data`:** give the user access on the host, with `sudo chown -R 10001:10001 /host/path/backups`. Until you do, backups fail and the Backups page says so.
+- **Another user:** set `PUID` and `PGID` to its user and group number.
+- **A database outside `/data` (`DB_PATH`):** run the same `chown` on its folder.
+- **Dropped capabilities (`cap_drop: ALL`):** set `user: "10001:10001"` and run the `chown` on the data folder yourself.

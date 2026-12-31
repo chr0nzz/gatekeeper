@@ -2,7 +2,9 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -29,6 +31,19 @@ func NewLocalStorage(dir string) (*LocalStorage, error) {
 }
 
 func (l *LocalStorage) StorageType() string { return "local" }
+
+// Check reports whether the folder can be written to.
+func (l *LocalStorage) Check() error {
+	f, err := os.CreateTemp(l.dir, ".gatekeeper-check-")
+	if errors.Is(err, fs.ErrPermission) {
+		return fmt.Errorf("user %d cannot write to %s, run chown -R %d:%d on that folder on the host", os.Getuid(), l.dir, os.Getuid(), os.Getgid())
+	}
+	if err != nil {
+		return fmt.Errorf("cannot write to %s: %w", l.dir, err)
+	}
+	f.Close()
+	return os.Remove(f.Name())
+}
 
 func (l *LocalStorage) Upload(_ context.Context, name string, data []byte) error {
 	return os.WriteFile(filepath.Join(l.dir, name), data, 0600)

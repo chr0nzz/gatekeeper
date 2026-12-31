@@ -28,6 +28,8 @@ openssl rand -hex 32
 | `REDIRECT_ALLOWED_HOSTS` | _(empty)_ | Comma-separated hosts a user may be redirected to after signing in, for ForwardAuth apps outside `COOKIE_DOMAIN`. Each entry covers that domain and its subdomains, so `example.com` allows `app.example.com`. The `BASE_URL` host, `ADMIN_URL` host, and `COOKIE_DOMAIN` are always allowed. Usually set in the admin panel instead, under System, Allowed redirects. Both are used. |
 | `TRUSTED_PROXIES` | _(empty)_ | Comma-separated IP addresses or ranges of the proxies in front of GateKeeper, e.g. `172.18.0.0/16`. When set, the visitor address in `X-Forwarded-For` is only read from these proxies. When empty, any private address is trusted. List every proxy a request passes through, or all visitors share one address and one sign-in limit. |
 | `DB_PATH` | `/data/gatekeeper.db` | SQLite database path. Mount a volume at `/data`. |
+| `PUID` | `10001` | User number GateKeeper runs as. |
+| `PGID` | `10001` | Group number GateKeeper runs as. |
 | `COOKIE_DOMAIN` | _(empty)_ | Cookie domain for cross-subdomain session sharing, e.g. `.example.com`. Leave empty if all apps share the same domain. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error`. |
 

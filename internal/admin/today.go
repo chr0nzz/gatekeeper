@@ -340,7 +340,9 @@ func (h *Handlers) todoItems(ctx context.Context) []todoItem {
 	case len(weak) > 3:
 		out = append(out, todoItem{fmt.Sprintf("%d people use email codes only", len(weak)), "Review", "/people", false})
 	}
-	if days, stale := h.backupAge(ctx); stale {
+	if h.backupProblem() != "" {
+		out = append(out, todoItem{"Backups are not working", "Fix", "/backups", false})
+	} else if days, stale := h.backupAge(ctx); stale {
 		item := todoItem{"No backup yet", "Set up", "/backups", false}
 		if days >= 0 {
 			item.Text = "Last backup was " + plural(days, "day") + " ago"

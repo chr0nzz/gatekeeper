@@ -12,12 +12,13 @@ RUN CGO_ENABLED=0 go build -ldflags="-s -w -X main.version=${VERSION}" -o gateke
 
 FROM alpine:latest AS runtime
 
-RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata su-exec
 
 WORKDIR /app
 COPY --from=builder /build/gatekeeper .
+COPY docker-entrypoint.sh /usr/local/bin/
 
 VOLUME ["/data"]
 EXPOSE 8080
 
-ENTRYPOINT ["./gatekeeper"]
+ENTRYPOINT ["docker-entrypoint.sh"]

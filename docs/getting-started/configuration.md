@@ -30,6 +30,8 @@ openssl rand -hex 32
 | `REDIRECT_ALLOWED_HOSTS` | - | Comma-separated hosts (or `.domain` suffixes) users may be redirected to after login, for apps outside `COOKIE_DOMAIN` |
 | `TRUSTED_PROXIES` | - | Comma-separated addresses or ranges of your proxies. Visitor addresses are only read from them. Empty trusts any private address. |
 | `DB_PATH` | `/data/gatekeeper.db` | SQLite database path. Mount a volume here. |
+| `PUID` | `10001` | User number GateKeeper runs as. |
+| `PGID` | `10001` | Group number GateKeeper runs as. |
 | `COOKIE_DOMAIN` | - | Cookie domain for cross-subdomain session sharing, e.g. `.example.com` |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, or `error` |
 

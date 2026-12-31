@@ -28,6 +28,12 @@ volumes:
   - /host/path/backups:/backups
 ```
 
+GateKeeper runs as user `10001`, which needs access to that folder:
+
+```bash
+sudo chown -R 10001:10001 /host/path/backups
+```
+
 S3 works with any compatible store:
 
 | Store | Address | Region | Address style |
@@ -37,7 +43,7 @@ S3 works with any compatible store:
 | Backblaze B2 | `https://s3.<region>.backblazeb2.com` | The bucket's region | AWS S3, R2 |
 | MinIO, Garage | Your own address | Yours | MinIO, Garage |
 
-**Back up now** makes one straight away. Today and System warn you when the last backup is more than 7 days old.
+**Back up now** makes one straight away. Today and System warn you when the last backup failed, when the folder cannot be written to, or when the last backup is more than 7 days old. The Backups page says what is wrong.
 
 ## Restore
 
